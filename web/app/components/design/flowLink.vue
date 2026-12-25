@@ -12,15 +12,27 @@
           </label>
           <button v-if="designer.flow" type="button" class="tool" :disabled="busy" @click="choose(designer.flow.versionId, true)">重新讀取流程圖</button>
         </div>
-        <p v-if="flows?.stale" class="note mt-2">連不到主站，這是 {{ formatTime(flows.fetchedAt) }} 讀到的清單。</p>
+        <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <button v-if="own" type="button" class="btn-ink btn-ink--sm" :disabled="busy" @click="edit">編輯流程</button>
+          <button v-if="designer.flow" type="button" :class="own ? 'tool' : 'btn-ink btn-ink--sm'" :disabled="busy" @click="copy">{{ own ? "複製成另一張" : "複製一份來改" }}</button>
+          <button type="button" class="tool" :disabled="busy" @click="blank">畫新的流程</button>
+        </div>
+        <p v-if="designer.flow && !own" class="note mt-2">這張是{{ designer.flow.versionId < 0 ? "內建" : "主站" }}的流程，不能直接改。複製一份之後就能加關卡、改條件，原本的不受影響。</p>
+        <p v-if="newer" class="note mt-2">這張流程已經改到{{ newer }}，這份表單還是{{ designer.flow!.flowVersion }}。按「重新讀取流程圖」才會套用。</p>
+        <p v-if="flows?.stale" class="note mt-2">{{ flows.fetchedAt ? `連不到主站，這是 ${formatTime(flows.fetchedAt)} 讀到的清單。` : "連不到主站，只列出這個系統裡的流程。" }}</p>
         <p v-if="problem" class="error-text mt-2">{{ problem }}</p>
+      </section>
+
+      <section v-if="orphans.length" class="card">
+        <p>{{ orphans.map((c) => `「${c.label}」`).join("、") }}原本是給已經刪掉的關卡填的，現在沒有人會填。</p>
+        <button type="button" class="btn-ink btn-ink--ghost btn-ink--sm justify-self-start" @click="dropOrphans">刪除這 {{ orphans.length }} 個欄位</button>
       </section>
 
       <template v-if="designer.flow && designer.analysis">
         <section>
           <div class="head">
             <div><h2 class="t-h2">流程欄位</h2><p class="note">流程的條件用到這些欄位。每一個都要對應到表單上的元件。</p></div>
-            <button v-if="unmapped.length" type="button" class="btn-ink btn-ink--sm" @click="generate">產生缺少的 {{ unmapped.length }} 個元件</button>
+            <button v-if="unmapped.length" type="button" class="btn-ink btn-ink--sm" @click="generate(unmapped)">產生缺少的 {{ unmapped.length }} 個元件</button>
           </div>
           <ul class="lines">
             <li v-for="f in designer.analysis.fields" :key="f.name" :data-ref="f.name" :class="{ 'is-bad': bad.has(f.name), 'is-lit': lit === f.name }" @pointerenter="show(f.name, f.usedAt)" @focusin="show(f.name, f.usedAt)" @pointerleave="show(null)">
@@ -61,11 +73,15 @@
       <p v-else class="note">選了流程之後，這裡會列出條件用到的欄位和每一關，讓你對應元件、指定負責角色。</p>
     </div>
     <div v-if="designer.flow" class="link-map"><FlowMap :key="designer.flow.versionId" :flow="designer.flow" :focus="focus" :subs="subs" @pick="scrollTo" /></div>
+    <UModal :open="!!editing" fullscreen :dismissible="false" :transition="false" :content="{ onOpenAutoFocus: (e: Event) => e.preventDefault() }" title="編輯流程" description="加關卡、改條件、決定誰來簽">
+      <template #content><FlowEditor v-if="editing" v-bind="editing" :roles="roles" :fields="fields" @close="editing = null" @saved="saved" /></template>
+    </UModal>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { FlowField, FlowList, FormComponent, Role, StageMode } from "~/types/bpm";
+import type { ConditionField, FlowDraft, FlowField, FlowList, FlowSnapshot, FormComponent, Role, StageMode } from "~/types/bpm";
+import { newFlow } from "~/utils/flow";
 const emit = defineEmits<{ edit: [id: string]; go: [issue: import("~/types/bpm").Issue] }>();
 const designer = inject(designerKey)!;
 const session = useSession();
@@ -103,16 +119,67 @@ function show(id: string | null, nodes?: string[]) { lit.value = id; focus.value
 function setMap(field: string, key: string) {
   if (key) map.value[field] = key; else Reflect.deleteProperty(map.value, field);
 }
-async function choose(id: number, refresh = false) {
+async function choose(id: number, refresh = false, done = "流程圖是最新的了") {
   busy.value = true;
   problem.value = "";
-  try { await designer.linkFlow(id, refresh); if (refresh) notice.ok("流程圖是最新的了"); }
+  try { await designer.linkFlow(id, refresh); adopt(); if (refresh) notice.ok(done); }
   catch (e) { problem.value = (e as Error).message; }
   finally { busy.value = false; }
 }
 
+// ── 編輯流程 ──
+const editing = ref<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings } | null>(null);
+const own = computed(() => (designer.flow?.versionId ?? 0) < -1000);
+const newer = computed(() => {
+  const latest = flows.value?.items.flatMap((f) => f.flowVersionList).find((v) => v.versionId === designer.flow?.versionId)?.flowVersion;
+  return own.value && latest && latest !== designer.flow!.flowVersion ? latest : null;
+});
+/** 條件可以用的表單欄位；已經對應好的，用流程那邊的名字。 */
+const fields = computed<ConditionField[]>(() => {
+  const names = new Map(Object.entries(map.value).map(([field, key]) => [key, field]));
+  return mappable.value.map((c) => ({ key: names.get(c.key) ?? c.key, label: names.get(c.key) ?? (c.label || c.key), choices: choicesOf(c) }));
+});
+const open = (flow: FlowDraft, versionId: number | null, stages: StageSettings, revision?: number | null) => (editing.value = { flow, versionId, stages, revision });
+const draftOf = (f: FlowSnapshot, name = f.flowName ?? "流程"): FlowDraft => ({ name, nodes: f.nodes, edges: f.edges });
+const blank = () => { const f = newFlow(); open(f, null, { [f.nodes[1]!.id]: { mode: "manual", roleId: "@manager" } }); };
+const copy = () => open(draftOf(designer.flow!, `${(designer.flow!.flowName ?? "流程").slice(0, 94)}（自訂）`), null, designer.draft.binding.stages);
+async function edit() {
+  busy.value = true;
+  try { const f = await session.api<FlowSnapshot>(`/flows/own/${designer.flow!.versionId}`); open(draftOf(f), f.versionId, designer.draft.binding.stages, f.revision); } // 從最新的改起
+  catch (e) { notice.fail(e); } finally { busy.value = false; }
+}
+async function saved(f: FlowSnapshot, stages: StageSettings) {
+  editing.value = null;
+  designer.draft.binding.stages = Object.fromEntries(f.nodes.filter((n) => n.type === 1).map((n) => [n.id, stages[n.id] ?? { mode: "auto" }]));
+  await choose(f.versionId, true, "流程存好了，也套用到這份表單了");
+  // 新關卡的簽核結果沒有欄位可填就走不下去，直接補上
+  const missing = unmapped.value.filter((x) => x.suggestedStages.length);
+  if (!problem.value && missing.length) generate(missing);
+  try { flows.value = await session.api<FlowList>("/flows"); } catch { /* 清單下次進來再讀 */ }
+}
+const orphans = computed(() => {
+  const ids = new Set(designer.flow?.nodes.map((n) => n.id));
+  return designer.flow ? inputs.value.filter((c) => c.stages?.length && !c.stages.some((s) => ids.has(s))) : [];
+});
+/** 換了流程，同名的結果欄位交給新流程裡對應的關卡填，不用重做。 */
+function adopt() {
+  const lost = new Set(orphans.value.map((c) => c.id));
+  for (const f of designer.analysis?.fields ?? []) {
+    const c = component(f.name);
+    if (!c || !lost.has(c.id) || !f.suggestedStages.length) continue;
+    c.stages = [...f.suggestedStages];
+    for (const s of f.suggestedStages) setting(s).mode = "manual";
+  }
+}
+function dropOrphans() {
+  const gone = orphans.value.map((c) => c.id);
+  for (const id of gone) designer.remove(id);
+  designer.selectedId = null;
+  notice.ok(`刪掉 ${gone.length} 個欄位了`, "要找回來請按上面的復原。");
+}
+
 /** 依流程欄位產生元件：比大小的給金額或數字，有固定選項的給單選或下拉。申請人的放一區，各關的放另一區。 */
-function generate() {
+function generate(list: FlowField[]) {
   designer.flush();
   const taken = designer.keys();
   const make = (f: FlowField) => {
@@ -129,7 +196,13 @@ function generate() {
     map.value[f.name] = c.key;
     return c;
   };
-  const made = unmapped.value.map(make);
+  const beside = inputs.value.find((c) => c.stages?.length); // 已經有各關填寫的欄位，就放在一起
+  const made = list.map(make);
+  const at = beside && designer.locate(beside.id);
+  if (at && made.every((c) => c.stages)) {
+    at.list.push(...made);
+    return notice.ok(`加了「${made.map((c) => c.label).join("、")}」`, "給新的關卡填，可以到設計頁調整位置和選項。");
+  }
   for (const [title, list] of [["申請內容", made.filter((c) => !c.stages)], ["各關填寫", made.filter((c) => c.stages)]] as const) {
     if (!list.length) continue;
     const box = createComponent("section", taken);

@@ -18,6 +18,9 @@ export const isMappable = (c: FormComponent) => !!KIT[c.type]?.mappable;
 export const isNumber = (type: string) => !!KIT[type as ComponentType]?.number;
 /** 值由系統算，不給人填。 */
 export const isCalculated = (c: FormComponent) => !!(c.props?.sumFrom || c.props?.calc);
+/** 這個元件可能的值；自由填寫的是 null。 */
+export const choicesOf = (c: FormComponent): string[] | null =>
+  c.options?.map((o) => o.value) ?? (c.type === "switch" || c.type === "checkbox" ? [c.props?.trueValue || "是", c.props?.falseValue || "否"] : null);
 export const KEY_PATTERN = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 
 export const flatten = (list: FormComponent[]): FormComponent[] => list.flatMap((c) => [c, ...(c.slots ?? []).flatMap(flatten)]);

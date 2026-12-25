@@ -8,6 +8,8 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const jiti = createJiti(import.meta.url, { alias: { "~": at("../app") } });
 const f = await jiti.import(at("../app/utils/form.ts"));
 const { evaluateCondition, describeCondition } = await jiti.import(at("../app/utils/conditions.ts"));
+const g = await jiti.import(at("../app/utils/flow.ts"));
+const leaveFlow = () => { const x = JSON.parse(readFileSync(at("../../api/Seed/flow-leave.json"), "utf8")); return { name: "請假", nodes: x.nodes, edges: x.edges }; };
 const demo = JSON.parse(readFileSync(at("../../api/Seed/demo-form.json"), "utf8")).schema;
 
 const leaf = (field, op, value) => ({ field, op, value });
@@ -102,4 +104,41 @@ test("起訖時間：同一天結束要晚於開始，顯示時不重複日期",
   assert.equal(f.validateValue(c, { start: "2027-01-04", startTime: "22:00", end: "2027-01-05", endTime: "07:00" }), null);
   assert.equal(f.displayText(c, { start: "2027-01-04", startTime: "09:00", end: "2027-01-04", endTime: "12:00" }), "2027-01-04 09:00 ～ 12:00");
   assert.equal(f.displayText(c, { start: "2027-01-04", end: "2027-01-05" }), "2027-01-04 ～ 2027-01-05");
+});
+
+test("流程：在兩關中間加簽核，核准照舊往下、駁回走原本的駁回通知", () => {
+  const d = leaveFlow();
+  const i = d.edges.findIndex((e) => e.sourceNodeId === "leave-director" && e.targetNodeId === "leave-record");
+  const y = d.nodes.find((n) => n.id === "leave-record").positionY;
+  const n = g.addStage(d, i, "人資確認", true);
+  assert.equal(d.edges[i].targetNodeId, n.id);
+  assert.equal(describeCondition(d.edges[i].condition), "處長簽核結果 = 核准"); // 原本的條件留著
+  assert.deepEqual(d.edges.filter((e) => e.sourceNodeId === n.id).map((e) => [e.targetNodeId, describeCondition(e.condition)]), [["leave-record", "人資確認結果 = 核准"], ["leave-reject", "人資確認結果 = 駁回"]]);
+  assert.equal(n.positionY, y);
+  assert.ok(d.nodes.find((x) => x.id === "leave-record").positionY > y);
+  assert.ok(d.nodes.find((x) => x.id === "leave-director").positionY < y);
+  assert.ok(d.edges.some((e) => e.sourceNodeId === "leave-manager" && e.targetNodeId === "leave-record")); // 短假照舊直接登記
+
+  const all = leaveFlow();
+  const every = g.addStage(all, i, "人資確認", true, true);
+  assert.deepEqual(all.edges.filter((e) => e.targetNodeId === "leave-record").map((e) => e.sourceNodeId), [every.id]);
+});
+
+test("流程：刪掉一關會接到它核准後的那一關，不會斷", () => {
+  const d = leaveFlow();
+  g.removeStage(d, "leave-director");
+  assert.equal(d.nodes.length, 5);
+  assert.deepEqual(d.edges.filter((e) => e.sourceNodeId === "leave-manager").map((e) => e.targetNodeId), ["leave-record", "leave-record", "leave-reject"]);
+  assert.ok(d.edges.every((e) => d.nodes.some((n) => n.id === e.sourceNodeId) && d.nodes.some((n) => n.id === e.targetNodeId)));
+});
+
+test("流程：自動排列由上往下、不重疊，有迴圈也排得完", () => {
+  const d = leaveFlow();
+  d.edges.push({ sourceNodeId: "leave-director", targetNodeId: "leave-manager", condition: null });
+  g.arrange(d);
+  const y = Object.fromEntries(d.nodes.map((n) => [n.id, n.positionY]));
+  assert.ok(y["leave-start"] < y["leave-manager"] && y["leave-manager"] < y["leave-director"] && y["leave-director"] < y["leave-record"] && y["leave-record"] < y["leave-end"]);
+  assert.equal(new Set(d.nodes.map((n) => `${n.positionX},${n.positionY}`)).size, d.nodes.length);
+  const fresh = g.newFlow();
+  assert.equal(new Set(fresh.nodes.map((n) => n.id)).size, 5);
 });

@@ -4,7 +4,11 @@ export type ConditionGroup = { operator: string; leaves?: ConditionLeaf[] | null
 export type FlowRule = { sort: number; condition?: ConditionGroup | null; action?: { type: number; targetUser: number; message?: string | null } | null };
 export type FlowNode = { id: string; stageName: string; type: number; positionX: number; positionY: number; rules?: FlowRule[] | null };
 export type FlowEdge = { sourceNodeId: string; targetNodeId: string; condition?: ConditionGroup | null };
-export type FlowSnapshot = { versionId: number; flowId: number; flowName?: string; flowVersion?: string; nodes: FlowNode[]; edges: FlowEdge[] };
+export type FlowSnapshot = { versionId: number; flowId: number; flowName?: string; flowVersion?: string; nodes: FlowNode[]; edges: FlowEdge[]; revision?: number | null };
+export type FlowDraft = { name: string; nodes: FlowNode[]; edges: FlowEdge[] };
+export type OwnFlow = { versionId: number; name: string; flowVersion: string; updatedAt: string; updatedBy: string; usedBy: string[] };
+/** 條件可以選的欄位；choices 是 null 代表自己填值。 */
+export type ConditionField = { key: string; label: string; choices: string[] | null };
 
 export type InputType =
   | "text" | "textarea" | "number" | "currency" | "date" | "time" | "daterange" | "select" | "multiselect"
@@ -59,7 +63,7 @@ export type FormDetail = {
 };
 export type Issue = { level: "error" | "warning"; code: string; message: string; target: "form" | "fields" | "stages"; ref?: string };
 export type FlowListItem = { id: number; flowName: string; description?: string; flowVersionList: { versionId: number; flowVersion: string; isActive: boolean }[] };
-export type FlowList = { items: FlowListItem[]; fetchedAt: string; stale: boolean };
+export type FlowList = { items: FlowListItem[]; fetchedAt?: string | null; stale: boolean };
 
 export type NodeState = "joining" | "waiting" | "done" | "stuck";
 export type SimStep = { nodeId: string; name: string; order: number; state: NodeState; roleName?: string; reason?: string; rules: { message?: string; actionType?: number }[] };

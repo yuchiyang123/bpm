@@ -168,7 +168,7 @@ async function importFile(e: Event) {
 .acts { display: flex; align-items: center; justify-content: flex-end; gap: 0.15rem; }
 .save { margin-right: 0.5rem; white-space: nowrap; }
 .work > :nth-child(2) { flex: 1; min-height: 0; }
-.desk { position: relative; display: grid; grid-template-columns: 15rem minmax(0, 1fr) 20rem; overflow: hidden; }
+.desk { position: relative; display: grid; grid-template-columns: 15rem minmax(0, 1fr) 20rem; grid-template-rows: minmax(0, 1fr); overflow: clip; }
 .side { position: relative; overflow-y: auto; min-height: 0; background: var(--ui-bg); }
 .side--left { border-right: 1px solid var(--ui-border); }
 .side--right { border-left: 1px solid var(--ui-border); }

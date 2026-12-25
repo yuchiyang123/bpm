@@ -67,7 +67,7 @@ app.Use(async (ctx, next) =>
     }
 });
 
-app.UseDefaultFiles();
+app.UseDefaultFiles(new DefaultFilesOptions { RedirectToAppendTrailingSlash = false });
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = c =>

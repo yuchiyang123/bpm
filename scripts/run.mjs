@@ -2,7 +2,8 @@
 // npm run dev    前後端都熱更新：網頁 http://127.0.0.1:3240、API http://127.0.0.1:5240
 // npm test       後端測試、前端型別檢查、前端測試，同時跑
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { cp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -25,8 +26,9 @@ if (!existsSync(`${web}/node_modules`)) await must("npm ci --no-audit --no-fund"
 
 if (mode === "start") {
   await must("npm run build", { cwd: web });
-  rmSync(`${root}api/wwwroot`, { recursive: true, force: true });
-  cpSync(`${web}/.output/public`, `${root}api/wwwroot`, { recursive: true });
+  await rm(`${root}api/wwwroot`, { recursive: true, force: true });
+  // 不用 cpSync：Node 22 在 Windows 遇到中文路徑會當掉
+  await cp(`${web}/.output/public`, `${root}api/wwwroot`, { recursive: true });
   await must("dotnet build api -c Release --nologo -v q");
   console.log(`\n  表單流程：http://127.0.0.1:${port}\n`);
   process.exit(await run("dotnet run -c Release --no-build --no-launch-profile", { cwd: `${root}api`, env: { ...devEnv, ASPNETCORE_URLS: `http://127.0.0.1:${port}` } }));

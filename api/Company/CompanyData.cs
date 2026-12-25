@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Company;
 
-/// <summary>關卡可以指定給「申請人的主管」，寫在 StageSetting.RoleId 裡，和一般角色代號並列。</summary>
+/// <summary>關卡可以指定給申請人的主管或申請人本人，寫在 StageSetting.RoleId 裡，和一般角色代號並列。</summary>
 public static class Approvers
 {
-    public const string Manager = "@manager", Upper = "@manager2";
-    public static readonly (string Id, string Name)[] All = [(Manager, "申請人的直屬主管"), (Upper, "申請人的上兩層主管")];
+    public const string Manager = "@manager", Upper = "@manager2", Applicant = "@applicant";
+    public static readonly (string Id, string Name)[] All = [(Manager, "申請人的直屬主管"), (Upper, "申請人的上兩層主管"), (Applicant, "申請人本人")];
     public static bool IsManager(string? id) => id is Manager or Upper;
 
     /// <summary>主管不夠兩層時，由最上面那一位處理。</summary>
@@ -27,6 +27,9 @@ public sealed partial class CompanyData
     public List<Employee> Managers { get; private init; } = [];
     public DateOnly Today { get; private init; }
     public WorkSchedule Schedule { get; private init; } = null!;
+    /// <summary>依年資給假時，一天算幾分鐘。部分工時已經乘上比例。</summary>
+    public decimal LeaveDayMinutes { get; private init; }
+    private decimal? PartTime { get; init; }
     public List<LeaveType> LeaveTypes { get; private init; } = [];
     public List<LeaveGrant> Grants { get; private init; } = [];
     /// <summary>申請人還有效的假（簽核中與已核准）。</summary>
@@ -68,7 +71,7 @@ public sealed partial class CompanyData
         if (start > Today) return $"{start:yyyy/M/d} 到職";
         var months = AnnualLeave.Months(start, Today);
         var next = GrantsOf(type.Id).Where(g => g.Id == 0 && g.ValidFrom > Today).OrderBy(g => g.ValidFrom).FirstOrDefault();
-        return $"年資{AnnualLeave.Length(months)}{(next is null ? "" : $"，下次 {next.ValidFrom:yyyy/M/d} 給 {ShowDays(next.Minutes)}")}";
+        return $"年資{AnnualLeave.Length(months)}{(next is null ? "" : $"，下次 {next.ValidFrom:yyyy/M/d} 給 {ShowDays(next.Minutes)}")}{(PartTime is { } p ? $"。每週 {Applicant.WeeklyHours:0.##} 小時，按比例給 {p * 100:0.#}%" : "")}";
     }
 
     /// <summary>還沒用完、最快到期的那一筆。</summary>
@@ -78,12 +81,13 @@ public sealed partial class CompanyData
     public string ShowDays(int minutes) => $"{Math.Round((decimal)minutes / Schedule.StandardMinutes, 2):0.##} 天";
 
     /// <param name="values">送來的值：裡面提到的員工和日期決定要讀哪些資料。</param>
+    /// <param name="left">離職的人也要讀，離職結算才用。</param>
     /// <param name="exceptCase">不把這個案件自己保留的假算進去。</param>
-    public static async Task<CompanyData> LoadAsync(BpmDb db, string userId, JsonObject? values, TimeProvider clock, CancellationToken ct, int? exceptCase = null)
+    public static async Task<CompanyData> LoadAsync(BpmDb db, string userId, JsonObject? values, TimeProvider clock, CancellationToken ct, int? exceptCase = null, bool left = false)
     {
         var setting = await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new();
         var today = Today_(clock, setting);
-        var me = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.UserId == userId && e.Active, ct);
+        var me = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.UserId == userId && (e.Active || left), ct);
 
         var managers = new List<Employee>();
         var seen = new HashSet<string> { me?.Id ?? "" };
@@ -116,11 +120,14 @@ public sealed partial class CompanyData
         var types = await db.LeaveTypes.AsNoTracking().OrderBy(t => t.Sort).ToListAsync(ct);
         List<LeaveGrant> stored = me is null ? [] : await db.LeaveGrants.AsNoTracking().Where(g => g.EmployeeId == me.Id).ToListAsync(ct);
         var until = (to > today ? to : today).AddYears(1);
+        var whole = shifts.GetValueOrDefault(setting.DefaultShiftId) is { } common ? WorkSchedule.Minutes(common) : 480;
+        var share = me is null ? null : AnnualLeave.PartTimeShare(me, whole * (7 - OffDays(setting).Count));
+        var dayMinutes = share is { } part ? whole * part : schedule.StandardMinutes;
         return new()
         {
             Applicant = me, Managers = managers, Today = today, People = people,
-            Schedule = schedule, LeaveTypes = types,
-            Grants = me is null ? [] : [.. AnnualLeave.Merge(stored, types.SelectMany(t => AnnualLeave.Grants(t, me, schedule.StandardMinutes, until)))],
+            Schedule = schedule, LeaveDayMinutes = dayMinutes, PartTime = share, LeaveTypes = types,
+            Grants = me is null ? [] : [.. AnnualLeave.Merge(stored, types.SelectMany(t => AnnualLeave.Grants(t, me, dayMinutes, until)))],
             Records = [.. records.Where(r => r.EmployeeId == me?.Id)],
             OthersAway = [.. records.Where(r => r.EmployeeId != me?.Id)],
         };
@@ -137,7 +144,7 @@ public sealed partial class CompanyData
     private static IEnumerable<DateOnly> Dates(JsonNode? n) => n switch
     {
         JsonObject o => o.SelectMany(x => Dates(x.Value)),
-        JsonValue v when DatePattern().IsMatch(v.ToString()) && DateOnly.TryParseExact(v.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) => [d],
+        JsonValue v when DatePattern().IsMatch(v.ToString()) && DateOnly.TryParseExact(v.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d.Year is >= 1900 and <= 2200 => [d],
         _ => [],
     };
 

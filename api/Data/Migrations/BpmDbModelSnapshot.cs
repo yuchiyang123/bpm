@@ -92,6 +92,9 @@ namespace Bpm.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("HireDate")
                         .HasColumnType("TEXT");
 
@@ -119,6 +122,9 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("WeeklyHours")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -567,6 +573,10 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccessJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("Archived")
                         .HasColumnType("INTEGER");

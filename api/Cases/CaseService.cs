@@ -20,10 +20,12 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
 
     public async Task<int> CreateAsync(int formId, JsonObject values, bool submit, CancellationToken ct)
     {
-        var version = await (from f in db.Forms
-                             join v in db.FormVersions on f.CurrentVersionId equals v.Id
-                             where f.Id == formId && !f.Archived
-                             select v).FirstOrDefaultAsync(ct) ?? throw AppException.NotFound("可以申請的表單");
+        var found = await (from f in db.Forms
+                           join v in db.FormVersions on f.CurrentVersionId equals v.Id
+                           where f.Id == formId && !f.Archived
+                           select new { v, f.AccessJson }).FirstOrDefaultAsync(ct);
+        if (found is null || !Json.Read<FormAccess>(found.AccessJson).CanApply(me, (await AccessAsync(ct)).Self)) throw AppException.NotFound("可以申請的表單");
+        var version = found.v;
         var now = Now;
         // 檢查額度到存檔之間不能有別的寫入，所以整段包在同一個交易裡（SQLite 一次只有一個寫入者）
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -46,6 +48,9 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         var item = await LoadAsync(id, ct);
         if (item.ApplicantId != me.Id) throw AppException.NotFound("這個案件");
         if (item.Status != CaseStatus.Draft) throw AppException.Conflict("這個案件已經送出了。");
+        // 存草稿之後才被收回權限的，草稿留著但不能送
+        if (submit && !Json.Read<FormAccess>(await db.Forms.Where(f => f.Id == item.FormId).Select(f => f.AccessJson).FirstAsync(ct)).CanApply(me, _access!.Self))
+            throw AppException.Forbidden("你現在沒有權限申請這張表單。");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await FillDraftAsync(item, values, submit, ct);
         await SaveOrConflictAsync(item, "這份草稿在別的視窗改過了，請重新整理。", ct);
@@ -172,11 +177,11 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     public async Task ReassignAsync(CancellationToken ct)
     {
         var waiting = await db.Cases.Include(c => c.Nodes).Where(c => (c.Status == CaseStatus.Running || c.Status == CaseStatus.Stuck)
-            && c.Nodes.Any(n => n.State == NodeState.Waiting && n.AssigneeId != null)).ToListAsync(ct);
+            && c.Nodes.Any(n => n.State == NodeState.Waiting && n.AssigneeId != null && n.RoleId != Approvers.Applicant)).ToListAsync(ct);
         foreach (var item in waiting)
         {
             var company = await CompanyData.LoadAsync(db, item.ApplicantId, null, clock, ct);
-            foreach (var n in item.Nodes.Where(n => n is { State: NodeState.Waiting, AssigneeId: not null }))
+            foreach (var n in item.Nodes.Where(n => n is { State: NodeState.Waiting, AssigneeId: not null, RoleId: not Approvers.Applicant }))
                 if (Approvers.Pick(n.RoleId, company.Managers) is { } boss && boss.UserId != n.AssigneeId)
                 {
                     (n.AssigneeId, n.AssigneeName) = (boss.UserId, boss.Name);
@@ -209,7 +214,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
                 node.RoleId = setting?.RoleId;
                 // 申請人的主管；或這一關剛好是申請人自己的角色，不能自己簽，改送主管
                 var boss = Approvers.IsManager(node.RoleId) || own.Contains(node.RoleId ?? "") ? Approvers.Pick(node.RoleId, company.Managers) : null;
-                (node.AssigneeId, node.AssigneeName) = (boss?.UserId, boss?.Name);
+                (node.AssigneeId, node.AssigneeName) = node.RoleId == Approvers.Applicant ? (item.ApplicantId, item.ApplicantName) : (boss?.UserId, boss?.Name);
                 (node.CompletedAt, node.CompletedBy, node.CompletedById) = (null, null, null);
             }
             else if (p.State != NodeState.Joining) node.CompletedAt ??= now;

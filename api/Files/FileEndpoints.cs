@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Bpm.Api.Cases;
 using Bpm.Api.Data;
 using Bpm.Api.Components;
+using Bpm.Api.Forms;
 using Bpm.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,8 +47,13 @@ public static class FileEndpoints
         app.MapGet("/api/files/{id:guid}", async (Guid id, BpmDb db, StorageOptions o, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
             var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct);
-            var allowed = file is not null && (file.CaseId is { } caseId
-                ? await (await Access.LoadAsync(db, me, clock, ct)).Visible(db.Cases).AnyAsync(c => c.Id == caseId, ct) : file.UploaderId == me.Id);
+            var allowed = file is not null && file.UploaderId == me.Id;
+            if (file?.CaseId is { } caseId)
+            {
+                var access = await Access.LoadAsync(db, me, clock, ct);
+                var c = await access.Visible(db.Cases.AsNoTracking().Include(x => x.FormVersion).Include(x => x.Nodes)).FirstOrDefaultAsync(x => x.Id == caseId, ct);
+                allowed = c is not null && (allowed || Redaction.For(Json.Read<FormSchema>(c.FormVersion.SchemaJson), c, access).CanSeeFile(Json.Read<JsonObject>(c.DataJson), id));
+            }
             var path = Path.Combine(Path.GetFullPath(o.FilesPath), id.ToString("N"));
             if (!allowed || !File.Exists(path)) throw AppException.NotFound("這個檔案");
             // 給檔名就會是 Content-Disposition: attachment，瀏覽器不會直接打開

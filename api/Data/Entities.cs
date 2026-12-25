@@ -11,6 +11,8 @@ public sealed class Form
     [MaxLength(500)] public string Description { get; set; } = "";
     /// <summary>單據分類，例如人事、採購。只用來找案件，改了馬上生效，不跟著版本走。</summary>
     [MaxLength(30)] public string Category { get; set; } = "";
+    /// <summary>FormAccess：誰可以申請、誰可以看所有案件。改了馬上生效，不跟著版本走。</summary>
+    public string AccessJson { get; set; } = "{}";
     public string SchemaJson { get; set; } = "{}";
     public string BindingJson { get; set; } = "{}";
     /// <summary>選流程當下存的一份流程圖。</summary>

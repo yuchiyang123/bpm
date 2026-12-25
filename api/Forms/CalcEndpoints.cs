@@ -16,6 +16,7 @@ public static class CalcEndpoints
     /// <summary>填表途中即時計算。只回計算欄位和提醒，不存任何東西。</summary>
     public static void MapCalc(this IEndpointRouteBuilder app) => app.MapPost("/api/calc", async (CalcRequest body, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
     {
+        AppException.Need(body.Values);
         var (schema, binding, current, applicant) = await SourceAsync(body, db, me, clock, ct);
         var company = await CompanyData.LoadAsync(db, applicant, body.Values, clock, ct, body.CaseId);
         var r = FormValues.Apply(schema, current, body.Values, body.NodeId, _ => null, false, company);
@@ -42,8 +43,7 @@ public static class CalcEndpoints
             var f = await db.Forms.AsNoTracking().FirstOrDefaultAsync(x => x.Id == draftId, ct) ?? throw AppException.NotFound("這份表單");
             return (Json.Read<FormSchema>(f.SchemaJson), Json.Read<FlowBinding>(f.BindingJson), [], me.Id);
         }
-        var v = await (from f in db.Forms.AsNoTracking() join x in db.FormVersions on f.CurrentVersionId equals x.Id where f.Id == body.FormId && !f.Archived select x)
-            .FirstOrDefaultAsync(ct) ?? throw AppException.NotFound("可以申請的表單");
+        var v = await FormEndpoints.PublishedAsync(db, body.FormId ?? 0, await Access.LoadAsync(db, me, clock, ct), ct);
         return (Json.Read<FormSchema>(v.SchemaJson), Json.Read<FlowBinding>(v.BindingJson), [], me.Id);
     }
 }

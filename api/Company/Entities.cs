@@ -19,6 +19,10 @@ public sealed class Employee
     public DateOnly? DelegateFrom { get; set; }
     public DateOnly? DelegateTo { get; set; }
     public DateOnly? HireDate { get; set; }
+    /// <summary>最後工作日。過了這天自動變成離職，之後也不能請假。</summary>
+    public DateOnly? EndDate { get; set; }
+    /// <summary>部分工時的人每週約定上班幾小時；空的是全時。特休照比例給。</summary>
+    public decimal? WeeklyHours { get; set; }
     /// <summary>年資從哪天算，和到職日不同時才填：留職停薪、回任、集團轉調。</summary>
     public DateOnly? SeniorityDate { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public DateOnly? SeniorityStart => SeniorityDate ?? HireDate;

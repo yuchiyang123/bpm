@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
+using Bpm.Api.Company;
+using Bpm.Api.Components;
 using Bpm.Api.Flow;
+using Bpm.Api.Identity;
 
 namespace Bpm.Api.Forms;
 
@@ -32,12 +35,45 @@ public sealed class FormComponent
     public ConditionGroup? VisibleWhen { get; set; }
     /// <summary>由哪幾關填；空的代表申請人填。</summary>
     public List<string>? Stages { get; set; }
+    /// <summary>誰看得到內容；空的代表看得到案件的人都看得到。放在區塊上就管整個區塊。</summary>
+    public FieldReaders? Readers { get; set; }
     public FormProps? Props { get; set; }
     /// <summary>容器的內容。區塊有一格，分欄有 2–4 格。</summary>
     public List<List<FormComponent>>? Slots { get; set; }
     public List<TableColumn>? Columns { get; set; }
 
     public bool FilledByStage(string? nodeId) => nodeId is null ? Stages is not { Count: > 0 } : Stages?.Contains(nodeId) == true;
+}
+
+/// <summary>除了填的人以外，還有誰看得到。</summary>
+public sealed class FieldReaders
+{
+    public bool Applicant { get; set; }
+    /// <summary>處理這幾關的人。</summary>
+    public List<string> Stages { get; set; } = [];
+    public List<string> Roles { get; set; } = [];
+}
+
+/// <summary>一群人：符合任何一項就算。全部空的就是沒有人。</summary>
+public sealed class Audience
+{
+    public List<string> Roles { get; set; } = [];
+    public List<string> Departments { get; set; } = [];
+    public List<RefItem> People { get; set; } = [];
+
+    public bool Includes(ICurrentUser me, Employee? self) => Roles.Any(me.Roles.Contains)
+        || (self is not null && (Departments.Contains(self.Department) || People.Any(p => p.Id == self.Id)));
+}
+
+/// <summary>表單的權限。和分類一樣改了馬上生效，不跟著版本走。</summary>
+public sealed class FormAccess
+{
+    /// <summary>誰看得到這張表單、可以申請；null 是所有人。</summary>
+    public Audience? Apply { get; set; }
+    /// <summary>除了申請人和經手的人，還有誰可以看這張表單的所有案件；null 是沒有。</summary>
+    public Audience? Watch { get; set; }
+
+    public bool CanApply(ICurrentUser me, Employee? self) => Apply?.Includes(me, self) ?? true;
 }
 
 public sealed record FormOption(string Value, string Label);

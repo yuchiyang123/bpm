@@ -32,7 +32,7 @@ public static class Values
         if (v is null) return null;
         var s = Text(v);
         if (s.Length == 0) return null;
-        return DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? s : throw new FormatException("日期格式不對");
+        return DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d.Year is >= 1900 and <= 2200 ? s : throw new FormatException("日期格式不對");
     }
 
     public static string? Time(JsonNode? v)

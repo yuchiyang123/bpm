@@ -76,7 +76,7 @@ public static class CaseEndpoints
 
         g.MapPost("/", async (SubmitCase body, CaseService service, CancellationToken ct) =>
         {
-            var id = await service.CreateAsync(body.FormId, body.Values, body.Submit, ct);
+            var id = await service.CreateAsync(body.FormId, AppException.Need(body.Values), body.Submit, ct);
             return new { id, no = No(id) };
         });
 
@@ -90,28 +90,34 @@ public static class CaseEndpoints
             var active = c.Status is CaseStatus.Running or CaseStatus.Stuck;
             var mine = c.ApplicantId == me.Id;
             var leave = await db.LeaveRecords.AsNoTracking().FirstOrDefaultAsync(r => r.CaseId == id, ct);
+            // 看不到的內容在這裡就拿掉，不送到瀏覽器
+            var data = Json.Read<JsonObject>(c.DataJson);
+            var schema = Json.Read<FormSchema>(v.SchemaJson);
+            var hide = Redaction.For(schema, c, access);
+            var flow = hide.Flow(Json.Read<FlowSnapshot>(v.FlowJson), binding);
+            var shown = hide.Schema(schema, data);
             return new CaseDetail(c.Id, No(c.Id), c.Title, c.FormId, v.Name, v.Number, c.ApplicantName, mine, c.Status, c.Outcome, c.CreatedAt, c.SubmittedAt, c.FinishedAt,
-                Json.Read<JsonObject>(c.DataJson), Json.Read<FormSchema>(v.SchemaJson), Json.Read<FlowSnapshot>(v.FlowJson),
+                hide.Data(data), shown, flow.Flow,
                 binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => roles.NameOf(s.Value.RoleId)),
                 [.. c.Nodes.OrderBy(n => n.Order).Select(n =>
                 {
                     var myRole = active && access.CanHandle(c.ApplicantId, n);
-                    return new CaseNodeView(n.NodeId, n.Name, n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : roles.NameOf(n.RoleId)), n.AssigneeId, n.Reason, n.ArrivedAt, n.CompletedAt, n.CompletedBy,
+                    return new CaseNodeView(n.NodeId, n.Name, n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : roles.NameOf(n.RoleId)), n.AssigneeId, flow.Reason(n.NodeId, n.Reason), n.ArrivedAt, n.CompletedAt, n.CompletedBy,
                         myRole && n.State == NodeState.Waiting, myRole && n.State == NodeState.Stuck);
                 })],
                 Json.Read<List<int>>(c.TakenEdgesJson),
-                [.. c.Events.OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, e.NodeName, e.ActorName, e.RoleName, e.Message, e.ActionType, e.DataJson is null ? null : Json.Read<JsonObject>(e.DataJson)))],
-                mine && active, leave is null ? null : Json.Read<List<DayPart>>(leave.PartsJson),
+                [.. c.Events.Where(e => e.Type != CaseEventType.Notice || !flow.Messages.Contains((e.NodeId ?? "", e.Message))).OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, e.NodeName, e.ActorName, e.RoleName, e.Type == CaseEventType.Stuck ? flow.Reason(e.NodeId, e.Message) : e.Message, e.ActionType, e.DataJson is null ? null : hide.Data(Json.Read<JsonObject>(e.DataJson))))],
+                mine && active, leave is null || hide.Keys.Contains(binding.Leave?.PeriodKey ?? "") ? null : Json.Read<List<DayPart>>(leave.PartsJson),
                 leave?.State switch { LeaveState.Held => "held", LeaveState.Approved => "approved", LeaveState.Cancelled => "cancelled", _ => null });
         });
 
         g.MapPut("/{id:int}/draft", async (int id, DraftValues body, CaseService service, CancellationToken ct) =>
         {
-            await service.SaveDraftAsync(id, body.Values, body.Submit, ct);
+            await service.SaveDraftAsync(id, AppException.Need(body.Values), body.Submit, ct);
             return new { id, no = No(id) };
         });
         g.MapDelete("/{id:int}/draft", async (int id, CaseService service, CancellationToken ct) => { await service.DeleteDraftAsync(id, ct); return Results.NoContent(); });
-        g.MapPost("/{id:int}/nodes/{nodeId}/complete", async (int id, string nodeId, StageValues body, CaseService service, CancellationToken ct) => { await service.CompleteAsync(id, nodeId, body.Values, ct); return Results.NoContent(); });
+        g.MapPost("/{id:int}/nodes/{nodeId}/complete", async (int id, string nodeId, StageValues body, CaseService service, CancellationToken ct) => { await service.CompleteAsync(id, nodeId, AppException.Need(body.Values), ct); return Results.NoContent(); });
         g.MapPost("/{id:int}/nodes/{nodeId}/reopen", async (int id, string nodeId, CaseService service, CancellationToken ct) => { await service.ReopenAsync(id, nodeId, ct); return Results.NoContent(); });
         g.MapPost("/{id:int}/withdraw", async (int id, CaseService service, CancellationToken ct) => { await service.WithdrawAsync(id, ct); return Results.NoContent(); });
     }

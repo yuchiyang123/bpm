@@ -48,7 +48,7 @@ public static class Calculator
         return new(start, Clock(p["startTime"]), end, Clock(p["endTime"]));
     }
 
-    private static DateOnly? Day(JsonNode? n) => n is not null && DateOnly.TryParseExact(n.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+    private static DateOnly? Day(JsonNode? n) => n is not null && DateOnly.TryParseExact(n.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d.Year is >= 1900 and <= 2200 ? d : null;
 
     private static CalcResult Measure(FormComponent c, FormCalc calc, JsonObject data, CompanyData? company)
     {

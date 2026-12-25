@@ -10,7 +10,7 @@ public sealed record PersonItem(string Id, string Name, string Department, strin
 public sealed record MyLeaveType(string Id, string Name, LeaveUnit Unit, bool NeedsProof, string Note, int? LeftMinutes, decimal? LeftDays);
 public sealed record MyLeaveRecord(string Id, string Name);
 public sealed record EmployeeBody(string Id, string UserId, string Name, string? Department, string? Title, string? Email, string? ManagerId, string? DelegateId,
-    DateOnly? DelegateFrom, DateOnly? DelegateTo, DateOnly? HireDate, string? ShiftId, bool Active, JsonObject? Custom, DateOnly? SeniorityDate = null);
+    DateOnly? DelegateFrom, DateOnly? DelegateTo, DateOnly? HireDate, string? ShiftId, bool Active, JsonObject? Custom, DateOnly? SeniorityDate = null, DateOnly? EndDate = null, decimal? WeeklyHours = null);
 public sealed record SettingBody(string WeeklyOff, string DefaultShiftId, int UtcOffsetMinutes);
 public sealed record GrantBody(string EmployeeId, string LeaveTypeId, decimal Days, DateOnly ValidFrom, DateOnly ValidTo, string? Note);
 public sealed record RosterBody(string EmployeeId, DateOnly Date, string? ShiftId, bool Clear);
@@ -21,6 +21,9 @@ public static class CompanyEndpoints
     public static void MapCompany(this IEndpointRouteBuilder app)
     {
         // ── 填表的人要用的：只給名字和部門 ──
+        app.MapGet("/api/departments", async (BpmDb db, ICurrentUser me, CancellationToken ct) => me.IsDesigner()
+            ? await db.Employees.AsNoTracking().Where(e => e.Active && e.Department != "").Select(e => e.Department).Distinct().OrderBy(d => d).ToListAsync(ct)
+            : throw AppException.Forbidden("只有流程管理員可以設定表單權限。"));
         app.MapGet("/api/people", async (string? q, BpmDb db, CancellationToken ct) =>
         {
             var list = db.Employees.AsNoTracking().Where(e => e.Active);
@@ -58,7 +61,7 @@ public static class CompanyEndpoints
 
         g.MapPut("/setting", async (SettingBody body, BpmDb db, CancellationToken ct) =>
         {
-            var off = body.WeeklyOff.Split(',', StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
+            var off = (body.WeeklyOff ?? throw AppException.Invalid("要設定每週固定休假。")).Split(',', StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
             if (off.Any(x => x is not ("0" or "1" or "2" or "3" or "4" or "5" or "6")) || off.Count > 6) throw AppException.Invalid("每週至少要有一天上班。");
             if (!await db.Shifts.AnyAsync(s => s.Id == body.DefaultShiftId, ct)) throw AppException.Invalid("找不到這個班別。");
             if (body.UtcOffsetMinutes is < -720 or > 840) throw AppException.Invalid("時區不對。");
@@ -90,12 +93,12 @@ public static class CompanyEndpoints
                 Items = rows.Select(e => new
                 {
                     e.Id, e.UserId, e.Name, e.Department, e.Title, e.Email, e.ManagerId, ManagerName = names.GetValueOrDefault(e.ManagerId ?? ""),
-                    e.DelegateId, DelegateName = names.GetValueOrDefault(e.DelegateId ?? ""), e.DelegateFrom, e.DelegateTo, e.HireDate, e.SeniorityDate, e.ShiftId, e.Active, Custom = Json.Read<JsonObject>(e.CustomJson),
+                    e.DelegateId, DelegateName = names.GetValueOrDefault(e.DelegateId ?? ""), e.DelegateFrom, e.DelegateTo, e.HireDate, e.SeniorityDate, e.EndDate, e.WeeklyHours, e.ShiftId, e.Active, Custom = Json.Read<JsonObject>(e.CustomJson),
                 }),
             };
         });
 
-        g.MapPut("/employees/{id}", async (string id, EmployeeBody body, BpmDb db, CaseService cases, CancellationToken ct) =>
+        g.MapPut("/employees/{id}", async (string id, EmployeeBody body, BpmDb db, CaseService cases, TimeProvider clock, CancellationToken ct) =>
         {
             if (id != body.Id || string.IsNullOrWhiteSpace(id) || id.Length > 50) throw AppException.Invalid("員工編號不對。");
             if (string.IsNullOrWhiteSpace(body.Name)) throw AppException.Invalid("姓名必填。", new Dictionary<string, string> { ["name"] = "必填" });
@@ -105,12 +108,19 @@ public static class CompanyEndpoints
                 if (other is not null && (other == id || !await db.Employees.AnyAsync(e => e.Id == other, ct))) throw AppException.Invalid($"{what}要是另一位員工。");
             if (body.ShiftId is not null && !await db.Shifts.AnyAsync(s => s.Id == body.ShiftId, ct)) throw AppException.Invalid("找不到這個班別。");
             if (body.DelegateFrom > body.DelegateTo) throw AppException.Invalid("代理的結束日期不能早於開始日期。");
+            var today = DateOnly.FromDateTime(CompanyData.LocalNow(clock, await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new()));
+            void Bad(string key, string message) => throw AppException.Invalid(message, new Dictionary<string, string> { [key] = message });
+            foreach (var (key, date, name) in new[] { ("hireDate", body.HireDate, "到職日"), ("seniorityDate", body.SeniorityDate, "年資起算日") })
+                if (date is { } d && !Plausible(d, today)) Bad(key, $"{name}不合理，請檢查年份。");
+            if (body.EndDate < body.HireDate) Bad("endDate", "最後工作日不能早於到職日。");
+            if (body.WeeklyHours is <= 0 or > 60) Bad("weeklyHours", "每週工時要在 0 到 60 小時之間。");
+            if (!string.IsNullOrWhiteSpace(body.Email) && !IsEmail(body.Email)) Bad("email", "Email 格式不對。");
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             var e = await db.Employees.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (e is null) db.Add(e = new() { Id = id });
             (e.UserId, e.Name, e.Department, e.Title, e.Email) = (userId, Clip(body.Name, 100), Clip(body.Department, 100), Clip(body.Title, 100), Clip(body.Email, 200));
             (e.ManagerId, e.DelegateId, e.DelegateFrom, e.DelegateTo, e.HireDate, e.ShiftId, e.Active) = (body.ManagerId, body.DelegateId, body.DelegateFrom, body.DelegateTo, body.HireDate, body.ShiftId, body.Active);
-            e.SeniorityDate = body.SeniorityDate;
+            (e.SeniorityDate, e.EndDate, e.WeeklyHours, e.Active) = (body.SeniorityDate, body.EndDate, body.WeeklyHours, body.Active && !(body.EndDate < today));
             if (body.Custom is not null) e.CustomJson = Json.Write(body.Custom);
             await db.SaveChangesAsync(ct);
             CheckLoops(await db.Employees.Where(x => x.ManagerId != null).ToDictionaryAsync(x => x.Id, x => x.ManagerId!, ct));
@@ -119,6 +129,10 @@ public static class CompanyEndpoints
             return Results.NoContent();
         });
     }
+
+    /// <summary>1920 年以前或超過一年以後的到職日，多半是民國、西元弄錯。</summary>
+    public static bool Plausible(DateOnly d, DateOnly today) => d.Year >= 1920 && d <= today.AddYears(1);
+    public static bool IsEmail(string s) => System.Text.RegularExpressions.Regex.IsMatch(s.Trim(), @"^[^\s@]+@[^\s@]+\.[^\s@.]+$");
 
     /// <summary>主管關係不能繞成一圈。</summary>
     public static void CheckLoops(Dictionary<string, string> boss)
@@ -154,7 +168,7 @@ public static class CompanyEndpoints
 
         g.MapPut("/shifts/{id}", async (string id, Shift body, BpmDb db, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(id) || id.Length > 20 || string.IsNullOrWhiteSpace(body.Name)) throw AppException.Invalid("班別要有代號和名稱。");
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 20 || body.Id != id || string.IsNullOrWhiteSpace(body.Name)) throw AppException.Invalid("班別要有代號和名稱。");
             if (new[] { body.Start, body.End, body.BreakStart ?? 0, body.BreakEnd ?? 0 }.Any(m => m is < 0 or >= 1440)) throw AppException.Invalid("時間不對。");
             if (body.BreakStart is null != body.BreakEnd is null) throw AppException.Invalid("休息的開始和結束都要填。");
             if (WorkSchedule.Minutes(body) <= 0) throw AppException.Invalid("扣掉休息後沒有工作時間。");
@@ -242,6 +256,15 @@ public static class CompanyEndpoints
                 Grants = c.Grants.Where(x => x.Id != 0 || x.ValidTo.Year >= c.Today.Year - 1).OrderByDescending(x => x.ValidFrom).ThenByDescending(x => x.Id).Select(x => new { x.Id, x.LeaveTypeId, Days = Days(x.Minutes, c.Schedule.StandardMinutes), x.ValidFrom, x.ValidTo, x.Note, x.CreatedAt, x.CreatedBy }),
                 Records = c.Records.OrderByDescending(r => r.From).Select(r => new { r.CaseId, Text = CompanyData.Describe(r), r.State }),
             };
+        });
+        // 薪資只拿來算這一次，不存也不寫進紀錄，所以用 POST 不放在網址上
+        g.MapPost("/settlement", async (SettlementBody body, BpmDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var e = await db.Employees.AsNoTracking().FirstOrDefaultAsync(x => x.Id == body.EmployeeId, ct) ?? throw AppException.NotFound("這位員工");
+            if (body.Amount is < 0 or > 100_000_000) throw AppException.Invalid("薪資不對。");
+            if (body.LastDay.Year is < 1920 or > 2200) throw AppException.Invalid("最後工作日不對。");
+            var c = await CompanyData.LoadAsync(db, e.UserId, new() { ["last"] = body.LastDay.ToString("yyyy-MM-dd") }, clock, ct, left: true);
+            return Settlement.Compute(c, body.LastDay, body.Hourly, body.Amount);
         });
         g.MapPost("/grants", async (GrantBody body, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {

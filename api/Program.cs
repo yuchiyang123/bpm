@@ -29,6 +29,7 @@ builder.Services.AddSingleton<RoleDirectory>();
 builder.Services.AddSingleton<Features>();
 builder.Services.AddScoped<CaseService>();
 builder.Services.AddScoped<Importer>();
+builder.Services.AddHostedService<Leavers>();
 builder.Services.AddHttpClient<FlowSource>(c =>
 {
     c.BaseAddress = new Uri(config["FlowApi:BaseUrl"]!);
@@ -64,10 +65,12 @@ app.Use(async (ctx, next) =>
     ctx.Response.Headers.XFrameOptions = "DENY";
     ctx.Response.Headers["Referrer-Policy"] = "same-origin";
     try { await next(ctx); }
-    catch (Exception e) when (e is AppException or BadHttpRequestException && !ctx.Response.HasStarted)
+    catch (Exception e) when (e is AppException or BadHttpRequestException or DbUpdateException && !ctx.Response.HasStarted)
     {
         var (status, message, errors) = e is AppException a ? (a.Status, a.Message, a.Errors)
-            : ((e as BadHttpRequestException)!.StatusCode, e.InnerException is JsonException ? "內容格式不對。" : "請求格式不對。", null);
+            : e is BadHttpRequestException b ? (b.StatusCode, e.InnerException is JsonException ? "內容格式不對。" : "請求格式不對。", null)
+            : (409, "剛好有人同時在改同一筆資料，請重新整理再試一次。", null);
+        if (e is DbUpdateException) app.Logger.LogError(e, "存檔失敗");
         ctx.Response.StatusCode = status;
         await ctx.Response.WriteAsJsonAsync(new { message, errors }, Json.Options);
     }

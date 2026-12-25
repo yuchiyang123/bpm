@@ -27,6 +27,8 @@ public static class LeaveService
         if (company.TypeOf(data[typeKey]?["id"]?.ToString()) is not { } type || Calculator.PeriodOf(data[periodKey]) is not { } period) return;
         if (company.Applicant is not { } me) { errors[typeKey] = "你還沒有員工資料，請人資先建立"; return; }
         if (company.Schedule.Measure(period, type.Unit, type.CountHolidays) is not { } d) { errors[periodKey] = $"期間最多 {WorkSchedule.MaxDays} 天"; return; }
+        if (me.HireDate is { } hired && period.Start < hired) { errors[periodKey] = $"{hired:yyyy/M/d} 才到職，不能請之前的假"; return; }
+        if (me.EndDate is { } end && period.End > end) { errors[periodKey] = $"最後工作日是 {end:yyyy/M/d}，不能請之後的假"; return; }
         if (d.Minutes == 0) { errors[periodKey] = "這段時間都不用上班，不需要請假"; return; }
 
         if (company.Records.FirstOrDefault(r => string.CompareOrdinal(r.From, d.To) < 0 && string.CompareOrdinal(d.From, r.To) < 0) is { } clash)

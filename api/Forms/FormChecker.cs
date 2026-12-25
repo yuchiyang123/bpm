@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Bpm.Api.Cases;
 using Bpm.Api.Company;
 using Bpm.Api.Components;
 using Bpm.Api.Flow;
@@ -32,6 +33,7 @@ public static partial class FormChecker
         CheckStages(schema, graph, binding, roles, issues);
         CheckFields(schema, graph, reach, binding, issues);
         CheckLeave(schema, graph, binding, issues);
+        CheckReaders(schema, graph, binding, roles, issues);
         if (issues.All(i => i.Level != IssueLevel.Error)) CheckDeadEnds(schema, graph, binding, issues);
         return issues;
     }
@@ -91,6 +93,40 @@ public static partial class FormChecker
         else Need(leave.RecordKey, "要取消的假", "leaverecord");
         if (leave.ApprovedNodeId is null || !graph.Nodes.TryGetValue(leave.ApprovedNodeId, out var n) || n.Type != NodeType.Stage)
             issues.Add(new(IssueLevel.Error, "bad-leave", "請假設定還沒選「走到哪一關算核准」。", "stages"));
+        else if (binding.Stages.GetValueOrDefault(n.Id) is { Mode: not StageMode.Auto, RoleId: Approvers.Applicant })
+            issues.Add(new(IssueLevel.Error, "bad-leave", $"「{n.StageName}」由申請人自己處理，不能當成核准。", "stages", n.Id));
+    }
+
+    /// <summary>設定了「誰看得到」的欄位：設定本身對不對，會不會從別的地方被看出來。</summary>
+    private static void CheckReaders(FormSchema schema, FlowGraph graph, FlowBinding binding, IReadOnlySet<string> roles, List<Issue> issues)
+    {
+        void Add(IssueLevel level, string code, string message, FormComponent c) => issues.Add(new(level, code, message, "form", c.Id));
+        static string Name(FormComponent c) => c.Label.Length > 0 ? c.Label : c.Key;
+        var limited = schema.All().Where(c => c.Readers is not null).ToList();
+        if (limited.Count == 0) return;
+        foreach (var c in limited)
+        {
+            if (c.Readers!.Stages.Any(s => !graph.Nodes.TryGetValue(s, out var n) || n.Type != NodeType.Stage)) Add(IssueLevel.Error, "bad-readers", $"「{Name(c)}」開放給不存在的關卡看，請重新選。", c);
+            if (c.Readers.Roles.Any(r => !roles.Contains(r))) Add(IssueLevel.Error, "bad-readers", $"「{Name(c)}」開放給不存在的角色看，請重新選。", c);
+            if (c.Readers is { Applicant: false, Stages.Count: 0, Roles.Count: 0 }) Add(IssueLevel.Warning, "no-readers", $"「{Name(c)}」除了填的人，沒有人看得到內容。", c);
+        }
+
+        var fields = FormValues.Fields(schema);
+        var stages = graph.Snapshot.Nodes.Where(n => n.Type == NodeType.Stage).Select(n => n.Id).ToList();
+        // 每一種看的人各算一次他看不到什麼，再看有沒有從別的欄位漏出去
+        var viewers = stages.Select(s => (Stage: (string?)s, Hidden: new Redaction(schema, binding.Stages.GetValueOrDefault(s)?.RoleId == Approvers.Applicant, new HashSet<string> { s }, binding.Stages.GetValueOrDefault(s)?.RoleId is { } r ? new HashSet<string> { r } : []).Keys))
+            .Prepend((null, new Redaction(schema, true, new HashSet<string>(), new HashSet<string>()).Keys)).ToList();
+        if (schema.TitleKey is { Length: > 0 } title && fields.TryGetValue(title, out var t) && viewers.Any(v => v.Hidden.Contains(title)))
+            Add(IssueLevel.Error, "title-leak", $"「{Name(t)}」是案件標題，列表上每個人都看得到，不能限制誰看。請換一個欄位當標題。", t);
+        foreach (var c in fields.Values)
+        {
+            if (Calculator.IsCalculated(c) && Calculator.Uses(c).Where(fields.ContainsKey).FirstOrDefault(k => viewers.Any(v => v.Hidden.Contains(k) && !v.Hidden.Contains(c.Key))) is { } from)
+                Add(IssueLevel.Warning, "calc-leak", $"「{Name(c)}」是用「{Name(fields[from])}」算出來的，看不到「{Name(fields[from])}」的人還是能從這裡推回去。", c);
+            if (c.Props?.SumFrom is { Length: > 0 } sum && viewers.Any(v => c.FilledByStage(v.Stage) && v.Hidden.Contains(sum.Split('.')[0])))
+                Add(IssueLevel.Error, "sum-hidden", $"負責「{Name(c)}」的人看不到它要加總的表格，請讓他看得到。", c);
+            if (Conditions.Leaves(c.VisibleWhen).Select(l => l.Field).Where(fields.ContainsKey).FirstOrDefault(k => viewers.Any(v => v.Hidden.Contains(k) && !v.Hidden.Contains(c.Key))) is { } when)
+                Add(IssueLevel.Warning, "show-leak", $"「{Name(c)}」會依「{Name(fields[when])}」決定要不要出現，看不到「{Name(fields[when])}」的人可以從這裡猜到。", c);
+        }
     }
 
     /// <summary>只看流程圖本身，畫流程的時候用。</summary>
@@ -147,7 +183,7 @@ public static partial class FormChecker
             var setting = binding.Stages.GetValueOrDefault(n.Id) ?? new();
             if (setting.Mode != StageMode.Auto && string.IsNullOrEmpty(setting.RoleId))
                 issues.Add(new(IssueLevel.Error, "no-role", $"「{n.StageName}」需要人處理，但沒有指定負責角色。", "stages", n.Id));
-            else if (setting.Mode != StageMode.Auto && !roles.Contains(setting.RoleId!) && !Approvers.IsManager(setting.RoleId))
+            else if (setting.Mode != StageMode.Auto && !roles.Contains(setting.RoleId!) && Approvers.All.All(a => a.Id != setting.RoleId))
                 issues.Add(new(IssueLevel.Error, "bad-role", $"「{n.StageName}」的負責角色不存在。", "stages", n.Id));
             if (setting.Mode != StageMode.Manual && owned[n.Id].Any())
                 issues.Add(new(IssueLevel.Error, "skipped-fields", $"「{n.StageName}」有欄位要填（{string.Join("、", owned[n.Id].Select(c => c.Label))}），但設定成不一定會停。請改成「一定要處理」。", "stages", n.Id));

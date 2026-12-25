@@ -72,6 +72,15 @@ public static class OwnFlows
             return Results.NoContent();
         });
 
+        // 只轉成草稿給編輯器看，不存任何東西
+        g.MapPost("/bpmn", async (IFormFile file, RoleDirectory roles, CancellationToken ct) =>
+        {
+            if (file.Length is 0 or > BpmnReader.MaxBytes) throw AppException.Invalid("檔案是空的，或超過 4 MB。");
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            return BpmnReader.Read(buffer.ToArray(), file.FileName, roles);
+        }).DisableAntiforgery();
+
         g.MapPost("/check", (SaveOwnFlow body) => FormChecker.CheckFlow(Guard(body)));
     }
 
@@ -85,7 +94,7 @@ public static class OwnFlows
     }
 
     /// <summary>擋掉結構不對的內容；還沒畫完可以先存，畫得對不對由檢查和發布來把關。</summary>
-    private static FlowSnapshot Guard(SaveOwnFlow body)
+    internal static FlowSnapshot Guard(SaveOwnFlow body)
     {
         var (nodes, edges) = (body.Nodes ?? [], body.Edges ?? []);
         if (nodes.Count is 0 or > 200 || edges.Count > 600) throw AppException.Invalid("一張流程最多 200 關、600 條連線，而且不能是空的。");

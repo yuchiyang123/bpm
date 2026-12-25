@@ -12,7 +12,9 @@ public sealed record SubmitCase(int FormId, JsonObject Values, bool Submit);
 public sealed record DraftValues(JsonObject Values, bool Submit);
 public sealed record StageValues(JsonObject Values);
 public sealed record CaseSummary(int Id, string No, string Title, string FormName, string ApplicantName, CaseStatus Status, string? Outcome, List<string> CurrentStages, DateTime UpdatedAt, DateTime? SubmittedAt);
-public sealed record CasePage(List<CaseSummary> Items, int Total, int Page, int PageSize, Dictionary<string, int> Counts);
+/// <param name="Count">這個人看得到、符合其他條件的件數。</param>
+public sealed record CaseForm(int Id, string Name, string Category, int Count);
+public sealed record CasePage(List<CaseSummary> Items, int Total, int Page, int PageSize, Dictionary<string, int> Counts, List<CaseForm> Forms);
 public sealed record Todo(int CaseId, string No, string Title, string FormName, string ApplicantName, string NodeId, string StageName, string RoleName, DateTime Since);
 public sealed record CaseNodeView(string NodeId, string Name, NodeState State, string? RoleId, string? RoleName, string? AssigneeId, string? Reason, DateTime ArrivedAt, DateTime? CompletedAt, string? CompletedBy, bool CanHandle, bool CanReopen);
 public sealed record CaseEventView(int Id, DateTime At, CaseEventType Type, string? NodeId, string? NodeName, string? ActorName, string? RoleName, string? Message, int? ActionType, JsonObject? Data);
@@ -28,7 +30,7 @@ public static class CaseEndpoints
     {
         var g = app.MapGroup("/api/cases");
 
-        g.MapGet("/", async (string? q, string? status, bool? mine, int? page, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/", async (string? q, string? status, bool? mine, int? form, string? category, int? page, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
             const int size = 20;
             var query = (await Access.LoadAsync(db, me, clock, ct)).Visible(db.Cases.AsNoTracking());
@@ -40,6 +42,11 @@ public static class CaseEndpoints
                 var id = int.TryParse(digits, out var n) ? n : -1;
                 query = query.Where(c => c.Id == id || EF.Functions.Like(c.Title, like, "\\") || EF.Functions.Like(c.ApplicantName, like, "\\") || EF.Functions.Like(c.FormVersion.Name, like, "\\"));
             }
+            // 篩選清單照其他條件算件數，但不受自己影響，才能直接換另一種單
+            var forms = await query.GroupBy(c => c.FormId).Select(x => new { x.Key, Count = x.Count() })
+                .Join(db.Forms, x => x.Key, f => f.Id, (x, f) => new CaseForm(f.Id, f.Name, f.Category, x.Count)).ToListAsync(ct);
+            if (form is not null) query = query.Where(c => c.FormId == form);
+            if (category is not null) query = query.Where(c => db.Forms.Any(f => f.Id == c.FormId && f.Category == category));
             var counts = await query.GroupBy(c => c.Status).Select(x => new { x.Key, Count = x.Count() }).ToListAsync(ct);
             if (Enum.TryParse<CaseStatus>(status, ignoreCase: true, out var s)) query = query.Where(c => c.Status == s);
             var total = await query.CountAsync(ct);
@@ -52,7 +59,8 @@ public static class CaseEndpoints
                 }).ToListAsync(ct);
             return new CasePage([.. items.Select(c => new CaseSummary(c.Id, No(c.Id), c.Title, c.FormName, c.ApplicantName, c.Status, c.Outcome,
                     c.Status is CaseStatus.Running or CaseStatus.Stuck ? c.Stages : [], c.UpdatedAt, c.SubmittedAt))],
-                total, index, size, counts.ToDictionary(c => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(c.Key.ToString()), c => c.Count));
+                total, index, size, counts.ToDictionary(c => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(c.Key.ToString()), c => c.Count),
+                [.. forms.OrderBy(f => f.Category.Length == 0).ThenBy(f => f.Category, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal)]);
         });
 
         app.MapGet("/api/todos", async (BpmDb db, ICurrentUser me, RoleDirectory roles, TimeProvider clock, CancellationToken ct) =>

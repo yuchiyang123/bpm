@@ -104,6 +104,9 @@ namespace Bpm.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("SeniorityDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ShiftId")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
@@ -264,6 +267,14 @@ namespace Bpm.Api.Data.Migrations
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("ExtraDays")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Grant")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -562,6 +573,11 @@ namespace Bpm.Api.Data.Migrations
 
                     b.Property<string>("BindingJson")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAt")

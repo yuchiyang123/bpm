@@ -1,6 +1,6 @@
 {
   "name": "採購與差旅申請",
-  "description": "示範表單：採購、合約、差旅共用一張，依金額與地區走不同的審查與簽核。",
+  "category": "採購", "description": "示範表單：採購、合約、差旅共用一張，依金額與地區走不同的審查與簽核。",
   "schema": {
     "titleKey": "主旨",
     "components": [

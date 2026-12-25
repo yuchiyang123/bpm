@@ -10,11 +10,11 @@ public sealed record PersonItem(string Id, string Name, string Department, strin
 public sealed record MyLeaveType(string Id, string Name, LeaveUnit Unit, bool NeedsProof, string Note, int? LeftMinutes, decimal? LeftDays);
 public sealed record MyLeaveRecord(string Id, string Name);
 public sealed record EmployeeBody(string Id, string UserId, string Name, string? Department, string? Title, string? Email, string? ManagerId, string? DelegateId,
-    DateOnly? DelegateFrom, DateOnly? DelegateTo, DateOnly? HireDate, string? ShiftId, bool Active, JsonObject? Custom);
+    DateOnly? DelegateFrom, DateOnly? DelegateTo, DateOnly? HireDate, string? ShiftId, bool Active, JsonObject? Custom, DateOnly? SeniorityDate = null);
 public sealed record SettingBody(string WeeklyOff, string DefaultShiftId, int UtcOffsetMinutes);
 public sealed record GrantBody(string EmployeeId, string LeaveTypeId, decimal Days, DateOnly ValidFrom, DateOnly ValidTo, string? Note);
 public sealed record RosterBody(string EmployeeId, DateOnly Date, string? ShiftId, bool Clear);
-public sealed record BalanceRow(string EmployeeId, string Name, string Department, string LeaveTypeId, string TypeName, decimal LeftDays, decimal UsedDays, decimal HeldDays);
+public sealed record BalanceRow(string EmployeeId, string Name, string Department, string LeaveTypeId, string TypeName, decimal LeftDays, decimal UsedDays, decimal HeldDays, string? Basis, string? Expiring);
 
 public static class CompanyEndpoints
 {
@@ -90,7 +90,7 @@ public static class CompanyEndpoints
                 Items = rows.Select(e => new
                 {
                     e.Id, e.UserId, e.Name, e.Department, e.Title, e.Email, e.ManagerId, ManagerName = names.GetValueOrDefault(e.ManagerId ?? ""),
-                    e.DelegateId, DelegateName = names.GetValueOrDefault(e.DelegateId ?? ""), e.DelegateFrom, e.DelegateTo, e.HireDate, e.ShiftId, e.Active, Custom = Json.Read<JsonObject>(e.CustomJson),
+                    e.DelegateId, DelegateName = names.GetValueOrDefault(e.DelegateId ?? ""), e.DelegateFrom, e.DelegateTo, e.HireDate, e.SeniorityDate, e.ShiftId, e.Active, Custom = Json.Read<JsonObject>(e.CustomJson),
                 }),
             };
         });
@@ -110,6 +110,7 @@ public static class CompanyEndpoints
             if (e is null) db.Add(e = new() { Id = id });
             (e.UserId, e.Name, e.Department, e.Title, e.Email) = (userId, Clip(body.Name, 100), Clip(body.Department, 100), Clip(body.Title, 100), Clip(body.Email, 200));
             (e.ManagerId, e.DelegateId, e.DelegateFrom, e.DelegateTo, e.HireDate, e.ShiftId, e.Active) = (body.ManagerId, body.DelegateId, body.DelegateFrom, body.DelegateTo, body.HireDate, body.ShiftId, body.Active);
+            e.SeniorityDate = body.SeniorityDate;
             if (body.Custom is not null) e.CustomJson = Json.Write(body.Custom);
             await db.SaveChangesAsync(ct);
             CheckLoops(await db.Employees.Where(x => x.ManagerId != null).ToDictionaryAsync(x => x.Id, x => x.ManagerId!, ct));
@@ -205,10 +206,12 @@ public static class CompanyEndpoints
         g.MapPut("/leave-types/{id}", async (string id, LeaveType body, BpmDb db, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(id) || id.Length > 20 || string.IsNullOrWhiteSpace(body.Name)) throw AppException.Invalid("假別要有代號和名稱。");
+            if (body.ExtraDays is < 0 or > 60) throw AppException.Invalid("多給的天數要在 0 到 60 之間。");
             var t = await db.LeaveTypes.FindAsync([id], ct);
             if (t is null) db.Add(t = new() { Id = id });
             (t.Name, t.Unit, t.UsesQuota, t.NeedsProof, t.CountHolidays, t.Enabled, t.Sort, t.Note) =
-                (Clip(body.Name, 50), body.Unit, body.UsesQuota, body.NeedsProof, body.CountHolidays, body.Enabled, body.Sort, Clip(body.Note, 300));
+                (Clip(body.Name, 50), body.Unit, body.UsesQuota || body.Grant != GrantRule.Manual, body.NeedsProof, body.CountHolidays, body.Enabled, body.Sort, Clip(body.Note, 300));
+            (t.Grant, t.ExtraDays) = (body.Grant, body.Grant == GrantRule.Manual ? 0 : body.ExtraDays);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });
@@ -224,7 +227,7 @@ public static class CompanyEndpoints
                 foreach (var t in c.LeaveTypes.Where(t => t is { UsesQuota: true } && (t.Enabled || c.GrantsOf(t.Id).Count > 0)))
                 {
                     decimal Sum(LeaveState s) => Days(c.Records.Where(r => r.LeaveTypeId == t.Id && r.State == s && r.From.StartsWith($"{c.Today.Year}-")).Sum(r => r.Minutes), c.Schedule.StandardMinutes);
-                    rows.Add(new(e.Id, e.Name, e.Department, t.Id, t.Name, Days(c.Balance(t, c.Today) ?? 0, c.Schedule.StandardMinutes), Sum(LeaveState.Approved), Sum(LeaveState.Held)));
+                    rows.Add(new(e.Id, e.Name, e.Department, t.Id, t.Name, Days(c.Balance(t, c.Today) ?? 0, c.Schedule.StandardMinutes), Sum(LeaveState.Approved), Sum(LeaveState.Held), c.Basis(t), c.Expiring(t)));
                 }
             }
             return rows;
@@ -235,7 +238,8 @@ public static class CompanyEndpoints
             var c = await CompanyData.LoadAsync(db, e.UserId, null, clock, ct);
             return new
             {
-                Grants = c.Grants.OrderByDescending(x => x.Id).Select(x => new { x.Id, x.LeaveTypeId, Days = Days(x.Minutes, c.Schedule.StandardMinutes), x.ValidFrom, x.ValidTo, x.Note, x.CreatedAt, x.CreatedBy }),
+                // 自動算的從到職就有，太久以前的不用列
+                Grants = c.Grants.Where(x => x.Id != 0 || x.ValidTo.Year >= c.Today.Year - 1).OrderByDescending(x => x.ValidFrom).ThenByDescending(x => x.Id).Select(x => new { x.Id, x.LeaveTypeId, Days = Days(x.Minutes, c.Schedule.StandardMinutes), x.ValidFrom, x.ValidTo, x.Note, x.CreatedAt, x.CreatedBy }),
                 Records = c.Records.OrderByDescending(r => r.From).Select(r => new { r.CaseId, Text = CompanyData.Describe(r), r.State }),
             };
         });

@@ -50,6 +50,14 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
     private async Task<decimal> Left(string user, string type = "annual") =>
         (await Get(user, "/api/leave/mine"))["types"]!.AsArray().Single(t => t!["id"]!.ToString() == type)!["leftDays"]!.GetValue<decimal>();
 
+    /// <summary>1/1 到職，特休期間就剛好是每年 1/1 到 12/31，測試不受今天幾號影響。</summary>
+    private async Task Hired(string id, string date)
+    {
+        var e = (await app.As("hr").GetFromJsonAsync<JsonObject>($"/api/company/employees?q={id}"))!["items"]!.AsArray().Single(x => x!["id"]!.ToString() == id)!.AsObject();
+        e["hireDate"] = date;
+        Assert.Equal(HttpStatusCode.NoContent, (await app.As("hr").PutAsJsonAsync($"/api/company/employees/{id}", e)).StatusCode);
+    }
+
     private static string NextYear(string monthDay) => $"{DateTime.UtcNow.AddHours(8).Year + 1}-{monthDay}";
 
     /// <summary>從某天開始找連續 n 天都要上班的日期。</summary>
@@ -77,6 +85,7 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
     [InlineData("A024", "finance", 5, 6, No, null, "駁回通知")]
     public async Task Days_are_calculated_and_pick_the_branch(string employee, string user, int days, int month, string first, string? second, string last)
     {
+        await Hired(employee, "2020-01-01");
         var (start, end) = await Workdays(employee, days, month);
         var before = await Left(user);
         var id = await Submit(user, Leave(start, end));
@@ -124,7 +133,8 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Refuses_overdraft_overlap_missing_proof_and_days_off()
     {
-        // 特休一年 7 天：兩週超過
+        // 滿一年 7 天：兩週超過
+        await Hired("A026", $"{DateTime.UtcNow.AddHours(8).Year}-01-01");
         Assert.Contains("額度不夠", (await Errors("audit", Leave(NextYear("03-02"), NextYear("03-20"))))["假別"]!.ToString());
         Assert.Contains("附證明", (await Errors("audit", Leave(NextYear("06-01"), NextYear("06-01"), "sick")))["證明文件"]!.ToString());
         Assert.Contains("不需要請假", (await Errors("audit", Leave("2027-01-09", "2027-01-10", "personal")))["請假期間"]!.ToString());
@@ -139,7 +149,8 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Two_submissions_at_once_cannot_spend_the_same_quota()
     {
-        // 法務剩 7 天，同時送兩張各 4 天、日期不同的假
+        await Hired("A012", "2026-01-01");
+        // 法務滿一年有 7 天，同時送兩張各 4 天、日期不同的假
         var (a, b) = (Leave("2027-04-12", "2027-04-15"), Leave("2027-04-19", "2027-04-22"));
         var results = await Task.WhenAll(Send("legal", a), Send("legal", b));
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], results.Select(r => r.StatusCode).Order());
@@ -148,6 +159,7 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Withdrawing_and_cancelling_give_the_quota_back()
     {
+        await Hired("A025", "2020-01-01");
         var before = await Left("board");
         var first = await Submit("board", Leave(NextYear("06-01"), NextYear("06-01")));
         Assert.True((await app.As("board").PostAsync($"/api/cases/{first}/withdraw", null)).IsSuccessStatusCode);
@@ -182,12 +194,13 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
         Assert.Equal(("業務部", "許文柏"), (r["values"]!["部門"]!.ToString(), r["values"]!["直屬主管"]!.ToString()));
         var parts = r["parts"]!["請假天數"]!.AsArray();
         Assert.Contains(parts, p => p!["name"]!.ToString() == "農曆除夕" && p["minutes"]!.GetValue<int>() == 0);
-        Assert.StartsWith("剩 7 天，這次用 2 天", r["notes"]!["假別"]!.ToString());
+        Assert.Contains("，這次用 2 天", r["notes"]!["假別"]!.ToString());
     }
 
     [Fact]
     public async Task Draft_form_calculates_formula_condition_lookup_and_balance()
     {
+        await Hired("A015", $"{DateTime.UtcNow.AddHours(8).Year - 1}-01-01"); // 滿一年，7 天
         var designer = app.As("designer");
         var created = (await (await designer.PostAsJsonAsync("/api/forms", new { name = "計算測試" })).Content.ReadFromJsonAsync<JsonObject>())!;
         static JsonObject C(string type, string key, JsonObject? calc = null, JsonArray? columns = null) =>
@@ -366,7 +379,7 @@ public class ImportTests : IDisposable
         var csv = Utf8("員工編號,姓名,主管,到職日,狀態\nC001,正常人,,2024/1/1,在職\nC002,,,2024/1/1,在職\nC003,日期錯,找不到的人,2024/13/1,在職\nC001,重複,,,在職\nC005,狀態錯,,,不知道\n");
         var p = await Import("employees", csv);
         var errors = p["errors"]!.AsArray().Select(e => $"{e!["row"]}|{e["column"]}").ToList();
-        Assert.Equal(["3|姓名", "4|到職日", "4|主管", "5|員工編號", "6|在職狀態"], errors.Select(e => e.Replace("直屬主管", "主管")));
+        Assert.Equal(new[] { "3|姓名", "4|到職日", "4|主管", "5|員工編號", "6|在職狀態" }.Order(), errors.Select(e => e.Replace("直屬主管", "主管")).Order());
         await Import("employees", csv, commit: true, expect: HttpStatusCode.UnprocessableEntity);
         Assert.Empty((await _app.As("hr").GetFromJsonAsync<JsonObject>("/api/company/employees?q=C00"))!["items"]!.AsArray());
     }
@@ -421,6 +434,123 @@ public class ImportTests : IDisposable
             Add("xl/worksheets/sheet1.xml", $"<worksheet xmlns=\"{main}\"><sheetData><row r=\"1\">{T("A1", "工號")}{T("B1", "姓名")}{T("C1", "到職日")}</row><row r=\"2\">{T("A2", "E001")}{T("B2", "王　小明")}<c r=\"C2\" s=\"1\"><v>45296</v></c></row></sheetData></worksheet>");
         }
         return m.ToArray();
+    }
+
+    private static int N(JsonObject r, string key) => r[key]!.GetValue<int>();
+    private async Task<JsonObject> Person(string id) => (await _app.As("hr").GetFromJsonAsync<JsonObject>($"/api/company/employees?q={id}"))!["items"]!.AsArray().Single(e => e!["id"]!.ToString() == id)!.AsObject();
+
+    // 以下的欄位和排法照網路上公開的真實範本，人名是假的
+
+    [Fact]
+    public async Task International_hris_export_with_split_names_manager_mail_and_remarks()
+    {
+        var csv = Utf8("""
+            Build Your Employee Data File,,,,,,
+            Employee ID,First Name,Last Name,Work Email,Manager Email,Job Title,Date of Joining,End Date,Employee Status
+            1235,Emma,Akin,emma@example.com,adam@example.com,VP,11/14/2011,,On Leave
+            1234,Adam,Rose,adam@example.com,,CEO,4/2/2013,,Active
+            1236,小美,黃,mei@example.com,Adam Rose,Designer,3/4/2020,1/31/2021,Active
+            ,,,,,,,,
+            Instructions,,,,,,,,
+            """);
+        var p = await Import("employees", csv, commit: true);
+        Assert.Equal((3, 0), (N(p, "added"), N(p, "errorCount")));
+        Assert.Contains(p["notes"]!.AsArray(), n => n!.ToString().Contains("月/日/年"));
+        Assert.Contains(p["notes"]!.AsArray(), n => n!.ToString().Contains("說明或合計"));
+        var emma = await Person("1235");
+        Assert.Equal(("Emma Akin", "1234", "2011-11-14", "VP"), (emma["name"]!.ToString(), emma["managerId"]!.ToString(), emma["hireDate"]!.ToString(), emma["title"]!.ToString()));
+        var gone = await Person("1236");
+        Assert.Equal(("黃小美", "1234", false), (gone["name"]!.ToString(), gone["managerId"]!.ToString(), gone["active"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public async Task Ambiguous_dates_are_asked_not_guessed()
+    {
+        var csv = Utf8("工號,姓名,到職日\nD1,甲,03/04/2020\n");
+        var p = await Import("employees", csv);
+        Assert.True(p["askDateOrder"]!.GetValue<bool>());
+        Assert.Equal(1, N(p, "errorCount"));
+        await Import("employees", csv, commit: true, new { dateOrder = "dayFirst" });
+        Assert.Equal("2020-04-03", (await Person("D1"))["hireDate"]!.ToString());
+    }
+
+    [Fact]
+    public async Task Bad_rows_can_be_skipped_and_unknown_managers_left_blank()
+    {
+        var csv = Utf8("工號,姓名,主管,到職日\nS1,甲,老闆,2024/1/1\nS2,乙,S3,2024/1/1\nS3,丙,,2024/13/1\nS4,丁,,2024/1/1\n");
+        var p = await Import("employees", csv);
+        Assert.Equal((2, 1), (N(p, "errorCount"), N(p, "missingRefs")));
+        await Import("employees", csv, commit: true, expect: HttpStatusCode.UnprocessableEntity);
+
+        var some = await Import("employees", csv, commit: true, new { skipBad = true, blankRefs = true });
+        // S3 日期錯被略過；乙的主管就是 S3，所以先留空
+        Assert.Equal((3, 1), (N(some, "added"), N(some, "skipped")));
+        Assert.Null((await Person("S1"))["managerId"]);
+        Assert.Null((await Person("S2"))["managerId"]);
+        // 要不要略過不會記住，下次還是從嚴
+        Assert.True(N(await Import("employees", csv), "errorCount") > 0);
+    }
+
+    [Fact]
+    public async Task Same_problem_is_listed_once_with_a_count()
+    {
+        var p = await Import("employees", Utf8("工號,姓名,主管\n" + string.Concat(Enumerable.Range(1, 60).Select(i => $"M{i},人{i},外部老闆\n"))));
+        Assert.Equal((60, 60), (N(p, "errorCount"), N(p["errors"]!.AsArray().Single()!.AsObject(), "count")));
+    }
+
+    [Fact]
+    public async Task Monthly_grid_roster_with_the_companys_own_codes()
+    {
+        var csv = Utf8("""
+            ,2027.9月班表,,,,,,,,
+            工號,姓名,1,2,3,4,5,6,7,8
+            ,,三,四,五,六,日,一,二,三
+            A020,周以安,1,2,X,1,全,,1,常0900-1800
+            A021,江宜庭,1,1,1,休,例,1,1,1
+            """);
+        var p = await Import("roster", csv);
+        var unknown = p["unknown"]!.AsArray().Single()!;
+        Assert.Equal("shift", unknown["field"]!.ToString());
+        Assert.Equal(["1", "2", "全"], unknown["values"]!.AsArray().Select(v => v!["value"]!.ToString()).Order(StringComparer.Ordinal));
+
+        var values = new { shift = new Dictionary<string, string> { ["1"] = "D", ["2"] = "N", ["全"] = "skip" } };
+        var done = await Import("roster", csv, commit: true, new { values });
+        Assert.Equal((0, 14), (N(done, "errorCount"), N(done, "added")));
+        Assert.Contains(done["unknown"]![0]!["values"]!.AsArray(), v => v!["value"]!.ToString() == "1" && v["to"]!.ToString() == "D"); // 選錯了還能改
+        var month = (await _app.As("hr").GetFromJsonAsync<JsonArray>("/api/company/roster?employeeId=A020&year=2027&month=9"))!;
+        Assert.Equal(["D", "N", null, "D"], month.Take(4).Select(d => d!["shiftId"]?.ToString()));
+        Assert.Equal([true, true, true, true, false, false, true, true], month.Take(8).Select(d => d!["scheduled"]!.GetValue<bool>()));
+        Assert.Equal(0, N(await Import("roster", csv), "errorCount")); // 代號記住了
+    }
+
+    [Fact]
+    public async Task Roster_without_a_month_asks_and_crosses_months()
+    {
+        var csv = Utf8("工號,26,27,28,29,30,31,1,2\nA020,D,D,D,D,D,D,休,D\n");
+        Assert.True((await Import("roster", csv))["askMonth"]!.GetValue<bool>());
+        await Import("roster", csv, commit: true, new { month = "2027-08" });
+        var month = (await _app.As("hr").GetFromJsonAsync<JsonArray>("/api/company/roster?employeeId=A020&year=2027&month=9"))!;
+        Assert.Equal((true, "off", "D"), (month[0]!["scheduled"]!.GetValue<bool>(), month[0]!["kind"]!.ToString(), month[1]!["shiftId"]!.ToString()));
+    }
+
+    [Theory]
+    [InlineData("工號,假別,剩餘時數\nA020,補休,24", 3)]
+    [InlineData("工號,假別,剩餘天數\nA020,補休,24小時", 3)]
+    [InlineData("工號,假別,剩餘天數\nA020,補休,3天4小時", 3.5)]
+    [InlineData("工號,假別,剩餘天數\nA020,補休,3", 3)]
+    public async Task Hours_are_not_read_as_days(string csv, decimal days)
+    {
+        await Import("grants", Utf8(csv), commit: true);
+        var grants = (await _app.As("hr").GetFromJsonAsync<JsonObject>("/api/company/grants?employeeId=A020"))!["grants"]!.AsArray();
+        Assert.Equal(days, grants.Single(g => g!["note"]!.ToString() == "匯入")!["days"]!.GetValue<decimal>());
+    }
+
+    [Fact]
+    public async Task Leading_zero_lost_in_excel_still_finds_the_person()
+    {
+        await Import("employees", Utf8("工號,姓名\n0012,零一二\n"), commit: true);
+        Assert.Equal(0, N(await Import("roster", Utf8("工號,日期,班別\n12,2027/9/1,D\n")), "errorCount"));
+        Assert.Contains((await Import("employees", Utf8("工號,姓名\n12,零一二\n")))["notes"]!.AsArray(), n => n!.ToString().Contains("0012"));
     }
 
     [Fact]

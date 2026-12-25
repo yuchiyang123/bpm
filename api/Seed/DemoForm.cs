@@ -13,7 +13,7 @@ public static class DemoForm
 {
     /// <param name="Approvers">關卡名稱 → 負責角色；沒寫的照關卡名稱猜。</param>
     /// <param name="Leave">請假設定，ApprovedNodeId 寫關卡名稱。</param>
-    private sealed record DemoFile(string Name, string Description, FormSchema Schema, Dictionary<string, string>? Approvers = null, LeaveSetting? Leave = null);
+    private sealed record DemoFile(string Name, string Description, FormSchema Schema, Dictionary<string, string>? Approvers = null, LeaveSetting? Leave = null, string Category = "");
 
     public static async Task EnsureAsync(BpmDb db, RoleDirectory roles, Features features)
     {
@@ -57,7 +57,7 @@ public static class DemoForm
         var now = DateTime.UtcNow;
         return (new Form
         {
-            Name = demo.Name, Description = demo.Description, SchemaJson = Json.Write(demo.Schema), BindingJson = Json.Write(binding),
+            Name = demo.Name, Description = demo.Description, Category = demo.Category, SchemaJson = Json.Write(demo.Schema), BindingJson = Json.Write(binding),
             FlowJson = Json.Write(flow), FlowVersionId = flow.VersionId, Revision = 1, CreatedAt = now, UpdatedAt = now, UpdatedBy = "系統",
         }, flow);
     }

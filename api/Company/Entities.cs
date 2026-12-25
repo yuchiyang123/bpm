@@ -19,6 +19,9 @@ public sealed class Employee
     public DateOnly? DelegateFrom { get; set; }
     public DateOnly? DelegateTo { get; set; }
     public DateOnly? HireDate { get; set; }
+    /// <summary>年資從哪天算，和到職日不同時才填：留職停薪、回任、集團轉調。</summary>
+    public DateOnly? SeniorityDate { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public DateOnly? SeniorityStart => SeniorityDate ?? HireDate;
     /// <summary>固定的班別；空的用公司預設班。</summary>
     [MaxLength(20)] public string? ShiftId { get; set; }
     public bool Active { get; set; } = true;
@@ -64,12 +67,18 @@ public sealed class CompanySetting
 
 public enum LeaveUnit { Day, HalfDay, Hour, HalfHour }
 
+/// <summary>額度怎麼來。Manual：人資發放或匯入；Anniversary：依年資，到職日起算；Calendar：依年資，每年 1/1 起算。</summary>
+public enum GrantRule { Manual, Anniversary, Calendar }
+
 public sealed class LeaveType
 {
     [MaxLength(20)] public string Id { get; set; } = "";
     [MaxLength(50)] public string Name { get; set; } = "";
     public LeaveUnit Unit { get; set; }
     public bool UsesQuota { get; set; }
+    public GrantRule Grant { get; set; }
+    /// <summary>滿一年以後，每年比法定多給幾天。</summary>
+    public decimal ExtraDays { get; set; }
     public bool NeedsProof { get; set; }
     /// <summary>期間內的假日也算進去。</summary>
     public bool CountHolidays { get; set; }
@@ -90,6 +99,8 @@ public sealed class LeaveGrant
     [MaxLength(200)] public string Note { get; set; } = "";
     public DateTime CreatedAt { get; set; }
     [MaxLength(100)] public string CreatedBy { get; set; } = "";
+    public const string ImportMark = "匯入";
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public bool IsImported => Note.StartsWith(ImportMark, StringComparison.Ordinal);
 }
 
 /// <summary>Held：簽核中先保留；Approved：核准；Cancelled：駁回、撤回或銷假，額度退回。</summary>

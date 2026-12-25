@@ -22,7 +22,16 @@ public static class CompanySeed
             foreach (var year in new[] { 2026, 2027 }) db.AddRange(Official(year));
         if (!await db.LeaveTypes.AnyAsync()) db.AddRange(Types(demo));
         await db.SaveChangesAsync();
-        if (demo && !await db.Employees.AnyAsync()) await DemoAsync(db, clock);
+        if (!demo) return;
+        if (!await db.Employees.AnyAsync()) { await DemoAsync(db, clock); return; }
+        // 舊版示範資料每人固定 7 天特休；換成依年資算。只動系統自己放的示範額度
+        var fixedDays = db.LeaveGrants.Where(g => g.LeaveTypeId == "annual" && g.CreatedBy == "系統" && g.Note == "示範額度");
+        if (await db.LeaveTypes.FirstOrDefaultAsync(t => t.Id == "annual" && t.Grant == GrantRule.Manual) is { } annual && await fixedDays.AnyAsync())
+        {
+            db.RemoveRange(await fixedDays.ToListAsync());
+            annual.Grant = GrantRule.Anniversary;
+            await db.SaveChangesAsync();
+        }
     }
 
     private static IEnumerable<CalendarDay> Official(int year)
@@ -38,13 +47,13 @@ public static class CompanySeed
     private static IEnumerable<LeaveType> Types(bool demo)
     {
         var sort = 0;
-        LeaveType T(string id, string name, LeaveUnit unit, bool quota = false, bool proof = false, bool holidays = false, bool on = false) => new()
+        LeaveType T(string id, string name, LeaveUnit unit, bool quota = false, bool proof = false, bool holidays = false, bool on = false, GrantRule grant = GrantRule.Manual) => new()
         {
-            Id = id, Name = name, Unit = unit, UsesQuota = quota, NeedsProof = proof, CountHolidays = holidays, Enabled = demo && on, Sort = ++sort, Note = demo && on ? "" : Template,
+            Id = id, Name = name, Unit = unit, UsesQuota = quota, Grant = grant, NeedsProof = proof, CountHolidays = holidays, Enabled = demo && on, Sort = ++sort, Note = demo && on ? "" : Template,
         };
         return
         [
-            T("annual", "特休", LeaveUnit.Hour, quota: true, on: true), T("comp", "補休", LeaveUnit.Hour, quota: true, on: true),
+            T("annual", "特休", LeaveUnit.Hour, quota: true, on: true, grant: GrantRule.Anniversary), T("comp", "補休", LeaveUnit.Hour, quota: true, on: true),
             T("personal", "事假", LeaveUnit.Hour, on: true), T("sick", "病假", LeaveUnit.Hour, proof: true, on: true),
             T("official", "公假", LeaveUnit.Hour, proof: true), T("family", "家庭照顧假", LeaveUnit.Hour, quota: true), T("menstrual", "生理假", LeaveUnit.Day),
             T("marriage", "婚假", LeaveUnit.Day, quota: true, proof: true), T("funeral", "喪假", LeaveUnit.HalfDay, quota: true, proof: true),
@@ -52,7 +61,7 @@ public static class CompanySeed
         ];
     }
 
-    /// <summary>登入帳號對應角色切換裡的人。額度是示範數字。</summary>
+    /// <summary>登入帳號對應角色切換裡的人。特休依年資算，補休是示範數字。</summary>
     private static async Task DemoAsync(BpmDb db, TimeProvider clock)
     {
         (string Id, string User, string Name, string Dept, string Title, string? Boss)[] people =
@@ -65,15 +74,16 @@ public static class CompanySeed
         ];
         var now = clock.GetUtcNow().UtcDateTime;
         var today = DateOnly.FromDateTime(now.AddHours(8));
+        // 年資有長有短，特休天數才看得出差別
+        var hired = people.Select((p, i) => (p.Id, Date: new DateOnly(2003 + i * 5 % 22, 1 + i * 7 % 12, 1 + i * 11 % 28))).ToDictionary(x => x.Id, x => x.Date);
+        (hired["A020"], hired["A021"]) = (new(2024, 6, 3), today.AddMonths(-4));
         foreach (var p in people)
         {
             db.Add(new Employee
             {
-                Id = p.Id, UserId = p.User, Name = p.Name, Department = p.Dept, Title = p.Title, ManagerId = p.Boss, HireDate = new DateOnly(2022, 3, 1),
+                Id = p.Id, UserId = p.User, Name = p.Name, Department = p.Dept, Title = p.Title, ManagerId = p.Boss, HireDate = hired[p.Id],
                 DelegateId = p.Id switch { "A010" => "A011", "A011" => "A010", "A002" => "A003", _ => null }, ShiftId = p.Id == "A023" ? "N" : null,
             });
-            foreach (var y in new[] { today.Year, today.Year + 1 })
-                db.Add(new LeaveGrant { EmployeeId = p.Id, LeaveTypeId = "annual", Minutes = 7 * 480, ValidFrom = new(y, 1, 1), ValidTo = new(y, 12, 31), Note = "示範額度", CreatedAt = now, CreatedBy = "系統" });
         }
         db.Add(new LeaveGrant { EmployeeId = "A020", LeaveTypeId = "comp", Minutes = 8 * 60, ValidFrom = new(today.Year, 1, 1), ValidTo = new(today.Year + 1, 6, 30), Note = "示範額度", CreatedAt = now, CreatedBy = "系統" });
         // 值班的人做四休二，和週末、國定假日無關

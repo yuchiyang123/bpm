@@ -120,5 +120,8 @@ public class ScheduleTests
     [InlineData("2024-01-05 00:00:00", "2024-01-05")]
     [InlineData("2024/2/30", null)]
     [InlineData("上週五", null)]
+    [InlineData("5-Jan-2024", "2024-01-05")]
+    [InlineData("24/1/5", null)] // 民國或西元分不出來
+    [InlineData("03/04/2024", null)]
     public void Reads_dates_however_they_are_written(string text, string? expected) => Assert.Equal(expected, Cleaner.Date(text)?.ToString("yyyy-MM-dd"));
 }

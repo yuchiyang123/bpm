@@ -27,7 +27,7 @@ public static class ImportEndpoints
             await file.CopyToAsync(buffer, ct);
             MappingBody? mapping = null;
             if (req.Form["mapping"].ToString() is { Length: > 0 } text)
-                try { mapping = Json.Read<MappingBody>(text) is { Columns: not null } m ? m : throw new JsonException(); } catch (JsonException) { throw AppException.Invalid("欄位對應的格式不對。"); }
+                try { mapping = Json.Read<MappingBody>(text) ?? throw new JsonException(); } catch (JsonException) { throw AppException.Invalid("欄位對應的格式不對。"); }
             return await importer.RunAsync(kind, file.FileName, buffer.ToArray(), mapping, commit == true, ct);
         }).DisableAntiforgery();
 

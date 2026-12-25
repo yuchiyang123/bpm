@@ -8,10 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Forms;
 
-public sealed record FormSummary(int Id, string Name, string Description, string? FlowName, int? PublishedNumber, bool HasUnpublished, bool Archived, DateTime UpdatedAt, string UpdatedBy, int CaseCount);
-public sealed record FormDetail(int Id, string Name, string Description, FormSchema Schema, FlowBinding Binding, FlowSnapshot? Flow, FlowAnalysis? Analysis, int Revision, int? PublishedNumber, bool HasUnpublished, bool Archived);
+public sealed record FormSummary(int Id, string Name, string Description, string Category, string? FlowName, int? PublishedNumber, bool HasUnpublished, bool Archived, DateTime UpdatedAt, string UpdatedBy, int CaseCount);
+public sealed record FormDetail(int Id, string Name, string Description, string Category, FormSchema Schema, FlowBinding Binding, FlowSnapshot? Flow, FlowAnalysis? Analysis, int Revision, int? PublishedNumber, bool HasUnpublished, bool Archived);
 public sealed record CreateForm(string Name, string? Description, FormSchema? Schema);
-public sealed record SaveForm(string Name, string? Description, FormSchema Schema, FlowBinding Binding, int Revision);
+public sealed record SaveForm(string Name, string? Description, FormSchema Schema, FlowBinding Binding, int Revision, string? Category = null);
 public sealed record LinkFlow(int VersionId, bool Refresh, int Revision);
 public sealed record SimulateForm(JsonObject Values);
 public sealed record SimulatedNode(string NodeId, string Name, int Order, NodeState State, string? RoleName, string? Reason, List<FlowEvent> Rules);
@@ -32,7 +32,7 @@ public static class FormEndpoints
             var forms = await db.Forms.AsNoTracking().OrderByDescending(f => f.UpdatedAt)
                 .Select(f => new { f, Number = db.FormVersions.Where(v => v.Id == f.CurrentVersionId).Select(v => (int?)v.Number).FirstOrDefault(), Cases = db.Cases.Count(c => c.FormId == f.Id && c.Status != CaseStatus.Draft) })
                 .ToListAsync(ct);
-            return forms.Select(x => new FormSummary(x.f.Id, x.f.Name, x.f.Description, Flow(x.f)?.FlowName, x.Number, Dirty(x.f), x.f.Archived, x.f.UpdatedAt, x.f.UpdatedBy, x.Cases));
+            return forms.Select(x => new FormSummary(x.f.Id, x.f.Name, x.f.Description, x.f.Category, Flow(x.f)?.FlowName, x.Number, Dirty(x.f), x.f.Archived, x.f.UpdatedAt, x.f.UpdatedBy, x.Cases));
         });
 
         g.MapPost("/", async (CreateForm body, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
@@ -60,6 +60,7 @@ public static class FormEndpoints
             Expect(form, body.Revision);
             form.Name = CleanName(body.Name);
             form.Description = Clip(body.Description);
+            if (body.Category?.Trim() is { } category) form.Category = category[..Math.Min(category.Length, 30)];
             form.SchemaJson = Json.Write(Guard(body.Schema));
             form.BindingJson = Json.Write(body.Binding);
             await Touch(db, form, me, clock, ct);
@@ -209,7 +210,7 @@ public static class FormEndpoints
     private static FormDetail Detail(Form f, int? number)
     {
         var flow = Flow(f);
-        return new(f.Id, f.Name, f.Description, Json.Read<FormSchema>(f.SchemaJson), Json.Read<FlowBinding>(f.BindingJson), flow,
+        return new(f.Id, f.Name, f.Description, f.Category, Json.Read<FormSchema>(f.SchemaJson), Json.Read<FlowBinding>(f.BindingJson), flow,
             flow is null ? null : FlowAnalyzer.Analyze(flow), f.Revision, number, Dirty(f), f.Archived);
     }
 

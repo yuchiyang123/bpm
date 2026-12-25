@@ -60,6 +60,21 @@ public sealed partial class CompanyData
     /// <summary>某一天可用的額度（分鐘）；不扣額度的假別是 null。</summary>
     public int? Balance(LeaveType type, DateOnly on) => type.UsesQuota ? LeaveBalance.On(GrantsOf(type.Id), Uses(type.Id), on) : null;
 
+    /// <summary>依年資給的假別：現在幾年、給幾天、下一次什麼時候給。</summary>
+    public string? Basis(LeaveType type)
+    {
+        if (type.Grant == GrantRule.Manual || Applicant is null) return null;
+        if (Applicant.SeniorityStart is not { } start) return "沒有到職日，算不出天數";
+        if (start > Today) return $"{start:yyyy/M/d} 到職";
+        var months = AnnualLeave.Months(start, Today);
+        var next = GrantsOf(type.Id).Where(g => g.Id == 0 && g.ValidFrom > Today).OrderBy(g => g.ValidFrom).FirstOrDefault();
+        return $"年資{AnnualLeave.Length(months)}{(next is null ? "" : $"，下次 {next.ValidFrom:yyyy/M/d} 給 {ShowDays(next.Minutes)}")}";
+    }
+
+    /// <summary>還沒用完、最快到期的那一筆。</summary>
+    public string? Expiring(LeaveType type) => LeaveBalance.Settle(GrantsOf(type.Id), Uses(type.Id)).Grants
+        .Where(g => g.Left > 0 && g.Grant.ValidFrom <= Today && Today <= g.Grant.ValidTo).Select(g => $"{ShowDays(g.Left)}到 {g.Grant.ValidTo:yyyy/M/d}").FirstOrDefault();
+
     public string ShowDays(int minutes) => $"{Math.Round((decimal)minutes / Schedule.StandardMinutes, 2):0.##} 天";
 
     /// <param name="values">送來的值：裡面提到的員工和日期決定要讀哪些資料。</param>
@@ -96,13 +111,16 @@ public sealed partial class CompanyData
 
         var records = await db.LeaveRecords.AsNoTracking().Where(r => ids.Contains(r.EmployeeId) || r.EmployeeId == (me == null ? "" : me.Id))
             .Where(r => r.State != LeaveState.Cancelled && r.CaseId != (exceptCase ?? 0)).ToListAsync(ct);
+        var schedule = new WorkSchedule(standard, OffDays(setting), calendar,
+            roster.ToDictionary(r => r.Date, r => r.ShiftId is null ? null : shifts.GetValueOrDefault(r.ShiftId) ?? standard));
+        var types = await db.LeaveTypes.AsNoTracking().OrderBy(t => t.Sort).ToListAsync(ct);
+        List<LeaveGrant> stored = me is null ? [] : await db.LeaveGrants.AsNoTracking().Where(g => g.EmployeeId == me.Id).ToListAsync(ct);
+        var until = (to > today ? to : today).AddYears(1);
         return new()
         {
             Applicant = me, Managers = managers, Today = today, People = people,
-            Schedule = new(standard, OffDays(setting), calendar,
-                roster.ToDictionary(r => r.Date, r => r.ShiftId is null ? null : shifts.GetValueOrDefault(r.ShiftId) ?? standard)),
-            LeaveTypes = await db.LeaveTypes.AsNoTracking().OrderBy(t => t.Sort).ToListAsync(ct),
-            Grants = me is null ? [] : await db.LeaveGrants.AsNoTracking().Where(g => g.EmployeeId == me.Id).ToListAsync(ct),
+            Schedule = schedule, LeaveTypes = types,
+            Grants = me is null ? [] : [.. AnnualLeave.Merge(stored, types.SelectMany(t => AnnualLeave.Grants(t, me, schedule.StandardMinutes, until)))],
             Records = [.. records.Where(r => r.EmployeeId == me?.Id)],
             OthersAway = [.. records.Where(r => r.EmployeeId != me?.Id)],
         };

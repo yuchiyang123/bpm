@@ -4,10 +4,13 @@ node_modules/
 .nuxt/
 .output/
 dist/
-data/
+/data/
 api/wwwroot/
 *.user
 .vs/
 .env
 *.log
 TestResults/
+*.db
+*.db-shm
+*.db-wal

@@ -8,7 +8,7 @@ namespace Bpm.Api.Files;
 
 public sealed class StorageOptions
 {
-    public string Root { get; set; } = "data";
+    public string Root { get; set; } = "../data";
     public int MaxFileMb { get; set; } = 10;
     /// <summary>所有附件加起來的上限，避免把伺服器硬碟塞滿。</summary>
     public int TotalMb { get; set; } = 1024;

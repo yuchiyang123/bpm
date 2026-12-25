@@ -186,6 +186,42 @@ public class LeaveTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Draft_form_calculates_formula_condition_lookup_and_balance()
+    {
+        var designer = app.As("designer");
+        var created = (await (await designer.PostAsJsonAsync("/api/forms", new { name = "計算測試" })).Content.ReadFromJsonAsync<JsonObject>())!;
+        static JsonObject C(string type, string key, JsonObject? calc = null, JsonArray? columns = null) =>
+            new() { ["id"] = key, ["type"] = type, ["key"] = key, ["label"] = key, ["width"] = 12, ["props"] = new JsonObject { ["calc"] = calc }, ["columns"] = columns };
+        JsonNode Case(string op, string value, string result) => new JsonObject
+        {
+            ["when"] = new JsonObject { ["operator"] = "AND", ["leaves"] = new JsonArray(new JsonObject { ["field"] = "總額", ["op"] = op, ["value"] = value }), ["groups"] = new JsonArray() }, ["value"] = result,
+        };
+        var schema = new JsonObject
+        {
+            ["components"] = new JsonArray(
+                C("text", "級別", new() { ["kind"] = "when", ["cases"] = new JsonArray(Case(">", "1000", "高"), Case(">", "100", "中")), ["else"] = "低" }), // 排在它用到的欄位前面也要算得到
+                C("currency", "總額", new() { ["kind"] = "formula", ["expr"] = "SUM(明細.金額) * 倍數" }),
+                C("number", "倍數"), C("leavetype", "假別"), C("employee", "對象"),
+                C("number", "剩餘", new() { ["kind"] = "balance", ["typeKey"] = "假別" }),
+                C("text", "對象部門", new() { ["kind"] = "lookup", ["of"] = "對象", ["field"] = "department" }),
+                C("table", "明細", null, new JsonArray(new JsonObject { ["key"] = "金額", ["label"] = "金額", ["type"] = "currency" }))),
+        };
+        var saved = await designer.PutAsJsonAsync($"/api/forms/{created["id"]}", new { name = "計算測試", description = "", schema, binding = new { fieldMap = new { }, stages = new { } }, revision = created["revision"]!.GetValue<int>() });
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
+        var values = new JsonObject
+        {
+            ["倍數"] = 3, ["明細"] = new JsonArray(new JsonObject { ["金額"] = 100 }, new JsonObject { ["金額"] = 250.5 }), ["假別"] = new JsonObject { ["id"] = "annual" }, ["對象"] = new JsonObject { ["id"] = "A024" },
+        };
+        var body = new { draftId = created["id"]!.GetValue<int>(), values };
+        var res = await designer.PostAsJsonAsync("/api/calc", body);
+        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
+        var r = (await res.Content.ReadFromJsonAsync<JsonObject>())!["values"]!;
+        Assert.Equal(1051.5m, r["總額"]!.GetValue<decimal>());
+        Assert.Equal(("高", "財務處", 7m), (r["級別"]!.ToString(), r["對象部門"]!.ToString(), r["剩餘"]!.GetValue<decimal>()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.As("applicant").PostAsJsonAsync("/api/calc", body)).StatusCode); // 設計中的表單別人不能算
+    }
+
+    [Fact]
     public async Task Built_in_flow_can_be_linked_while_main_site_is_down()
     {
         var designer = app.As("designer");
@@ -358,6 +394,33 @@ public class ImportTests : IDisposable
         await Import("roster", Utf8("姓名,日期,班別\n周以安,2028/1/8,休\n周以安,2028/1/9,大夜班\n"), commit: true);
         var month = (await _app.As("hr").GetFromJsonAsync<JsonArray>("/api/company/roster?employeeId=A020&year=2028&month=1"))!;
         Assert.Equal(("off", "N"), (month[7]!["kind"]!.ToString(), month[8]!["shiftId"]!.ToString()));
+    }
+
+    [Fact]
+    public async Task Reads_a_real_excel_file()
+    {
+        var p = await Import("employees", MakeXlsx(), name: "名冊.xlsx");
+        Assert.Equal((1, 0), (p["added"]!.GetValue<int>(), p["errorCount"]!.GetValue<int>()));
+        Assert.Equal(["E001", "王 小明", "2024-01-05"], p["preview"]![0]!["cells"]!.AsArray().Select(x => x!.ToString()));
+    }
+
+    /// <summary>最小的 xlsx：文字用 inlineStr，到職日是套了日期格式的數字。</summary>
+    private static byte[] MakeXlsx()
+    {
+        using var m = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(m, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            void Add(string name, string xml) { using var w = new StreamWriter(zip.CreateEntry(name).Open()); w.Write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + xml); }
+            const string main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+            Add("[Content_Types].xml", $"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"{ct}sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"{ct}worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"{ct}styles+xml\"/></Types>");
+            Add("_rels/.rels", $"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"r1\" Type=\"{rel}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");
+            Add("xl/_rels/workbook.xml.rels", $"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"r1\" Type=\"{rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"r2\" Type=\"{rel}/styles\" Target=\"styles.xml\"/></Relationships>");
+            Add("xl/workbook.xml", $"<workbook xmlns=\"{main}\" xmlns:r=\"{rel}\"><sheets><sheet name=\"A\" sheetId=\"1\" r:id=\"r1\"/></sheets></workbook>");
+            Add("xl/styles.xml", $"<styleSheet xmlns=\"{main}\"><fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellXfs count=\"2\"><xf numFmtId=\"0\"/><xf numFmtId=\"14\" applyNumberFormat=\"1\"/></cellXfs></styleSheet>");
+            static string T(string at, string v) => $"<c r=\"{at}\" t=\"inlineStr\"><is><t>{v}</t></is></c>";
+            Add("xl/worksheets/sheet1.xml", $"<worksheet xmlns=\"{main}\"><sheetData><row r=\"1\">{T("A1", "工號")}{T("B1", "姓名")}{T("C1", "到職日")}</row><row r=\"2\">{T("A2", "E001")}{T("B2", "王　小明")}<c r=\"C2\" s=\"1\"><v>45296</v></c></row></sheetData></worksheet>");
+        }
+        return m.ToArray();
     }
 
     [Fact]

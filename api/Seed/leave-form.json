@@ -1,0 +1,202 @@
+{
+  "name": "請假申請",
+  "description": "3 天以內由主管簽核，超過 3 天再送處長。",
+  "schema": {
+    "titleKey": "請假事由",
+    "components": [
+      {
+        "id": "leave-1",
+        "type": "radio",
+        "key": "假別",
+        "label": "假別",
+        "width": 12,
+        "required": true,
+        "options": [
+          {
+            "value": "特休",
+            "label": "特休"
+          },
+          {
+            "value": "事假",
+            "label": "事假"
+          },
+          {
+            "value": "病假",
+            "label": "病假"
+          },
+          {
+            "value": "其他",
+            "label": "其他"
+          }
+        ]
+      },
+      {
+        "id": "leave-2",
+        "type": "daterange",
+        "key": "請假期間",
+        "label": "請假期間",
+        "width": 6,
+        "required": true
+      },
+      {
+        "id": "leave-3",
+        "type": "number",
+        "key": "請假天數",
+        "label": "請假天數",
+        "width": 6,
+        "required": true,
+        "help": "半天填 0.5。超過 3 天要處長簽核。",
+        "rules": {
+          "min": 0.5,
+          "max": 365
+        },
+        "props": {
+          "decimals": 1,
+          "unit": "天"
+        }
+      },
+      {
+        "id": "leave-4",
+        "type": "text",
+        "key": "請假事由",
+        "label": "請假事由",
+        "width": 12,
+        "required": true,
+        "rules": {
+          "maxLength": 60
+        }
+      },
+      {
+        "id": "leave-5",
+        "type": "text",
+        "key": "職務代理人",
+        "label": "職務代理人",
+        "width": 6
+      },
+      {
+        "id": "leave-6",
+        "type": "file",
+        "key": "證明文件",
+        "label": "證明文件",
+        "width": 6,
+        "props": {
+          "maxFiles": 3,
+          "maxSizeMb": 10,
+          "accept": [
+            "pdf",
+            "png",
+            "jpg",
+            "jpeg"
+          ]
+        }
+      },
+      {
+        "id": "leave-11",
+        "type": "section",
+        "key": "",
+        "label": "簽核",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "leave-7",
+              "type": "radio",
+              "key": "主管簽核結果",
+              "label": "主管簽核結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "核准",
+                  "label": "核准"
+                },
+                {
+                  "value": "駁回",
+                  "label": "駁回"
+                }
+              ],
+              "stages": [
+                "主管簽核"
+              ]
+            },
+            {
+              "id": "leave-8",
+              "type": "textarea",
+              "key": "主管意見",
+              "label": "主管意見",
+              "width": 6,
+              "stages": [
+                "主管簽核"
+              ],
+              "props": {
+                "rows": 2
+              },
+              "rules": {
+                "maxLength": 500
+              }
+            },
+            {
+              "id": "leave-9",
+              "type": "radio",
+              "key": "處長簽核結果",
+              "label": "處長簽核結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "核准",
+                  "label": "核准"
+                },
+                {
+                  "value": "駁回",
+                  "label": "駁回"
+                }
+              ],
+              "stages": [
+                "處長簽核"
+              ]
+            },
+            {
+              "id": "leave-10",
+              "type": "textarea",
+              "key": "處長意見",
+              "label": "處長意見",
+              "width": 6,
+              "stages": [
+                "處長簽核"
+              ],
+              "props": {
+                "rows": 2
+              },
+              "rules": {
+                "maxLength": 500
+              }
+            }
+          ]
+        ]
+      },
+      {
+        "id": "leave-12",
+        "type": "button",
+        "key": "",
+        "label": "送出申請",
+        "width": 3,
+        "props": {
+          "action": "submit",
+          "variant": "solid"
+        }
+      },
+      {
+        "id": "leave-13",
+        "type": "button",
+        "key": "",
+        "label": "存草稿",
+        "width": 3,
+        "props": {
+          "action": "draft",
+          "variant": "outline"
+        }
+      }
+    ]
+  }
+}

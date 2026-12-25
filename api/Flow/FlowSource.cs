@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Bpm.Api.Data;
+using Bpm.Api.Seed;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Flow;
@@ -19,11 +20,12 @@ public sealed class FlowSource(HttpClient http, BpmDb db, TimeProvider clock, IL
     public async Task<FlowList> ListAsync(bool refresh, CancellationToken ct)
     {
         var (json, at, stale) = await GetAsync("list", "Flow/list?pageIndex=1&pageSize=100", refresh, ct);
-        return new(Json.Read<ListPage>(json).Items, at, stale);
+        return new([.. BuiltInFlows.List, .. Json.Read<ListPage>(json).Items], at, stale);
     }
 
     public async Task<FlowSnapshot> GetAsync(int versionId, bool refresh, CancellationToken ct)
     {
+        if (BuiltInFlows.Find(versionId) is { } builtIn) return builtIn;
         var (json, _, _) = await GetAsync($"v{versionId}", $"Flow/{versionId}", refresh, ct);
         var flow = Json.Read<FlowSnapshot>(json);
         string? name = null;

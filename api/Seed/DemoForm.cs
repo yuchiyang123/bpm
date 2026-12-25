@@ -7,24 +7,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Seed;
 
-/// <summary>資料庫是空的時候，放一份用「跨國採購與付款簽核」做好的示範表單並發布。流程圖內建，不用連主站。</summary>
+/// <summary>啟動時放兩份做好並發布的示範表單：採購（資料庫是空的時候）與請假（還沒有的時候）。流程圖內建，不用連主站。</summary>
 public static class DemoForm
 {
     private sealed record DemoFile(string Name, string Description, FormSchema Schema);
 
     public static async Task EnsureAsync(BpmDb db, RoleDirectory roles)
     {
-        if (await db.Forms.AnyAsync()) return;
-        var (form, _) = Build(roles);
+        if (!await db.Forms.AnyAsync()) await AddAsync(db, Build(roles).Form, roles);
+        if (!await db.Forms.AnyAsync(f => f.FlowVersionId == BuiltInFlows.Leave.VersionId)) await AddAsync(db, BuildLeave(roles).Form, roles);
+    }
+
+    private static async Task AddAsync(BpmDb db, Form form, RoleDirectory roles)
+    {
         db.Forms.Add(form);
         await db.SaveChangesAsync();
         await FormEndpoints.Publish(db, form, roles, "系統", DateTime.UtcNow, default);
     }
 
-    public static (Form Form, FlowSnapshot Flow) Build(RoleDirectory roles)
+    public static (Form Form, FlowSnapshot Flow) Build(RoleDirectory roles) =>
+        Build(Load<FlowSnapshot>("flow-v15.json") with { FlowName = "跨國採購與付款簽核" }, Load<DemoFile>("demo-form.json"), roles);
+
+    public static (Form Form, FlowSnapshot Flow) BuildLeave(RoleDirectory roles) => Build(BuiltInFlows.Leave, Load<DemoFile>("leave-form.json"), roles);
+
+    private static (Form Form, FlowSnapshot Flow) Build(FlowSnapshot flow, DemoFile demo, RoleDirectory roles)
     {
-        var flow = Load<FlowSnapshot>("flow-v15.json") with { FlowName = "跨國採購與付款簽核" };
-        var demo = Load<DemoFile>("demo-form.json");
         // 檔案裡用關卡名稱寫，比較好讀；這裡換成流程圖的節點 id
         var ids = flow.Nodes.ToDictionary(n => n.StageName, n => n.Id);
         foreach (var c in demo.Schema.All()) c.Stages = c.Stages?.Select(s => ids[s]).ToList();
@@ -39,7 +46,7 @@ public static class DemoForm
         }, flow);
     }
 
-    private static T Load<T>(string name)
+    internal static T Load<T>(string name)
     {
         using var s = typeof(DemoForm).Assembly.GetManifestResourceStream($"Bpm.Api.Seed.{name}")!;
         return JsonSerializer.Deserialize<T>(s, Json.Options)!;

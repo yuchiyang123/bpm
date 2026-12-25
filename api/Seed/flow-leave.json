@@ -1,0 +1,178 @@
+{
+  "versionId": -1,
+  "flowId": -1,
+  "flowName": "請假簽核",
+  "flowVersion": "1.0.0",
+  "nodes": [
+    {
+      "id": "leave-start",
+      "stageName": "開始",
+      "type": 0,
+      "positionX": 300,
+      "positionY": 0,
+      "rules": []
+    },
+    {
+      "id": "leave-manager",
+      "stageName": "主管簽核",
+      "type": 1,
+      "positionX": 300,
+      "positionY": 130,
+      "rules": []
+    },
+    {
+      "id": "leave-director",
+      "stageName": "處長簽核",
+      "type": 1,
+      "positionX": 300,
+      "positionY": 290,
+      "rules": []
+    },
+    {
+      "id": "leave-record",
+      "stageName": "登記請假",
+      "type": 1,
+      "positionX": 60,
+      "positionY": 450,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 0,
+            "message": "請假已核准並登記"
+          }
+        }
+      ]
+    },
+    {
+      "id": "leave-reject",
+      "stageName": "駁回通知",
+      "type": 1,
+      "positionX": 540,
+      "positionY": 450,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 0,
+            "message": "請假申請已駁回"
+          }
+        }
+      ]
+    },
+    {
+      "id": "leave-end",
+      "stageName": "結束",
+      "type": -1,
+      "positionX": 300,
+      "positionY": 600,
+      "rules": []
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "leave-start",
+      "targetNodeId": "leave-manager",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "leave-manager",
+      "targetNodeId": "leave-record",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "主管簽核結果",
+            "op": "=",
+            "value": "核准"
+          },
+          {
+            "field": "請假天數",
+            "op": "<=",
+            "value": "3"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "leave-manager",
+      "targetNodeId": "leave-director",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "主管簽核結果",
+            "op": "=",
+            "value": "核准"
+          },
+          {
+            "field": "請假天數",
+            "op": ">",
+            "value": "3"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "leave-manager",
+      "targetNodeId": "leave-reject",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "主管簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "leave-director",
+      "targetNodeId": "leave-record",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "處長簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "leave-director",
+      "targetNodeId": "leave-reject",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "處長簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "leave-record",
+      "targetNodeId": "leave-end",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "leave-reject",
+      "targetNodeId": "leave-end",
+      "condition": null
+    }
+  ]
+}

@@ -51,7 +51,7 @@ npm start
 | `Auth__Mode` | `None` | `None` 時所有 API 都回 401；`DevSwitch` 開啟角色切換 |
 | `Storage__Root` | `../data` | 資料庫與檔案的位置，在網站根目錄之外 |
 | `Storage__MaxFileMb`、`Storage__TotalMb` | 10、1024 | 單檔與全部檔案的上限 |
-| `Seed__Demo` | `true` | 第一次啟動時建立示範表單 |
+| `Seed__Demo` | `true` | 啟動時補上示範表單（採購、請假） |
 | `FlowApi__BaseUrl` | toolAPI 正式站 | 只會送 GET |
 | `Roles` | 見設定檔 | 角色代號、名稱、用來猜負責人的關鍵字 |
 
@@ -81,5 +81,5 @@ api/Cases     送件、處理關卡、時間軸、待辦
 api/Identity  目前是誰；角色切換全部在 DevSwitch.cs
 api.Tests     引擎、權限、並行、檔案的測試
 web/app       畫面；design/ 是設計器，form/ 是填表，flow/ 是流程圖
-scripts       啟動指令；make-demo-form.mjs 產生示範表單
+scripts       啟動指令；make-demo-form.mjs、make-leave-form.mjs 產生示範表單與內建流程
 ```

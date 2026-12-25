@@ -33,7 +33,7 @@ test("示範表單：選差旅時採購區塊藏起來，必填不會擋", () =>
 
 test("每一種元件都能建立，代號不重複", () => {
   const taken = new Set();
-  const all = f.COMPONENT_GROUPS.flatMap((g) => g.items).flatMap((i) => [i.type, i.type]).map((type) => {
+  const all = f.componentGroups().flatMap((g) => g.items).flatMap((i) => [i.type, i.type]).map((type) => {
     const c = f.createComponent(type, taken);
     if (c.key) { assert.match(c.key, f.KEY_PATTERN); assert.ok(!taken.has(c.key)); taken.add(c.key); }
     return c;
@@ -66,4 +66,40 @@ test("匯出再匯入，內容不變；壞檔會被拒絕", () => {
   assert.deepEqual(f.inputsOf(back).map((c) => [c.key, c.type, c.width]), f.inputsOf(demo).map((c) => [c.key, c.type, c.width]));
   assert.throws(() => f.parseSchema("{"));
   assert.throws(() => f.parseSchema('{"hello":1}'));
+});
+
+test("沒開通的功能，元件庫看不到它的元件", () => {
+  const types = (features) => f.componentGroups(features).flatMap((g) => g.items.map((i) => i.type));
+  assert.ok(types(["calc", "calendar", "leave"]).includes("leavetype"));
+  assert.ok(!types(["calc"]).includes("period"));
+  assert.ok(types([]).includes("text"));
+});
+
+test("改欄位代號，條件、算式、請假設定都跟著改，名稱相近的不動", () => {
+  const c = (type, key, props = {}, more = {}) => ({ id: key, type, key, label: key, width: 12, props, ...more });
+  const schema = { titleKey: "天數", components: [
+    c("number", "天數", { calc: { kind: "duration", from: "期間", typeKey: "假別" } }),
+    c("number", "總額", { calc: { kind: "formula", expr: "天數 * 單價 + 天數上限 + SUM(明細.天數)" } }),
+    c("text", "級別", { calc: { kind: "when", cases: [{ when: { operator: "AND", leaves: [{ field: "天數", op: ">", value: "3" }] }, value: "長" }] } }),
+    c("employee", "代理人", { busyDuring: "期間" }),
+  ] };
+  const binding = { fieldMap: { 天數: "天數" }, stages: {}, leave: { action: "request", periodKey: "期間", typeKey: "假別" } };
+  f.renameRefs({ schema, binding }, "天數", "請假天數");
+  f.renameRefs({ schema, binding }, "期間", "請假期間");
+  f.renameRefs({ schema, binding }, "明細.天數", "明細.日數");
+  assert.equal(schema.titleKey, "請假天數");
+  assert.equal(schema.components[1].props.calc.expr, "請假天數 * 單價 + 天數上限 + SUM(明細.日數)");
+  assert.equal(schema.components[2].props.calc.cases[0].when.leaves[0].field, "請假天數");
+  assert.equal(schema.components[0].props.calc.from, "請假期間");
+  assert.equal(schema.components[3].props.busyDuring, "請假期間");
+  assert.deepEqual(binding, { fieldMap: { 天數: "請假天數" }, stages: {}, leave: { action: "request", periodKey: "請假期間", typeKey: "假別" } });
+});
+
+test("起訖時間：同一天結束要晚於開始，顯示時不重複日期", () => {
+  const c = { id: "x", key: "x", type: "period", label: "x", width: 12, required: true };
+  assert.equal(f.validateValue(c, f.defaultValue(c)), "必填");
+  assert.equal(f.validateValue(c, { start: "2027-01-04", startTime: "14:00", end: "2027-01-04", endTime: "13:00" }), "結束時間要晚於開始時間");
+  assert.equal(f.validateValue(c, { start: "2027-01-04", startTime: "22:00", end: "2027-01-05", endTime: "07:00" }), null);
+  assert.equal(f.displayText(c, { start: "2027-01-04", startTime: "09:00", end: "2027-01-04", endTime: "12:00" }), "2027-01-04 09:00 ～ 12:00");
+  assert.equal(f.displayText(c, { start: "2027-01-04", end: "2027-01-05" }), "2027-01-04 ～ 2027-01-05");
 });

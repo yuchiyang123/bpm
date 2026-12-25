@@ -6,7 +6,7 @@
         <button type="button" class="tool" @click="randomize">隨機填一組</button>
       </div>
       <p class="note mt-1">改任何一個值，右邊的路線馬上重算。不會送出案件。</p>
-      <div class="mt-6 grid gap-5"><FormField v-for="c in applicant" :key="c.id" v-model="values[c.key]" :c="{ ...c, required: false }" preview /></div>
+      <div class="mt-6 grid gap-5"><FormField v-for="c in applicant" :key="c.id" v-model="values[c.key]" :c="{ ...c, required: false }" :note="calc.notes.value[c.key]" :days="calc.days.value[c.key]" preview /></div>
       <template v-if="staged.length">
         <h3 class="t-h3 mt-9">各關會填的值</h3>
         <div class="mt-4 grid gap-5"><FormField v-for="c in staged" :key="c.id" v-model="values[c.key]" :c="{ ...c, required: false, help: who(c) }" preview /></div>
@@ -41,15 +41,17 @@ const values = ref<FormValues>(initialValues(designer.draft.schema));
 const sim = ref<Simulation | null>(null);
 const at = ref(1);
 const problem = ref("");
+const calc = useCalc({ schema: () => designer.draft.schema, values: () => values.value, source: () => ({ draftId: designer.id }), before: designer.save });
 const map = useTemplateRef<{ center: (id: string) => void; fit: (ids: string[]) => void }>("map");
 
 // 影響路線的欄位，加上它們的顯示條件用到的欄位
 const relevant = computed(() => {
   const inputs = inputsOf(designer.draft.schema);
   const keys = new Set(Object.values(designer.draft.binding.fieldMap));
-  const leaves = (g: FormComponent["visibleWhen"]): string[] => (g ? [...(g.leaves ?? []).map((l) => l.field), ...(g.groups ?? []).flatMap(leaves)] : []);
-  for (const c of flatten(designer.draft.schema.components)) if (flatten([c]).some((x) => keys.has(x.key))) leaves(c.visibleWhen).forEach((k) => keys.add(k));
-  for (const c of inputs) if (keys.has(c.key) && c.props?.sumFrom) keys.add(c.props.sumFrom.split(".")[0]!);
+  for (const c of flatten(designer.draft.schema.components)) if (flatten([c]).some((x) => keys.has(x.key))) conditionFields(c.visibleWhen).forEach((k) => keys.add(k));
+  // 計算欄位要連同它的來源一起填，一直往前找到不用算的為止
+  const all = inputs.map((c) => c.key);
+  for (let size = -1; size !== keys.size;) { size = keys.size; for (const c of inputs) if (keys.has(c.key)) calcUses(c, all).forEach((k) => keys.add(k)); }
   return inputs.filter((c) => keys.has(c.key));
 });
 const applicant = computed(() => relevant.value.filter((c) => filledBy(c, null)));
@@ -85,10 +87,14 @@ onMounted(run);
 function randomize() {
   const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
   for (const c of relevant.value) {
-    if (c.props?.sumFrom) continue;
+    if (isCalculated(c)) continue;
     if (c.options?.length) values.value[c.key] = pick(c.options)!.value;
     else if (c.type === "switch" || c.type === "checkbox") values.value[c.key] = Math.random() < 0.5;
-    else if (isNumber(c.type)) {
+    else if (c.type === "period" || c.type === "daterange") {
+      const start = new Date(Date.now() + Math.random() * 60 * 86400000);
+      const end = new Date(start.getTime() + Math.floor(Math.random() * 7) * 86400000);
+      values.value[c.key] = { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+    } else if (isNumber(c.type)) {
       const field = Object.entries(designer.draft.binding.fieldMap).find(([, k]) => k === c.key)?.[0];
       const marks = designer.analysis?.fields.find((f) => f.name === field)?.values.map(Number).filter(Number.isFinite) ?? [];
       values.value[c.key] = marks.length ? Math.max(1, pick(marks)! + pick([-1, 0, 1])!) : Math.ceil(Math.random() * 100);

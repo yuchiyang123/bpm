@@ -3,7 +3,7 @@
     <div v-if="form" class="sheet">
       <h1 class="t-h1">{{ form.name }}</h1>
       <p class="t-lead mt-3">{{ form.description }}</p>
-      <FormRenderer :schema="form.schema" :values="values" :server-errors="serverErrors" class="mt-10" @submit="save(true)" @draft="save(false)" @reset="reset">
+      <FormRenderer :schema="form.schema" :values="values" :server-errors="serverErrors" :calc="draftId ? { caseId: draftId } : { formId: form.formId }" class="mt-10" @submit="save(true)" @draft="save(false)" @reset="reset">
         <template #default="{ submit, hasSubmit }">
           <div class="mt-8 flex flex-wrap gap-2">
             <button v-if="!hasSubmit" type="button" class="btn-ink" :disabled="busy" @click="submit">送出申請</button>
@@ -45,8 +45,9 @@ onMounted(async () => {
       reset();
       if (route.query.from) {
         const old = await session.api<CaseDetail>(`/cases/${Number(route.query.from)}`);
+        const types = new Map(inputsOf(old.schema).map((c) => [c.key, c.type])); // 表單改版後換了元件的，值的格式不同，不帶
         // 附件屬於舊案件，不能沿用；其他申請人填的欄位照抄
-        const keep = inputsOf(form.value.schema).filter((c) => c.type !== "file" && filledBy(c, null) && old.data[c.key] != null);
+        const keep = inputsOf(form.value.schema).filter((c) => !["file", "leaverecord"].includes(c.type) && types.get(c.key) === c.type && !isCalculated(c) && filledBy(c, null) && old.data[c.key] != null);
         for (const c of keep) values.value[c.key] = old.data[c.key];
       }
     }

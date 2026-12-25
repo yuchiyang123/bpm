@@ -1,6 +1,6 @@
 <template>
   <div class="lib">
-    <section v-for="g in COMPONENT_GROUPS" :key="g.title">
+    <section v-for="g in componentGroups(session.me?.features)" :key="g.title">
       <h3>{{ g.title }}</h3>
       <ul>
         <li v-for="i in g.items" :key="i.type">
@@ -16,6 +16,7 @@
 <script setup lang="ts">
 const emit = defineEmits<{ added: [] }>();
 const designer = inject(designerKey)!;
+const session = useSession();
 const drag = inject(dragKey)!;
 </script>
 

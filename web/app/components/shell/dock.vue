@@ -23,8 +23,9 @@ const items = computed(() => [
   { to: "/", name: "工作台", count: session.todos.length },
   { to: "/cases", name: "案件", count: 0 },
   ...(session.me?.isDesigner ? [{ to: "/forms", name: "表單設計", count: 0 }] : []),
+  ...(session.me?.isHr ? [{ to: "/company", name: "公司資料", count: 0 }] : []),
 ]);
-const active = computed(() => (route.path.startsWith("/cases") ? "/cases" : route.path.startsWith("/forms") ? "/forms" : "/"));
+const active = computed(() => (route.path.startsWith("/cases") ? "/cases" : route.path.startsWith("/forms") ? "/forms" : route.path.startsWith("/company") ? "/company" : "/"));
 const hover = (e: PointerEvent) => {
   if (e.pointerType !== "mouse") return;
   const to = (e.target as HTMLElement).closest<HTMLElement>("[data-to]")?.dataset.to;

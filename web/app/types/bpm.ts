@@ -8,7 +8,8 @@ export type FlowSnapshot = { versionId: number; flowId: number; flowName?: strin
 
 export type InputType =
   | "text" | "textarea" | "number" | "currency" | "date" | "time" | "daterange" | "select" | "multiselect"
-  | "radio" | "checkbox" | "checkboxgroup" | "switch" | "file" | "table";
+  | "radio" | "checkbox" | "checkboxgroup" | "switch" | "file" | "table"
+  | "period" | "employee" | "leavetype" | "leaverecord";
 export type ComponentType = InputType | "button" | "heading" | "paragraph" | "divider" | "section" | "columns";
 
 export type FormOption = { value: string; label: string };
@@ -16,7 +17,14 @@ export type FormRules = {
   minLength?: number; maxLength?: number; min?: number; max?: number; minDate?: string; maxDate?: string;
   minItems?: number; maxItems?: number; format?: string; pattern?: string; patternMessage?: string;
 };
+export type CalcKind = "duration" | "formula" | "lookup" | "balance" | "when";
+export type CalcCase = { when?: ConditionGroup | null; value: string };
+/** 由系統算出值的方式，欄位意義見後端 FormCalc。 */
+export type FormCalc = {
+  kind: CalcKind; from?: string; measure?: "workdays" | "workhours" | "days"; typeKey?: string; expr?: string; of?: string; field?: string; cases?: CalcCase[]; else?: string;
+};
 export type FormProps = {
+  calc?: FormCalc; busyDuring?: string;
   rows?: number; decimals?: number; unit?: string; trueValue?: string; falseValue?: string; sumFrom?: string;
   accept?: string[]; maxFiles?: number; maxSizeMb?: number;
   action?: "submit" | "draft" | "reset" | "custom"; variant?: "solid" | "outline"; setField?: string; setValue?: string; thenSubmit?: boolean;
@@ -35,7 +43,8 @@ export type FormValues = Record<string, unknown>;
 export type FileValue = { id: string; name: string; size: number };
 
 export type StageMode = "auto" | "manual" | "assigned";
-export type FlowBinding = { fieldMap: Record<string, string>; stages: Record<string, { mode: StageMode; roleId?: string | null }> };
+export type LeaveSetting = { action: "request" | "cancel"; typeKey?: string | null; periodKey?: string | null; proofKey?: string | null; recordKey?: string | null; approvedNodeId?: string | null };
+export type FlowBinding = { leave?: LeaveSetting | null; fieldMap: Record<string, string>; stages: Record<string, { mode: StageMode; roleId?: string | null }> };
 export type FlowField = { name: string; numeric: boolean; values: string[]; usedAt: string[]; suggested: string; suggestedOptions: string[]; suggestedStages: string[] };
 export type FlowStage = { id: string; name: string; type: number; suggestedMode: StageMode; fields: string[]; messages: string[] };
 export type FlowAnalysis = { fields: FlowField[]; stages: FlowStage[] };
@@ -67,7 +76,7 @@ export type CaseSummary = {
 export type CasePage = { items: CaseSummary[]; total: number; page: number; pageSize: number; counts: Partial<Record<CaseStatus, number>> };
 export type Todo = { caseId: number; no: string; title: string; formName: string; applicantName: string; nodeId: string; stageName: string; roleName: string; since: string };
 export type CaseNode = {
-  nodeId: string; name: string; state: NodeState; roleId?: string; roleName?: string; reason?: string; arrivedAt: string;
+  nodeId: string; name: string; state: NodeState; roleId?: string; roleName?: string; assigneeId?: string; reason?: string; arrivedAt: string;
   completedAt?: string; completedBy?: string; canHandle: boolean; canReopen: boolean;
 };
 export type CaseEvent = {
@@ -78,8 +87,41 @@ export type CaseDetail = {
   id: number; no: string; title: string; formId: number; formName: string; formNumber: number; applicantName: string; isMine: boolean;
   status: CaseStatus; outcome?: string; createdAt: string; submittedAt?: string; finishedAt?: string; data: FormValues; schema: FormSchema;
   flow: FlowSnapshot; stageRoles: Record<string, string>; nodes: CaseNode[]; takenEdges: number[]; events: CaseEvent[]; canWithdraw: boolean;
+  leaveParts?: DayPart[]; leaveState?: "held" | "approved" | "cancelled";
 };
 
-export type Me = { isAuthenticated: boolean; id: string; name: string; roles: string[]; isDesigner: boolean; devSwitch: boolean };
+export type Me = { isAuthenticated: boolean; id: string; name: string; roles: string[]; isDesigner: boolean; isHr: boolean; features: string[]; devSwitch: boolean };
 export type DevUser = { id: string; name: string; title: string; roles: string[] };
 export type Role = { id: string; name: string };
+
+/** 期間裡的一天：算了幾分鐘，或為什麼沒算。 */
+export type DayPart = { date: string; minutes: number; full: number; kind: "work" | "makeup" | "off" | "holiday"; name: string };
+export type CalcResult = { values: FormValues; notes: Record<string, string>; parts: Record<string, DayPart[]> };
+
+export type Person = { id: string; name: string; department: string; title: string };
+export type MyLeaveType = { id: string; name: string; unit: LeaveUnit; needsProof: boolean; note: string; leftDays?: number | null };
+export type MyLeave = { hasEmployee: boolean; types: MyLeaveType[]; records: { id: string; name: string }[] };
+
+export type LeaveUnit = "day" | "halfDay" | "hour" | "halfHour";
+export type Shift = { id: string; name: string; start: number; end: number; breakStart?: number | null; breakEnd?: number | null; minutes?: number };
+export type LeaveType = { id: string; name: string; unit: LeaveUnit; usesQuota: boolean; needsProof: boolean; countHolidays: boolean; enabled: boolean; sort: number; note: string };
+export type CompanySetting = { weeklyOff: string; defaultShiftId: string; utcOffsetMinutes: number };
+export type Company = { setting: CompanySetting; shifts: Shift[]; leaveTypes: LeaveType[]; employees: number };
+export type Employee = {
+  id: string; userId: string; name: string; department: string; title: string; email: string; managerId?: string | null; managerName?: string;
+  delegateId?: string | null; delegateName?: string; delegateFrom?: string | null; delegateTo?: string | null; hireDate?: string | null; shiftId?: string | null; active: boolean; custom: Record<string, string>;
+};
+export type CalendarDay = { date: string; isWorkday: boolean; name: string };
+export type RosterDay = { date: string; kind: DayPart["kind"]; name: string; shiftId?: string | null; scheduled: boolean };
+export type BalanceRow = { employeeId: string; name: string; department: string; leaveTypeId: string; typeName: string; leftDays: number; usedDays: number; heldDays: number };
+export type Grants = {
+  grants: { id: number; leaveTypeId: string; days: number; validFrom: string; validTo: string; note: string; createdAt: string; createdBy: string }[];
+  records: { caseId: number; text: string; state: "held" | "approved" | "cancelled" }[];
+};
+export type ImportKind = "employees" | "calendar" | "roster" | "grants";
+export type ImportMapping = { columns: Record<string, string>; custom?: string[] };
+export type ImportResult = {
+  headers: string[]; headerRow: number; fields: { key: string; name: string; required: boolean; example: string }[]; mapping: ImportMapping; remembered: boolean;
+  total: number; added: number; updated: number; same: number; errorCount: number; errors: { row: number; column?: string; message: string }[];
+  previewColumns: string[]; preview: { row: number; action: "add" | "update" | "same"; cells: string[] }[]; committed: boolean;
+};

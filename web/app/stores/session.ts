@@ -47,8 +47,8 @@ export const useSession = defineStore("session", () => {
     await load();
   }
 
-  async function download(id: string, name: string) {
-    const blob = await $fetch<Blob>(`/api/files/${id}`, { headers: headers(), responseType: "blob" });
+  async function download(path: string, name: string) {
+    const blob = await $fetch<Blob>(`/api${path}`, { headers: headers(), responseType: "blob" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);

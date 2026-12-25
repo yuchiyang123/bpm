@@ -16,3 +16,6 @@ export const formatSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `$
 
 export const STATUS_NAMES: Record<CaseStatus, string> = { draft: "草稿", running: "進行中", completed: "已結案", stuck: "卡住", withdrawn: "已撤回" };
 export const ACTION_NAMES: Record<number, string> = { 1: "通知", 2: "訊息", 3: "指派" };
+
+/** 輸入框的文字 → 數字；空白或看不懂是 undefined。 */
+export const toNumber = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? undefined : Number(s));

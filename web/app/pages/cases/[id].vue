@@ -28,7 +28,7 @@
           <section v-for="n in handle" :key="n.nodeId" class="panel">
             <h2 class="t-h2">輪到你：{{ n.name }}</h2>
             <p v-if="!ownFields(n.nodeId)" class="note mt-2">這一關沒有要填的欄位，確認做完就可以往下走。</p>
-            <FormRenderer :schema="c.schema" :values="drafts[n.nodeId]!" view="stage" :stage="n.nodeId" :server-errors="serverErrors[n.nodeId]" class="mt-5" @submit="complete(n)" @reset="drafts[n.nodeId] = stageValues(n.nodeId)">
+            <FormRenderer :schema="c.schema" :values="drafts[n.nodeId]!" view="stage" :stage="n.nodeId" :server-errors="serverErrors[n.nodeId]" :calc="{ caseId: c.id }" class="mt-5" @submit="complete(n)" @reset="drafts[n.nodeId] = stageValues(n.nodeId)">
               <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" :disabled="busy" @click="submit">完成這一關</button></template>
             </FormRenderer>
           </section>
@@ -36,13 +36,14 @@
           <section v-if="others.length" class="waiting">
             <p v-for="n in others" :key="n.nodeId">
               <span>「{{ n.name }}」等{{ n.roleName }}處理</span>
-              <button v-for="u in people(n.roleId)" :key="u.id" class="tool" @click="session.switchTo(u.id)">切換成{{ u.name }}</button>
+              <button v-for="u in people(n)" :key="u.id" class="tool" @click="session.switchTo(u.id)">切換成{{ u.name }}</button>
             </p>
           </section>
 
           <section class="mt-10">
             <h2 class="t-h2">內容</h2>
             <FormRenderer :schema="c.schema" :values="c.data" view="read" class="mt-5" />
+            <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">請假明細{{ c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "" }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
           </section>
         </div>
 
@@ -85,7 +86,8 @@ const summary = computed(() => {
   const here = x.nodes.filter((n) => n.state === "waiting").map((n) => n.name);
   return x.status === "running" && here.length ? `停在 ${here.join("、")}` : "";
 });
-const people = (role?: string) => (session.me?.devSwitch ? session.users.filter((u) => role && u.roles.includes(role)) : []);
+const people = (n: CaseNode) => (session.me?.devSwitch ? session.users.filter((u) => (n.assigneeId ? u.id === n.assigneeId : n.roleId && u.roles.includes(n.roleId))) : []);
+const LEAVE_STATES = { held: "額度先保留，核准後才扣", approved: "已核准，額度已扣", cancelled: "沒有扣額度" };
 const ownFields = (id: string) => inputsOf(c.value!.schema).some((x) => filledBy(x, id));
 // 前面填的值照抄給條件顯示用；自己這關的欄位從預設值開始
 const stageValues = (id: string): FormValues => {

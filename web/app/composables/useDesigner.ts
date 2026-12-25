@@ -125,15 +125,7 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     const others = inputsOf(draft.value.schema).some((x) => x !== c && x.key === old);
     c.key = next;
     if (others || !old) return; // 代號原本就重複，分不出別人指的是誰
-    const { schema, binding } = draft.value;
-    if (schema.titleKey === old) schema.titleKey = next;
-    for (const k of Object.keys(binding.fieldMap)) if (binding.fieldMap[k] === old) binding.fieldMap[k] = next;
-    const fix = (g?: FormComponent["visibleWhen"]) => { g?.leaves?.forEach((l) => { if (l.field === old) l.field = next; }); g?.groups?.forEach(fix); };
-    for (const x of flatten(schema.components)) {
-      fix(x.visibleWhen);
-      if (x.props?.setField === old) x.props.setField = next;
-      if (x.props?.sumFrom?.startsWith(`${old}.`)) x.props.sumFrom = next + x.props.sumFrom.slice(old.length);
-    }
+    renameRefs(draft.value, old, next);
   }
 
   // ── 復原／重做：整份快照。連續打字 400ms 內算同一步 ──

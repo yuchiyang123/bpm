@@ -16,7 +16,7 @@
       </div>
       <!-- 畫布上只是樣子，不能真的填 -->
       <div v-else class="face" inert>
-        <FormStatic v-if="!isInput(c)" :c="c" />
+        <component :is="fieldView(c.type)" v-if="!isInput(c)" :c="c" />
         <FormField v-else :c="c" :model-value="defaultValue(c)" preview />
         <DesignMarks :c="c" />
       </div>
@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import type { FormComponent } from "~/types/bpm";
+import { fieldView } from "~/kit/views";
 defineProps<{ list: FormComponent[]; parentId: string | null; slot: number }>();
 const designer = inject(designerKey)!;
 const drag = inject(dragKey)!;

@@ -23,11 +23,13 @@ const props = defineProps<{ events: CaseEvent[]; schema: FormSchema; applicant: 
 const emit = defineEmits<{ focus: [nodeId: string | null] }>();
 
 const inputs = computed(() => inputsOf(props.schema));
+// 角色名稱已經是這個人（或他代理的人）時不重複寫
+const as = (e: CaseEvent) => (!e.roleName || e.actorName?.includes(e.roleName.split("（")[0]!) ? " " : `（${e.roleName}）`);
 const describe = (e: CaseEvent) => {
   switch (e.type) {
     case "submitted": return `${e.actorName} 送出申請`;
     case "waiting": return `「${e.nodeName}」等${e.roleName}處理`;
-    case "completed": return `${e.actorName}（${e.roleName}）完成「${e.nodeName}」`;
+    case "completed": return `${e.actorName}${as(e)}完成「${e.nodeName}」`;
     case "autoPassed": return `「${e.nodeName}」自動通過`;
     case "joining": return `「${e.nodeName}」等其他分支完成`;
     case "notice": return `${ACTION_NAMES[e.actionType ?? 1] ?? "通知"}：${e.message}（${e.nodeName}）`;

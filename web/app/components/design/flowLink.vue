@@ -55,6 +55,7 @@
             </li>
           </ul>
         </section>
+        <DesignLeave />
         <section><h2 class="t-h2 mb-3">發布前檢查</h2><DesignIssues :issues="designer.issues" @go="emit('go', $event)" /></section>
       </template>
       <p v-else class="note">選了流程之後，這裡會列出條件用到的欄位和每一關，讓你對應元件、指定負責角色。</p>
@@ -80,7 +81,7 @@ const MODES: [StageMode, string][] = [["auto", "自動通過"], ["assigned", "�
 const map = computed(() => designer.draft.binding.fieldMap);
 const known = computed(() => flows.value?.items.some((f) => f.flowVersionList.some((v) => v.versionId === designer.flow?.versionId)));
 const inputs = computed(() => inputsOf(designer.draft.schema));
-const mappable = computed(() => inputs.value.filter((x) => MAPPABLE.has(x.type)));
+const mappable = computed(() => inputs.value.filter((x) => isMappable(x)));
 const component = (field: string) => inputs.value.find((x) => x.key === map.value[field]);
 const unmapped = computed(() => designer.analysis!.fields.filter((f) => !component(f.name)));
 const stages = computed(() => {

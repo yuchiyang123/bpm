@@ -1,0 +1,96 @@
+<template>
+  <div>
+    <div class="top">
+      <input v-model="q" type="search" class="input" placeholder="找姓名、編號、部門或職稱" aria-label="搜尋員工">
+      <button type="button" class="btn-ink btn-ink--sm" @click="edit()">新增員工</button>
+    </div>
+    <p v-if="data && data.total > data.items.length" class="note mt-3">共 {{ data.total }} 位，只列出前 {{ data.items.length }} 位，請用搜尋縮小範圍。</p>
+    <p v-if="data && !data.items.length" class="note mt-6">{{ q ? "沒有符合的員工。" : "還沒有員工，可以從「匯入」一次放進來。" }}</p>
+    <div v-else class="rows mt-5">
+      <button v-for="e in data?.items" :key="e.id" type="button" class="row line" @click="edit(e)">
+        <span class="t-num note">{{ e.id }}</span>
+        <span><span class="row-title">{{ e.name }}</span><span class="note block">{{ [e.department, e.title].filter(Boolean).join("・") }}{{ e.active ? "" : "・已離職" }}</span></span>
+        <span class="note">{{ e.managerName ? `主管 ${e.managerName}` : "沒有主管" }}</span>
+        <span class="note">{{ e.delegateName ? `代理人 ${e.delegateName}` : "" }}</span>
+      </button>
+    </div>
+
+    <UModal v-model:open="open" :title="isNew ? '新增員工' : form.name" description="主管用來決定請假由誰簽。代理人在主管請假期間，或你指定的日期內，可以代簽。">
+      <template #body>
+        <form id="employee" class="grid2" @submit.prevent="save">
+          <label class="f"><span>員工編號</span><input v-model.trim="form.id" class="input input--sm" :disabled="!isNew" required maxlength="50"></label>
+          <label class="f"><span>姓名</span><input v-model.trim="form.name" class="input input--sm" required maxlength="100"></label>
+          <label class="f"><span>部門</span><input v-model.trim="form.department" class="input input--sm" maxlength="100"></label>
+          <label class="f"><span>職稱</span><input v-model.trim="form.title" class="input input--sm" maxlength="100"></label>
+          <div class="f"><span>直屬主管</span><PersonPicker :model-value="ref_('manager')" @update:model-value="setRef('manager', $event)" /></div>
+          <div class="f"><span>簽核代理人</span><PersonPicker :model-value="ref_('delegate')" @update:model-value="setRef('delegate', $event)" /></div>
+          <label class="f"><span>代理從</span><input v-model="form.delegateFrom" type="date" class="input input--sm" :disabled="!form.delegateId"></label>
+          <label class="f"><span>代理到</span><input v-model="form.delegateTo" type="date" class="input input--sm" :disabled="!form.delegateId"></label>
+          <label class="f"><span>到職日</span><input v-model="form.hireDate" type="date" class="input input--sm"></label>
+          <label class="f"><span>固定班別</span><select v-model="form.shiftId" class="input input--sm"><option :value="null">公司預設</option><option v-for="s in company.shifts" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
+          <label class="f"><span>登入帳號</span><input v-model.trim="form.userId" class="input input--sm" placeholder="空白就用員工編號" maxlength="100"></label>
+          <label class="f"><span>Email</span><input v-model.trim="form.email" class="input input--sm" maxlength="200"></label>
+          <label class="ck"><input v-model="form.active" type="checkbox">在職</label>
+          <dl v-if="Object.keys(form.custom).length" class="extra"><template v-for="(v, k) in form.custom" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
+        </form>
+        <p v-if="problem" class="error-text mt-3" role="alert">{{ problem }}</p>
+      </template>
+      <template #footer><div class="flex w-full justify-end gap-2"><button type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="open = false">取消</button><button type="submit" form="employee" class="btn-ink btn-ink--sm" :disabled="busy">儲存</button></div></template>
+    </UModal>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { Company, Employee } from "~/types/bpm";
+import type { RefValue } from "~/kit/define";
+defineProps<{ company: Company }>();
+const session = useSession();
+const notice = useNotice();
+const q = ref("");
+const data = ref<{ total: number; items: Employee[] } | null>(null);
+const open = ref(false);
+const isNew = ref(false);
+const busy = ref(false);
+const problem = ref("");
+const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, shiftId: null });
+const form = ref<Employee>(blank());
+
+let ticket = 0;
+async function load() {
+  const turn = ++ticket;
+  try { const r = await session.api<{ total: number; items: Employee[] }>("/company/employees", { query: { q: q.value || undefined } }); if (turn === ticket) data.value = r; } catch (e) { notice.fail(e); }
+}
+watch(q, useDebounceFn(load, 200));
+onMounted(load);
+
+function edit(e?: Employee) {
+  isNew.value = !e;
+  form.value = { ...blank(), ...(e ? JSON.parse(JSON.stringify(e)) : {}) };
+  problem.value = "";
+  open.value = true;
+}
+const ref_ = (k: "manager" | "delegate"): RefValue | null => (form.value[`${k}Id`] ? { id: form.value[`${k}Id`]!, name: form.value[`${k}Name`] ?? form.value[`${k}Id`]! } : null);
+const setRef = (k: "manager" | "delegate", v?: RefValue | null) => { form.value[`${k}Id`] = v?.id ?? null; form.value[`${k}Name`] = v?.name; };
+async function save() {
+  busy.value = true;
+  const f = form.value;
+  const off = !f.delegateId;
+  try {
+    await session.api(`/company/employees/${encodeURIComponent(f.id)}`, { method: "PUT", body: { ...f, delegateFrom: off ? null : f.delegateFrom || null, delegateTo: off ? null : f.delegateTo || null, hireDate: f.hireDate || null } });
+    open.value = false;
+    notice.ok("員工資料存好了");
+    await load();
+  } catch (e) { problem.value = (e as Error).message; } finally { busy.value = false; }
+}
+</script>
+
+<style scoped>
+.top { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.top .input { flex: 1 1 16rem; max-width: 28rem; }
+.line { width: 100%; grid-template-columns: 5rem minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); text-align: left; cursor: pointer; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1rem; }
+.extra { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ui-border); font-size: 0.875rem; }
+.extra dt { color: var(--ui-text-muted); }
+@media (max-width: 700px) { .line { grid-template-columns: 4rem minmax(0, 1fr); } .line > :nth-child(n + 3) { grid-column: 2; } .line > :empty { display: none; } }
+@media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } }
+</style>

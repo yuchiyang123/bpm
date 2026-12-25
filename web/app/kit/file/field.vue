@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 import type { FileValue, FormComponent } from "~/types/bpm";
-const props = defineProps<{ c: FormComponent; preview?: boolean }>();
+const props = defineProps<{ c: FormComponent; uid: string; aria: Record<string, unknown>; preview?: boolean }>();
 const model = defineModel<FileValue[]>({ required: true });
 const session = useSession();
 const over = ref(false);

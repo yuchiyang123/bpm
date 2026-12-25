@@ -18,19 +18,19 @@
         <input v-else class="input input--sm" :value="l.value" placeholder="值" aria-label="值" @change="set(i, { value: val($event) })">
         <button type="button" class="tool" aria-label="刪除這個條件" @click="drop(i)">刪除</button>
       </div>
-      <button type="button" class="tool justify-self-start" :disabled="!fields.length" @click="add">{{ leaves.length ? "再加一個條件" : "加上顯示條件" }}</button>
+      <button type="button" class="tool justify-self-start" :disabled="!fields.length" @click="add">{{ leaves.length ? "再加一個條件" : addText }}</button>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { ConditionGroup, ConditionLeaf, FormComponent } from "~/types/bpm";
-const props = defineProps<{ self: FormComponent }>();
+const props = withDefaults(defineProps<{ self: FormComponent; addText?: string }>(), { addText: "加上顯示條件" });
 const model = defineModel<ConditionGroup | null | undefined>();
 const designer = inject(designerKey)!;
 const ops = [["=", "是"], ["!=", "不是"], [">", "大於"], [">=", "大於等於"], ["<", "小於"], ["<=", "小於等於"]] as const;
 const inside = computed(() => new Set(flatten([props.self]).map((c) => c.id)));
-const fields = computed(() => inputsOf(designer.draft.schema).filter((c) => !inside.value.has(c.id) && MAPPABLE.has(c.type)));
+const fields = computed(() => inputsOf(designer.draft.schema).filter((c) => !inside.value.has(c.id) && isMappable(c)));
 const leaves = computed(() => model.value?.leaves ?? []);
 const nested = computed(() => !!model.value?.groups?.length);
 const val = (e: Event) => (e.target as HTMLInputElement).value;

@@ -9,7 +9,7 @@
     <div class="pre-sheet" :style="{ maxWidth: `${width}px` }">
       <h1 class="t-h2">{{ designer.draft.name }}</h1>
       <p class="note mt-1 mb-8">{{ designer.draft.description }}</p>
-      <FormRenderer :key="stage" :schema="designer.draft.schema" :values="values" :view="stage ? 'stage' : 'fill'" :stage="stage || null" preview @submit="notice.ok('檢查通過', '這是預覽，沒有真的送出。')" @draft="notice.ok('這是預覽，不會存草稿')" @reset="reset">
+      <FormRenderer :key="stage" :schema="designer.draft.schema" :values="values" :view="stage ? 'stage' : 'fill'" :stage="stage || null" preview :calc="{ draftId: designer.id }" :before-calc="designer.save" @submit="notice.ok('檢查通過', '這是預覽，沒有真的送出。')" @draft="notice.ok('這是預覽，不會存草稿')" @reset="reset">
         <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" @click="submit">{{ stage ? "完成這一關" : "送出申請" }}</button></template>
       </FormRenderer>
     </div>

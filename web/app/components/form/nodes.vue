@@ -10,9 +10,9 @@
         <div v-else-if="c.type === 'columns'" class="cols" :style="{ '--n': c.slots!.length }">
           <FormNodes v-for="(s, i) in c.slots" :key="i" :list="s" />
         </div>
-        <FormStatic v-else-if="!isInput(c)" :c="c" @press="ctx.press(c)" />
+        <component :is="fieldView(c.type)" v-else-if="!isInput(c)" :c="c" v-bind="c.type === 'button' ? { onPress: () => ctx.press(c) } : {}" />
         <FormReadonly v-else-if="ctx.readonly" :c="c" :value="ctx.values[c.key]" />
-        <FormField v-else v-model="ctx.values[c.key]" :c="c" :error="ctx.errors[c.key]" :preview="ctx.preview" />
+        <FormField v-else v-model="ctx.values[c.key]" :c="c" :error="ctx.errors[c.key]" :note="ctx.notes.value[c.key]" :days="ctx.days.value[c.key]" :preview="ctx.preview" />
       </div>
     </template>
   </div>
@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import type { FormComponent } from "~/types/bpm";
+import { fieldView } from "~/kit/views";
 defineProps<{ list: FormComponent[] }>();
 const ctx = inject(formContextKey)!;
 </script>

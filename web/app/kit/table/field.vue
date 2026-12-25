@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import type { FormComponent, TableColumn } from "~/types/bpm";
-defineProps<{ c: FormComponent }>();
+defineProps<{ c: FormComponent; uid: string; aria: Record<string, unknown> }>();
 const model = defineModel<Record<string, unknown>[]>({ required: true });
 const set = (i: number, key: string, v: unknown) => (model.value = model.value.map((r, x) => (x === i ? { ...r, [key]: v } : r)));
 const type = (i: number, col: TableColumn, e: Event) => {

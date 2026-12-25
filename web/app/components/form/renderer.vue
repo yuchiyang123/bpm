@@ -11,10 +11,13 @@
 //   stage 只列出某一關自己要填的欄位
 //   read  唯讀，只列出有填的內容
 import type { FormComponent, FormSchema, FormValues } from "~/types/bpm";
+import { KIT } from "~/kit";
 
 const props = withDefaults(defineProps<{
   schema: FormSchema; values: FormValues; view?: "fill" | "stage" | "read"; stage?: string | null; serverErrors?: Record<string, string>; preview?: boolean;
-}>(), { view: "fill", stage: null, serverErrors: () => ({}), preview: false });
+  /** 有計算欄位時，請後端用哪一份表單算。 */
+  calc?: CalcSource; beforeCalc?: () => Promise<unknown>;
+}>(), { view: "fill", stage: null, serverErrors: () => ({}), preview: false, calc: undefined, beforeCalc: undefined });
 const emit = defineEmits<{ submit: []; draft: []; reset: [] }>();
 const root = useTemplateRef("root");
 
@@ -26,7 +29,7 @@ const own = computed(() => flatten(props.schema.components).filter((c) => (isInp
 const shown = computed(() => {
   const ids = new Set<string>();
   const leaf = (c: FormComponent) => {
-    if (props.view === "read") return isInput(c) && displayText(c, props.values[c.key]) !== "" && (c.type !== "switch" && c.type !== "checkbox" || typeof props.values[c.key] === "boolean");
+    if (props.view === "read") return isInput(c) && displayText(c, props.values[c.key]) !== "" && (!KIT[c.type].single || typeof props.values[c.key] === "boolean");
     return isInput(c) || c.type === "button" ? filledBy(c, props.stage) : true;
   };
   const visit = (c: FormComponent): boolean => {
@@ -48,6 +51,7 @@ const totals = computed(() => inputsOf(props.schema).filter((c) => c.props?.sumF
 watch(() => totals.value.map((c) => { const [t, k] = c.props!.sumFrom!.split("."); return sumColumn(props.values[t!], k!); }), (sums) => {
   if (props.view !== "read") totals.value.forEach((c, i) => (props.values[c.key] = sums[i]));
 }, { immediate: true });
+const { notes, days } = useCalc({ schema: () => props.schema, values: () => props.values, source: () => (props.view === "read" || !props.calc ? undefined : { ...props.calc, nodeId: props.stage }), before: () => props.beforeCalc?.() ?? Promise.resolve() });
 watch(() => props.values, () => {
   for (const key of Object.keys(errors)) {
     const c = own.value.find((x) => x.key === key);
@@ -75,7 +79,7 @@ function submit() { if (validate()) emit("submit"); }
 
 provide(formContextKey, {
   get values() { return props.values; },
-  errors, shown,
+  errors, shown, notes, days,
   readonly: props.view === "read",
   preview: props.preview,
   press(c) {
@@ -84,7 +88,7 @@ provide(formContextKey, {
     if (p.action === "reset") return emit("reset");
     if (p.action === "custom") {
       const target = inputsOf(props.schema).find((x) => x.key === p.setField);
-      if (target) props.values[target.key] = isNumber(target.type) ? Number(p.setValue) : target.type === "switch" || target.type === "checkbox" ? p.setValue === (target.props?.trueValue || "是") : p.setValue ?? "";
+      if (target && !isCalculated(target)) props.values[target.key] = isNumber(target.type) ? Number(p.setValue) : KIT[target.type].single ? p.setValue === (target.props?.trueValue || "是") : p.setValue ?? "";
       if (!p.thenSubmit) return;
     }
     submit();

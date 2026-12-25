@@ -5,7 +5,7 @@
       <header class="top">
         <div>
           <p class="note"><span class="t-num">{{ c.no }}</span>・{{ c.formName }} 第 {{ c.formNumber }} 版・{{ c.applicantName }}・{{ formatTime(c.submittedAt) }} 送出</p>
-          <h1 class="t-h1 mt-2">{{ c.title }}</h1>
+          <h1 class="t-h2 mt-2">{{ c.title }}</h1>
           <p class="mt-4 flex flex-wrap items-center gap-x-4"><UiStatusTag :status="c.status" /><span class="note">{{ summary }}</span></p>
         </div>
         <div class="flex flex-wrap gap-2">

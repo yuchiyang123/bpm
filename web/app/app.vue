@@ -12,7 +12,7 @@
         <p class="t-lead mt-4">伺服器沒有設定登入方式。測試時把 <code>Auth__Mode</code> 設成 <code>DevSwitch</code> 就能切換角色。</p>
       </div>
       <!-- 換身分時整頁重來，不留前一個人的資料 -->
-      <NuxtPage v-else-if="session.me" :key="`${session.me.id}:${route.path}`" />
+      <NuxtPage v-else-if="session.me" :key="session.me.id" :page-key="(r) => r.path" />
     </main>
     <ShellDock v-if="!isInline" />
   </UApp>

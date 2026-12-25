@@ -47,7 +47,7 @@ export function uniqueKey(base: string, taken: Set<string>) {
 
 export function createComponent(type: ComponentType, taken: Set<string>): FormComponent {
   const name = COMPONENT_NAMES[type];
-  const c: FormComponent = { id: newId(), type, key: INPUTS.has(type) ? uniqueKey(name, taken) : "", label: name, width: 12 };
+  const c: FormComponent = { id: newId(), type, key: INPUTS.has(type) ? uniqueKey(name, taken) : "", label: name, width: 12, props: {}, rules: {} };
   if (["radio", "select", "checkboxgroup", "multiselect"].includes(type)) c.options = options("選項一", "選項二");
   switch (type) {
     case "textarea": c.props = { rows: 3 }; break;
@@ -207,7 +207,7 @@ export function parseSchema(text: string): FormSchema {
     const c = x as FormComponent;
     if (!c || !(c.type in COMPONENT_NAMES)) throw new Error(`不認得的元件類型「${String(c?.type)}」。`);
     const width = Math.min(12, Math.max(1, Math.round(Number(c.width)) || 12));
-    const out: FormComponent = { ...c, id: newId(), key: String(c.key ?? ""), label: String(c.label ?? ""), width };
+    const out: FormComponent = { ...c, id: newId(), key: String(c.key ?? ""), label: String(c.label ?? ""), width, props: c.props ?? {}, rules: c.rules ?? {} };
     if (isContainer(out)) out.slots = (Array.isArray(c.slots) && c.slots.length ? c.slots : [[]]).map((s) => walk(Array.isArray(s) ? s : []));
     else delete out.slots;
     return out;

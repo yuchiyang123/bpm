@@ -189,18 +189,22 @@ public static class FormEndpoints
         // 和真的送件一樣：先只有申請人的值，每過一關才多出那一關填的值
         var data = FormValues.Apply(schema, [], values, null, _ => null, false, company).Data;
         runtime.Start(FormValues.ToFlowData(schema, binding, data));
+        var handled = new HashSet<string>();
+        string? again = null;
         while (runtime.Nodes.Where(n => n.Value.State == NodeState.Waiting).OrderBy(n => n.Value.Order).Select(n => n.Key).FirstOrDefault() is { } id)
         {
+            // 試跑時每一關的值都固定，退回之後會永遠退回，走到第二次就停
+            if (!handled.Add(id)) { again = L.T($"用這些值會一直退回到「{graph.Nodes[id].StageName}」，試跑先停在這裡。"); break; }
             data = FormValues.Apply(schema, data, values, id, _ => null, false, company).Data;
             runtime.Complete(id, FormValues.ToFlowData(schema, binding, data));
         }
 
         // 步驟照「真正啟動」的先後排，不是照到達的先後
-        var entered = runtime.Events.Where(e => e.Type == FlowEventType.Entered).Select(e => e.NodeId).ToList();
-        var steps = entered.Select((id, i) => new SimulatedNode(id, graph.Nodes[id].StageName, i, runtime.Nodes[id].State,
+        var entered = runtime.Events.Where(e => e.Type == FlowEventType.Entered).Select(e => e.NodeId).Distinct().ToList();
+        var steps = entered.Select((id, i) => new SimulatedNode(id, graph.Nodes[id].StageName, i, runtime.Nodes.GetValueOrDefault(id)?.State ?? NodeState.Done,
             binding.Stages.GetValueOrDefault(id) is { Mode: not StageMode.Auto } s && runtime.Events.Any(e => e.NodeId == id && e.Type == FlowEventType.Waiting) ? roles.NameOf(s.RoleId) : null,
-            L.Show(runtime.Nodes[id].Reason), [.. runtime.Events.Where(e => e.NodeId == id && e.Type == FlowEventType.Rule)])).ToList();
-        return new(steps, [.. runtime.TakenEdges.Order()], runtime.Status, L.Show(runtime.StuckReason));
+            L.Show(runtime.Nodes.GetValueOrDefault(id)?.Reason), [.. runtime.Events.Where(e => e.NodeId == id && e.Type == FlowEventType.Rule)])).ToList();
+        return new(steps, [.. runtime.TakenEdges.Order()], again is null ? runtime.Status : FlowStatus.Stuck, again ?? L.Show(runtime.StuckReason));
     }
 
     public static FlowPolicy PolicyFor(FormSchema schema, FlowBinding binding)

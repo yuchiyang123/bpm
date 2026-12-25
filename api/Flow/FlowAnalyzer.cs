@@ -89,6 +89,7 @@ public static class FlowAnalyzer
             var related = Enumerable.Range(0, Math.Max(0, plain.Length - 1)).Any(i => name.Contains(plain.Substring(i, 2)));
             if (related && CheckWords.Any(name.Contains)) return first;
         }
-        return [];
+        // 用在會繞回來的地方：每繞一次都要重新決定，申請人只填一次的話會永遠走同一條路
+        return [.. onEdges.Where(id => Stage(id) && reach[id].Contains(id))];
     }
 }

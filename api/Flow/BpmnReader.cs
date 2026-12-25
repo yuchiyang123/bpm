@@ -85,12 +85,26 @@ public static partial class BpmnReader
             links.AddRange(list.Where(i => i.Kind is Kind.Manual or Kind.Auto or Kind.Passing && !after.Contains(i.Id)).Select(i => new Link(Start, i.Id)));
         }
 
-        // 走不到的先拿掉；退回前面的改成結束；走到底沒有下一步的接到結束
+        // 走不到的先拿掉；退回前面的留著，除非整圈都沒有人處理；走到底沒有下一步的接到結束
         var (reached, back) = Walk(links);
         Note(list.Where(i => i.Kind is Kind.Manual or Kind.Auto && !reached.Contains(i.Id)), n => L.T($"{n}從開始走不到，沒有帶進來。"));
         links.RemoveAll(l => !reached.Contains(l.From));
         Item Named(string id) { for (var i = 0; i < 20 && items[id].Kind == Kind.Passing && links.FirstOrDefault(l => l.From == id) is { } l; i++) id = l.To; return items[id]; }
-        Note(back.Select(l => Named(l.To)), n => L.T($"有退回{n}重做的路線。這裡每一關只走一次，所以改成「退回就結束」，申請人修正後可以用同樣內容再送一次。"));
+        // 不經過要人處理的關卡，就能從退回的目的地走回來
+        var onward = links.ToLookup(l => l.From, l => l.To);
+        bool Endless(Link l)
+        {
+            var (seen, stack) = (new HashSet<string>(), new Stack<string>([l.To]));
+            while (stack.TryPop(out var id))
+            {
+                if (items[id].Kind == Kind.Manual || !seen.Add(id)) continue;
+                if (id == l.From) return true;
+                foreach (var to in onward[id].Where(items.ContainsKey)) stack.Push(to);
+            }
+            return false;
+        }
+        back.RemoveWhere(l => !Endless(l));
+        Note(back.Select(l => Named(l.To)), n => L.T($"有退回{n}的路線，但整圈都沒有人處理，會停不下來，所以改成「退回就結束」。"));
         links = [.. links.Select(l => back.Contains(l) ? l with { To = End } : l)];
         var going = links.Select(l => l.From).ToHashSet();
         links.AddRange(reached.Where(id => id != End && !going.Contains(id)).Select(id => new Link(id, End)));

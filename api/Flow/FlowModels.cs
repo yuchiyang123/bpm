@@ -34,29 +34,34 @@ public sealed class FlowGraph
 {
     public FlowSnapshot Snapshot { get; }
     public IReadOnlyDictionary<string, FlowNode> Nodes { get; }
-    private readonly ILookup<string, int> _out;
+    private readonly ILookup<string, int> _out, _in;
+    private readonly Dictionary<string, HashSet<string>> _reach = [];
 
     public FlowGraph(FlowSnapshot snapshot)
     {
         Snapshot = snapshot;
         Nodes = snapshot.Nodes.GroupBy(n => n.Id).ToDictionary(g => g.Key, g => g.First());
         _out = Enumerable.Range(0, snapshot.Edges.Count).ToLookup(i => snapshot.Edges[i].SourceNodeId);
+        _in = Enumerable.Range(0, snapshot.Edges.Count).ToLookup(i => snapshot.Edges[i].TargetNodeId);
     }
 
     public FlowEdge Edge(int i) => Snapshot.Edges[i];
 
     public IEnumerable<int> Outgoing(string nodeId) => _out[nodeId].Where(i => Nodes.ContainsKey(Edge(i).TargetNodeId));
 
+    public IEnumerable<int> Incoming(string nodeId) => _in[nodeId].Where(i => Nodes.ContainsKey(Edge(i).SourceNodeId));
+
     public FlowNode? Start => Snapshot.Nodes.FirstOrDefault(n => n.Type == NodeType.Start);
 
     /// <summary>只看連線、不看條件，從某個節點能走到的所有節點（不含自己，除非有迴圈）。</summary>
     public HashSet<string> ReachableFrom(string nodeId)
     {
+        if (_reach.TryGetValue(nodeId, out var known)) return known;
         var seen = new HashSet<string>();
         var stack = new Stack<string>([nodeId]);
         while (stack.TryPop(out var id))
             foreach (var e in Outgoing(id))
                 if (seen.Add(Edge(e).TargetNodeId)) stack.Push(Edge(e).TargetNodeId);
-        return seen;
+        return _reach[nodeId] = seen;
     }
 }

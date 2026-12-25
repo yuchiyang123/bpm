@@ -169,13 +169,68 @@ public class FlowRuntimeTests
     }
 
     [Fact]
-    public void Loop_back_to_a_finished_stage_is_reported_not_silent()
+    public void Returned_stages_run_again()
     {
-        var rt = Mini("S>A A>B B>A?x=1 B>E?x=2", "B");
+        var rt = Mini("S>A A>B B>A?x=1 B>E?x=2", "AB");
         rt.Start(Data());
-        rt.Complete("B", Data(("x", "1")));
+        for (var round = 0; round < 3; round++)
+        {
+            rt.Complete("A", Data());
+            rt.Complete("B", Data(("x", "1")));
+            Assert.Equal((FlowStatus.Running, NodeState.Waiting), (rt.Status, rt.Nodes["A"].State));
+            Assert.False(rt.Nodes.ContainsKey("B"));
+        }
+        rt.Complete("A", Data());
+        rt.Complete("B", Data(("x", "2")));
+        Assert.Equal(FlowStatus.Completed, rt.Status);
+    }
+
+    [Fact]
+    public void A_loop_nobody_handles_is_reported_not_endless()
+    {
+        var rt = Mini("S>A A>B B>A?x=1 B>E?x=2");
+        rt.Start(Data(("x", "1")));
         Assert.Equal(FlowStatus.Stuck, rt.Status);
-        Assert.Contains("已經走過", rt.StuckReason);
+        Assert.Contains("會一直繞下去", rt.StuckReason);
+    }
+
+    /// <summary>A 之後法務 L、財務 F 同時審，都過了才到 J；財務退回時由 R 補正再回到 A。</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public void A_return_from_one_branch_keeps_the_join_waiting_and_redoes_what_was_signed(bool legalSignedFirst)
+    {
+        var rt = Mini("S>A A>L A>F L>J F>J?x=2 F>R?x=1 R>A J>E", "ALFRJ", ("x", "F"));
+        rt.Start(Data());
+        rt.Complete("A", Data());
+        if (legalSignedFirst) rt.Complete("L", Data());
+        rt.Complete("F", Data(("x", "1")));
+        if (!legalSignedFirst) rt.Complete("L", Data());
+        Assert.Equal(["R"], rt.Nodes.Where(n => n.Value.State == NodeState.Waiting).Select(n => n.Key)); // 匯合點不能只有法務過就走
+
+        rt.Complete("R", Data(("x", "1")));
+        rt.Complete("A", Data(("x", "1")));
+        Assert.Equal(["F", "L"], rt.Nodes.Where(n => n.Value.State == NodeState.Waiting).Select(n => n.Key).Order()); // 法務也要重看
+        rt.Complete("L", Data(("x", "1")));
+        rt.Complete("F", Data(("x", "2")));
+        Assert.Equal(NodeState.Waiting, rt.Nodes["J"].State);
+        rt.Complete("J", Data(("x", "2")));
+        Assert.Equal(FlowStatus.Completed, rt.Status);
+    }
+
+    [Fact]
+    public void A_return_leaves_the_branch_that_is_still_waiting_alone()
+    {
+        var rt = Mini("S>A A>L A>F L>J F>J?x=2 F>A?x=1 J>E", "ALFJ", ("x", "F"));
+        rt.Start(Data());
+        rt.Complete("A", Data());
+        rt.Complete("F", Data(("x", "1")));
+        Assert.Equal(["A", "L"], rt.Nodes.Where(n => n.Value.State == NodeState.Waiting).Select(n => n.Key).Order());
+        rt.Complete("L", Data(("x", "1")));
+        Assert.NotEqual(NodeState.Waiting, rt.Nodes["J"].State);
+        rt.Complete("A", Data(("x", "1")));
+        rt.Complete("F", Data(("x", "2")));
+        if (rt.Nodes["L"].State == NodeState.Waiting) rt.Complete("L", Data(("x", "2")));
+        rt.Complete("J", Data(("x", "2")));
+        Assert.Equal(FlowStatus.Completed, rt.Status);
     }
 
     [Theory]

@@ -162,7 +162,7 @@
  "有 {0} 種開始方式，合成一個開始，用「開始方式」這個欄位決定從哪裡走。": "Có {0} cách bắt đầu, đã gộp thành một điểm bắt đầu và dùng trường “Cách bắt đầu” để quyết định đi từ đâu.",
  "檔案裡沒有開始，改從沒有上一步的關卡開始。": "Trong tệp không có điểm bắt đầu nên sẽ bắt đầu từ các bước không có bước trước.",
  "{0}從開始走不到，沒有帶進來。": "{0} không thể đi đến từ điểm bắt đầu nên không được đưa vào.",
- "有退回{0}重做的路線。這裡每一關只走一次，所以改成「退回就結束」，申請人修正後可以用同樣內容再送一次。": "Có đường trả lại {0} để làm lại. Ở đây mỗi bước chỉ đi qua một lần nên đã đổi thành “trả lại là kết thúc”; người nộp đơn có thể sửa rồi nộp lại với cùng nội dung.",
+ "有退回{0}的路線，但整圈都沒有人處理，會停不下來，所以改成「退回就結束」。": "Có đường quay lại {0}, nhưng trong vòng đó không có ai xử lý nên sẽ không dừng được. Đã đổi thành trả về là kết thúc.",
  "{0}同時是會合又是分岔，留成自動通過的關卡。": "{0} vừa là điểm hợp vừa là điểm rẽ nhánh nên được giữ lại thành bước tự động thông qua.",
  "還有 {0} 關不知道由誰處理，要自己選。{1}": "Còn {0} bước chưa rõ ai xử lý, bạn cần tự chọn. {1}",
  "原本的分工是：{0}。": "Phân công ban đầu là: {0}.",
@@ -257,7 +257,6 @@
  "流程沒有結束節點。": "Quy trình không có nút kết thúc.",
  "「{0}」走不到結束。": "“{0}” không đi đến kết thúc được.",
  "從開始走不到「{0}」。": "Từ điểm bắt đầu không đi đến “{0}” được.",
- "「{0}」在迴圈裡。每一關只會啟動一次，繞回來時不會重跑。": "“{0}” nằm trong vòng lặp. Mỗi bước chỉ được kích hoạt một lần, khi quay lại sẽ không chạy lại.",
  "「{0}」指定的關卡不在這個流程裡。": "Bước được chỉ định ở “{0}” không có trong quy trình này.",
  "「{0}」需要人處理，但沒有指定負責角色。": "“{0}” cần người xử lý nhưng chưa chỉ định vai trò phụ trách.",
  "「{0}」的負責角色不存在。": "Vai trò phụ trách của “{0}” không tồn tại.",
@@ -628,5 +627,9 @@
  "國慶日": "Ngày Quốc khánh",
  "臺灣光復暨金門古寧頭大捷紀念日": "Ngày Kỷ niệm Đài Loan Quang phục và Đại thắng Cổ Ninh Đầu, Kim Môn",
  "行憲紀念日": "Ngày Hiến pháp",
- "{0}（{1}）": "{0} ({1})"
+ "{0}（{1}）": "{0} ({1})",
+ "「{0}」在迴圈裡，而且整圈都自動通過。繞回來時案件會卡住，至少要有一關有人處理。": "“{0}” nằm trong vòng lặp mà mọi bước đều tự động qua. Hồ sơ sẽ bị kẹt khi quay lại; cần ít nhất một bước có người xử lý.",
+ "「{0}」繞回「{1}」，中間沒有任何人要處理，會一直繞下去。": "“{0}” quay lại “{1}” mà ở giữa không có ai xử lý, nên sẽ lặp mãi.",
+ "用這些值會一直退回到「{0}」，試跑先停在這裡。": "Với các giá trị này, hồ sơ cứ bị trả về “{0}”, nên lần chạy thử dừng ở đây.",
+ "「{0}」在迴圈裡，但繞回來的路上沒有人會重新填決定往哪走的欄位，會一直走同一條路。": "“{0}” nằm trong vòng lặp, nhưng trên đường quay lại không ai điền lại trường quyết định hướng đi, nên sẽ đi mãi một đường."
 }

@@ -167,13 +167,29 @@ public static partial class FormChecker
                 issues.Add(new(IssueLevel.Error, "no-exit", L.T($"「{n.StageName}」走不到結束。"), "stages", n.Id));
             if (n.Type != NodeType.Start && starts == 1 && !fromStart.Contains(n.Id))
                 issues.Add(new(IssueLevel.Warning, "unreachable", L.T($"從開始走不到「{n.StageName}」。"), "stages", n.Id));
-            if (reach[n.Id].Contains(n.Id))
-                issues.Add(new(IssueLevel.Warning, "loop", L.T($"「{n.StageName}」在迴圈裡。每一關只會啟動一次，繞回來時不會重跑。"), "stages", n.Id));
         }
     }
 
     private static void CheckStages(FormSchema schema, FlowGraph graph, FlowBinding binding, IReadOnlySet<string> roles, List<Issue> issues)
     {
+        // 只看自動通過的關卡：能繞回自己，就是整圈都沒有人處理
+        var auto = graph.Snapshot.Nodes.Where(n => n.Type == NodeType.Stage && binding.Stages.GetValueOrDefault(n.Id) is null or { Mode: StageMode.Auto }).ToDictionary(n => n.Id);
+        var circle = new FlowGraph(graph.Snapshot with { Nodes = [.. auto.Values] });
+        foreach (var n in auto.Values.Where(n => circle.ReachableFrom(n.Id).Contains(n.Id)))
+            issues.Add(new(IssueLevel.Warning, "loop", L.T($"「{n.StageName}」在迴圈裡，而且整圈都自動通過。繞回來時案件會卡住，至少要有一關有人處理。"), "stages", n.Id));
+
+        // 每個迴圈裡，至少要有一關會重新填「往哪走」的欄位
+        var fields = FormValues.Fields(schema);
+        var seen = new HashSet<string>();
+        foreach (var n in graph.Snapshot.Nodes.Where(n => !circle.ReachableFrom(n.Id).Contains(n.Id) && graph.ReachableFrom(n.Id).Contains(n.Id) && !seen.Contains(n.Id)))
+        {
+            var loop = graph.ReachableFrom(n.Id).Where(id => graph.ReachableFrom(id).Contains(n.Id)).ToHashSet();
+            seen.UnionWith(loop);
+            var decides = loop.SelectMany(graph.Outgoing).SelectMany(i => Conditions.Leaves(graph.Edge(i).Condition)).Select(l => binding.FieldMap.GetValueOrDefault(l.Field)).OfType<string>();
+            if (!decides.Any(k => fields.TryGetValue(k, out var c) && (c.Stages ?? []).Any(loop.Contains)))
+                issues.Add(new(IssueLevel.Warning, "endless", L.T($"「{n.StageName}」在迴圈裡，但繞回來的路上沒有人會重新填決定往哪走的欄位，會一直走同一條路。"), "stages", n.Id));
+        }
+
         var owned = schema.All().Where(c => ComponentTypes.IsInput(c.Type)).SelectMany(c => (c.Stages ?? []).Select(s => (Stage: s, c))).ToLookup(x => x.Stage, x => x.c);
         foreach (var g in owned.Where(g => !graph.Nodes.TryGetValue(g.Key, out var n) || n.Type != NodeType.Stage))
             foreach (var c in g) issues.Add(new(IssueLevel.Error, "bad-stage", L.T($"「{c.Label}」指定的關卡不在這個流程裡。"), "form", c.Id));

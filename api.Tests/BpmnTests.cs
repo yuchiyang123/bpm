@@ -48,7 +48,7 @@ public class BpmnTests
     }
 
     [Fact]
-    public void Going_back_ends_the_case_and_boundary_events_are_dropped_with_a_note()
+    public void Going_back_is_kept_and_boundary_events_are_dropped_with_a_note()
     {
         var r = Read(Doc($"""
             <bpmn:startEvent id="s"/><bpmn:userTask id="fill" name="填寫"/><bpmn:userTask id="check" name="審核"/><bpmn:exclusiveGateway id="g"/>
@@ -56,8 +56,8 @@ public class BpmnTests
             {Flow("1", "s", "fill")}{Flow("2", "fill", "check")}{Flow("3", "check", "g")}{Flow("4", "g", "fill", "退回")}{Flow("5", "g", "e", "通過")}{Flow("6", "late", "chase")}<bpmn:endEvent id="e"/>
             """));
         Assert.DoesNotContain(r.Flow.Nodes!, n => n.StageName is "催辦" or "逾時");
-        Assert.DoesNotContain(r.Flow.Edges!, e => e.TargetNodeId == "fill" && e.SourceNodeId == "check");
-        Assert.Contains(r.Notes, n => n.Contains("退回「填寫」重做"));
+        Assert.Contains(r.Flow.Edges!, e => e.TargetNodeId == "fill" && e.SourceNodeId == "check");
+        Assert.DoesNotContain(r.Notes, n => n.Contains("退回"));
         Assert.Contains(r.Notes, n => n.Contains("「逾時」"));
         Assert.DoesNotContain(FormChecker.CheckFlow(OwnFlows.Guard(r.Flow)), i => i.Level == IssueLevel.Error || i.Code == "loop");
     }

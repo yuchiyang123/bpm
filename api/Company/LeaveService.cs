@@ -80,7 +80,6 @@ public static class LeaveService
         if (leave is null) return;
         var approved = item.Nodes.Any(n => n.NodeId == leave.ApprovedNodeId && n.State == Flow.NodeState.Done);
         var over = item.Status is CaseStatus.Completed or CaseStatus.Withdrawn;
-        if (!approved && !over) return;
         if (leave.Action == LeaveAction.Request)
         {
             var record = db.LeaveRecords.Local.FirstOrDefault(r => r.Case == item || (item.Id != 0 && r.CaseId == item.Id))
@@ -88,9 +87,11 @@ public static class LeaveService
             // 核准之後後面還有關卡時，撤回也要退還
             if (record is null) return;
             if (item.Status == CaseStatus.Withdrawn) record.State = LeaveState.Cancelled;
-            else if (record.State == LeaveState.Held) record.State = approved ? LeaveState.Approved : LeaveState.Cancelled;
+            // 核准之後又被退回：先當成還在簽核，額度繼續保留
+            else if (record.State != LeaveState.Cancelled) record.State = approved ? LeaveState.Approved : over ? LeaveState.Cancelled : LeaveState.Held;
             return;
         }
+        if (!approved && !over) return;
         var target = await db.LeaveRecords.FirstOrDefaultAsync(r => r.CancelCaseId == item.Id, ct);
         if (target is null || target.State != LeaveState.Approved) return;
         if (approved) target.State = LeaveState.Cancelled;

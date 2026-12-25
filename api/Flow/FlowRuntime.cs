@@ -19,6 +19,8 @@ public enum NodeState
     Done,
     /// <summary>處理完了，但沒有任何出口成立。</summary>
     Stuck,
+    /// <summary>上一輪走過，退回之後還沒重新走到。只存在案件紀錄裡，引擎不會用到。</summary>
+    Past,
 }
 
 public enum FlowStatus { Running, Completed, Stuck }
@@ -41,7 +43,8 @@ public sealed class NodeProgress(NodeState state, int order)
 
 /// <summary>
 /// 流程引擎。純邏輯，不碰資料庫；狀態由呼叫端存取。
-/// 每一關最多啟動一次。匯合點要等所有「還可能走過來」的分支結束才啟動。
+/// 匯合點要等所有「還可能走過來」的分支結束才啟動。
+/// 退回到已經走過的關卡時，那一關和它後面走過的都重來一輪；其他還在等人處理的分支不受影響。
 /// </summary>
 public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
 {
@@ -50,6 +53,8 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
     public List<FlowEvent> Events { get; } = [];
 
     private Func<string, string> _get = static _ => "";
+    /// <summary>這一次處理期間啟動過的關卡。中間沒有人處理就繞回來，代表整圈都是自動的，會停不下來。</summary>
+    private readonly HashSet<string> _entered = [];
 
     public FlowStatus Status =>
         Nodes.Values.Any(n => n.State == NodeState.Waiting) ? FlowStatus.Running
@@ -87,7 +92,11 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
         n.Reason = null;
     }
 
-    private void Use(IReadOnlyDictionary<string, string> data) => _get = f => data.GetValueOrDefault(f, "");
+    private void Use(IReadOnlyDictionary<string, string> data)
+    {
+        _get = f => data.GetValueOrDefault(f, "");
+        _entered.Clear();
+    }
 
     private void Advance()
     {
@@ -106,29 +115,42 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
         if (joining.Count == 1 && active.Count == 0) return joining[0];
 
         var reach = joining.Concat(active).ToDictionary(id => id, MayReach);
+        bool Ahead(string y, string x) => reach[y].Ahead.Contains(x);
+        // 退回之後會重新走到 x。只有一條路進來、而且已經走過的關卡不用等
+        bool Again(string y, string x) => reach[y].Again.Contains(x) && graph.Incoming(x).Any(i => !TakenEdges.Contains(i));
+        bool First(string x, string y) => Nodes[x].Order < Nodes[y].Order;
         return joining.FirstOrDefault(x =>
-            !active.Any(y => reach[y].Contains(x)) &&
-            // 兩個到達點互相走得到（迴圈）時，先到的先走，避免互等
-            !joining.Any(y => y != x && reach[y].Contains(x) && !(reach[x].Contains(y) && Nodes[x].Order < Nodes[y].Order)));
+                !active.Any(y => Ahead(y, x) || Again(y, x)) &&
+                // 兩個到達點互相走得到時，要退回去的先走，不然先到的先走，避免互等
+                !joining.Any(y => y != x && (Again(y, x) ? !(Again(x, y) && First(x, y)) : Ahead(y, x) && !Again(x, y) && !(Ahead(x, y) && First(x, y)))))
+            ?? (active.Count == 0 ? joining[0] : null);
     }
 
-    /// <summary>某個進行中的關卡之後還可能走到哪些節點。已完成的節點不會再跑，已經確定不成立的連線也不算。</summary>
-    private HashSet<string> MayReach(string from)
+    /// <summary>某個進行中的關卡之後還可能走到哪些節點。已經確定不成立的連線不算。</summary>
+    /// <returns>Ahead 是一路往前走得到的；Again 是先退回走過的關卡、重來一輪才走得到的。</returns>
+    private (HashSet<string> Ahead, HashSet<string> Again) MayReach(string from)
     {
-        var seen = new HashSet<string>();
-        var stack = new Stack<string>([from]);
-        while (stack.TryPop(out var id))
-            foreach (var i in graph.Outgoing(id))
+        var (ahead, again) = (new HashSet<string>(), new HashSet<string>());
+        var stack = new Stack<(string Id, bool Again)>([(from, false)]);
+        while (stack.TryPop(out var at))
+            foreach (var i in graph.Outgoing(at.Id))
             {
-                var edge = graph.Edge(i);
+                var (edge, second) = (graph.Edge(i), at.Again);
                 // 卡住的關卡之後可能被重填，所以它的出口一律當作還有可能，匯合點不會丟下它先走
-                var stuck = id == from && Nodes[from].State == NodeState.Stuck;
-                if (!stuck && Conditions.Evaluate(edge.Condition, _get, IsSettled) == false) continue;
-                if (Nodes.TryGetValue(edge.TargetNodeId, out var t) && t.State == NodeState.Done) continue;
-                if (seen.Add(edge.TargetNodeId)) stack.Push(edge.TargetNodeId);
+                var stuck = at.Id == from && Nodes[from].State == NodeState.Stuck;
+                // 重來一輪時，各關填的值都會重填，不能拿現在的值判斷
+                if (!stuck && Conditions.Evaluate(edge.Condition, _get, second ? f => !policy.FieldOwners.ContainsKey(f) : IsSettled) == false) continue;
+                if (!second && IsDone(edge.TargetNodeId))
+                {
+                    if (!graph.ReachableFrom(edge.TargetNodeId).Contains(from)) continue;
+                    second = true;
+                }
+                if ((second ? again : ahead).Add(edge.TargetNodeId)) stack.Push((edge.TargetNodeId, second));
             }
-        return seen;
+        return (ahead, again);
     }
+
+    private bool IsDone(string id) => Nodes.TryGetValue(id, out var n) && n.State == NodeState.Done;
 
     private bool IsSettled(string field) =>
         !policy.FieldOwners.TryGetValue(field, out var owners)
@@ -136,13 +158,14 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
 
     private void Arrive(string nodeId)
     {
-        if (!Nodes.ContainsKey(nodeId)) Nodes[nodeId] = new(NodeState.Joining, Nodes.Count);
+        if (!Nodes.ContainsKey(nodeId)) Nodes[nodeId] = new(NodeState.Joining, Nodes.Count == 0 ? 0 : Nodes.Values.Max(n => n.Order) + 1);
     }
 
     private void Enter(string nodeId)
     {
         var node = graph.Nodes[nodeId];
         Events.Add(new(FlowEventType.Entered, nodeId));
+        _entered.Add(nodeId);
         if (node.Type == NodeType.End)
         {
             Nodes[nodeId].State = NodeState.Done;
@@ -176,10 +199,34 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
 
         if (passed.Count == 0)
             Stick(nodeId, () => outgoing.Count == 0 ? L.T($"「{node.StageName}」沒有畫出口，走不到結束。") : DescribeStuck(node, outgoing));
-        else if (passed.All(i => Nodes.TryGetValue(graph.Edge(i).TargetNodeId, out var t) && t.State == NodeState.Done))
-            Stick(nodeId, () => L.T($"「{node.StageName}」的出口都回到已經走過的關卡（{string.Join(L.T("、"), passed.Select(i => graph.Nodes[graph.Edge(i).TargetNodeId].StageName))}），每一關只會啟動一次。"));
         else
-            foreach (var i in passed) Arrive(graph.Edge(i).TargetNodeId);
+        {
+            var targets = passed.Select(i => graph.Edge(i).TargetNodeId).ToList();
+            var back = targets.Where(t => IsDone(t) && graph.ReachableFrom(t).Contains(nodeId)).ToList();
+            if (back.Any(_entered.Contains))
+            {
+                Stick(nodeId, () => L.T($"「{node.StageName}」繞回「{string.Join(L.T("、"), back.Select(t => graph.Nodes[t].StageName))}」，中間沒有任何人要處理，會一直繞下去。"));
+                return;
+            }
+            if (back.Count == 0 && targets.All(IsDone))
+            {
+                Stick(nodeId, () => L.T($"「{node.StageName}」的出口都回到已經走過的關卡（{string.Join(L.T("、"), targets.Select(t => graph.Nodes[t].StageName))}），每一關只會啟動一次。"));
+                return;
+            }
+            if (back.Count > 0) StartOver(back);
+            foreach (var t in targets) Arrive(t);
+        }
+    }
+
+    /// <summary>退回：這幾關和後面走過的都清掉，等著重新走到。還在等人處理的分支留著。</summary>
+    private void StartOver(List<string> targets)
+    {
+        var again = targets.Concat(targets.SelectMany(graph.ReachableFrom)).Where(id => Nodes.TryGetValue(id, out var n) && n.State != NodeState.Waiting).ToHashSet();
+        var joining = again.Where(id => Nodes[id].State == NodeState.Joining).ToHashSet();
+        foreach (var id in again) Nodes.Remove(id);
+        TakenEdges.RemoveWhere(i => again.Contains(graph.Edge(i).SourceNodeId));
+        // 匯合點已經等到、而且不會重來的分支要留著
+        foreach (var i in TakenEdges.Where(i => joining.Contains(graph.Edge(i).TargetNodeId)).Order()) Arrive(graph.Edge(i).TargetNodeId);
     }
 
     private void Stick(string nodeId, Func<string> why)

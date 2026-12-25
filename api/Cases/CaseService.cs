@@ -193,7 +193,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
 
     private static FlowRuntime Restore(Case item, Definition v) => new(v.Graph, FormEndpoints.PolicyFor(v.Schema, v.Binding))
     {
-        Nodes = item.Nodes.ToDictionary(n => n.NodeId, n => new NodeProgress(n.State, n.Order) { Reason = n.Reason }),
+        Nodes = item.Nodes.Where(n => n.State != NodeState.Past).ToDictionary(n => n.NodeId, n => new NodeProgress(n.State, n.Order) { Reason = n.Reason }),
         TakenEdges = Json.Read<HashSet<int>>(item.TakenEdgesJson),
     };
 
@@ -202,12 +202,19 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     {
         var now = Now;
         var own = Json.Read<HashSet<string>>(item.ApplicantRolesJson);
+        var signers = item.Nodes.ToDictionary(n => n.NodeId, n => n.CompletedBy);
+        var fresh = runtime.Events.Where(e => e.Type == FlowEventType.Entered).Select(e => e.NodeId).ToHashSet();
+        // 退回之後還沒重新走到的關卡留著紀錄，處理過的人才看得到案件
+        foreach (var n in item.Nodes.Where(n => !runtime.Nodes.ContainsKey(n.NodeId))) n.State = NodeState.Past;
         foreach (var (nodeId, p) in runtime.Nodes)
         {
             var node = item.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
             var setting = v.Binding.Stages.GetValueOrDefault(nodeId);
             if (node is null)
                 item.Nodes.Add(node = new() { NodeId = nodeId, Name = v.Graph.Nodes[nodeId].StageName, Order = p.Order, ArrivedAt = now });
+            else if (node.State == NodeState.Past || (fresh.Contains(nodeId) && node.CompletedAt is not null))
+                (node.ArrivedAt, node.CompletedAt, node.CompletedBy) = (now, null, null);
+            node.Order = p.Order;
             // 有真的停下來等人的關卡才記角色；自動通過的不算那個角色經手過
             if (p.State == NodeState.Waiting)
             {
@@ -215,7 +222,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
                 // 申請人的主管；或這一關剛好是申請人自己的角色，不能自己簽，改送主管
                 var boss = Approvers.IsManager(node.RoleId) || own.Contains(node.RoleId ?? "") ? Approvers.Pick(node.RoleId, company.Managers) : null;
                 (node.AssigneeId, node.AssigneeName) = node.RoleId == Approvers.Applicant ? (item.ApplicantId, item.ApplicantName) : (boss?.UserId, boss?.Name);
-                (node.CompletedAt, node.CompletedBy, node.CompletedById) = (null, null, null);
+                (node.CompletedAt, node.CompletedBy) = (null, null); // CompletedById 留著，上一輪處理過的人才看得到
             }
             else if (p.State != NodeState.Joining) node.CompletedAt ??= now;
             (node.State, node.Reason) = (p.State, p.Reason);
@@ -238,7 +245,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             var ev = AddEvent(item, t, e.NodeId, v.Graph.Nodes[e.NodeId].StageName, t == CaseEventType.Completed ? submitted : null, byMe: t == CaseEventType.Completed);
             (ev.Message, ev.ActionType) = (e.Message, e.ActionType);
             var at = item.Nodes.First(n => n.NodeId == e.NodeId);
-            if (t == CaseEventType.Completed) ev.ActorName = at.CompletedBy ?? me.Name;
+            if (t == CaseEventType.Completed) ev.ActorName = signers.GetValueOrDefault(e.NodeId) ?? me.Name;
             if (t is CaseEventType.Waiting or CaseEventType.Completed)
                 ev.RoleName = at.AssigneeName is { } who ? L.Keep(() => L.T($"{who}（{(Approvers.IsManager(at.RoleId) ? L.T("主管") : roles.NameOf(at.RoleId))}）")) : roles.RawName(v.Binding.Stages.GetValueOrDefault(e.NodeId)?.RoleId);
         }

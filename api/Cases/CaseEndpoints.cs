@@ -1,0 +1,106 @@
+using System.Text.Json.Nodes;
+using Bpm.Api.Data;
+using Bpm.Api.Flow;
+using Bpm.Api.Forms;
+using Bpm.Api.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bpm.Api.Cases;
+
+public sealed record SubmitCase(int FormId, JsonObject Values, bool Submit);
+public sealed record DraftValues(JsonObject Values, bool Submit);
+public sealed record StageValues(JsonObject Values);
+public sealed record CaseSummary(int Id, string No, string Title, string FormName, string ApplicantName, CaseStatus Status, string? Outcome, List<string> CurrentStages, DateTime UpdatedAt, DateTime? SubmittedAt);
+public sealed record CasePage(List<CaseSummary> Items, int Total, int Page, int PageSize, Dictionary<string, int> Counts);
+public sealed record Todo(int CaseId, string No, string Title, string FormName, string ApplicantName, string NodeId, string StageName, string RoleName, DateTime Since);
+public sealed record CaseNodeView(string NodeId, string Name, NodeState State, string? RoleId, string? RoleName, string? Reason, DateTime ArrivedAt, DateTime? CompletedAt, string? CompletedBy, bool CanHandle, bool CanReopen);
+public sealed record CaseEventView(int Id, DateTime At, CaseEventType Type, string? NodeId, string? NodeName, string? ActorName, string? RoleName, string? Message, int? ActionType, JsonObject? Data);
+public sealed record CaseDetail(int Id, string No, string Title, int FormId, string FormName, int FormNumber, string ApplicantName, bool IsMine, CaseStatus Status, string? Outcome,
+    DateTime CreatedAt, DateTime? SubmittedAt, DateTime? FinishedAt, JsonObject Data, FormSchema Schema, FlowSnapshot Flow, Dictionary<string, string> StageRoles,
+    List<CaseNodeView> Nodes, List<int> TakenEdges, List<CaseEventView> Events, bool CanWithdraw);
+
+public static class CaseEndpoints
+{
+    public static string No(int id) => $"BPM-{id:00000}";
+
+    public static void MapCases(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/cases");
+
+        g.MapGet("/", async (string? q, string? status, bool? mine, int? page, BpmDb db, ICurrentUser me, CancellationToken ct) =>
+        {
+            const int size = 20;
+            var query = db.Cases.AsNoTracking().VisibleTo(me);
+            if (mine == true) query = query.Where(c => c.ApplicantId == me.Id);
+            if (q?.Trim() is { Length: > 0 } text)
+            {
+                var like = $"%{text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                var digits = text.StartsWith("BPM-", StringComparison.OrdinalIgnoreCase) ? text[4..] : text;
+                var id = int.TryParse(digits, out var n) ? n : -1;
+                query = query.Where(c => c.Id == id || EF.Functions.Like(c.Title, like, "\\") || EF.Functions.Like(c.ApplicantName, like, "\\") || EF.Functions.Like(c.FormVersion.Name, like, "\\"));
+            }
+            var counts = await query.GroupBy(c => c.Status).Select(x => new { x.Key, Count = x.Count() }).ToListAsync(ct);
+            if (Enum.TryParse<CaseStatus>(status, ignoreCase: true, out var s)) query = query.Where(c => c.Status == s);
+            var total = await query.CountAsync(ct);
+            var index = Math.Clamp(page ?? 1, 1, 100_000);
+            var items = await query.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id).Skip((index - 1) * size).Take(size)
+                .Select(c => new
+                {
+                    c.Id, c.Title, FormName = c.FormVersion.Name, c.ApplicantName, c.Status, c.Outcome, c.UpdatedAt, c.SubmittedAt,
+                    Stages = c.Nodes.Where(x => x.State == NodeState.Waiting || x.State == NodeState.Stuck).OrderBy(x => x.Order).Select(x => x.Name).ToList(),
+                }).ToListAsync(ct);
+            return new CasePage([.. items.Select(c => new CaseSummary(c.Id, No(c.Id), c.Title, c.FormName, c.ApplicantName, c.Status, c.Outcome,
+                    c.Status is CaseStatus.Running or CaseStatus.Stuck ? c.Stages : [], c.UpdatedAt, c.SubmittedAt))],
+                total, index, size, counts.ToDictionary(c => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(c.Key.ToString()), c => c.Count));
+        });
+
+        app.MapGet("/api/todos", async (BpmDb db, ICurrentUser me, RoleDirectory roles, CancellationToken ct) =>
+        {
+            var mine = me.Roles.ToList();
+            var list = await db.CaseNodes.AsNoTracking()
+                .Where(n => n.State == NodeState.Waiting && n.RoleId != null && mine.Contains(n.RoleId) && (n.Case.Status == CaseStatus.Running || n.Case.Status == CaseStatus.Stuck))
+                .OrderBy(n => n.ArrivedAt).Take(200)
+                .Select(n => new { n.CaseId, n.Case.Title, FormName = n.Case.FormVersion.Name, n.Case.ApplicantName, n.NodeId, n.Name, n.RoleId, n.ArrivedAt })
+                .ToListAsync(ct);
+            return list.Select(n => new Todo(n.CaseId, No(n.CaseId), n.Title, n.FormName, n.ApplicantName, n.NodeId, n.Name, roles.NameOf(n.RoleId), n.ArrivedAt));
+        });
+
+        g.MapPost("/", async (SubmitCase body, CaseService service, CancellationToken ct) =>
+        {
+            var id = await service.CreateAsync(body.FormId, body.Values, body.Submit, ct);
+            return new { id, no = No(id) };
+        });
+
+        g.MapGet("/{id:int}", async (int id, BpmDb db, ICurrentUser me, RoleDirectory roles, CancellationToken ct) =>
+        {
+            var c = await db.Cases.AsNoTracking().AsSplitQuery().Include(x => x.FormVersion).Include(x => x.Nodes).Include(x => x.Events)
+                .VisibleTo(me).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppException.NotFound("這個案件");
+            var v = c.FormVersion;
+            var binding = Json.Read<FlowBinding>(v.BindingJson);
+            var active = c.Status is CaseStatus.Running or CaseStatus.Stuck;
+            var mine = c.ApplicantId == me.Id;
+            return new CaseDetail(c.Id, No(c.Id), c.Title, c.FormId, v.Name, v.Number, c.ApplicantName, mine, c.Status, c.Outcome, c.CreatedAt, c.SubmittedAt, c.FinishedAt,
+                Json.Read<JsonObject>(c.DataJson), Json.Read<FormSchema>(v.SchemaJson), Json.Read<FlowSnapshot>(v.FlowJson),
+                binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => roles.NameOf(s.Value.RoleId)),
+                [.. c.Nodes.OrderBy(n => n.Order).Select(n =>
+                {
+                    var myRole = active && n.RoleId is not null && me.Roles.Contains(n.RoleId);
+                    return new CaseNodeView(n.NodeId, n.Name, n.State, n.RoleId, n.RoleId is null ? null : roles.NameOf(n.RoleId), n.Reason, n.ArrivedAt, n.CompletedAt, n.CompletedBy,
+                        myRole && n.State == NodeState.Waiting, myRole && n.State == NodeState.Stuck);
+                })],
+                Json.Read<List<int>>(c.TakenEdgesJson),
+                [.. c.Events.OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, e.NodeName, e.ActorName, e.RoleName, e.Message, e.ActionType, e.DataJson is null ? null : Json.Read<JsonObject>(e.DataJson)))],
+                mine && active);
+        });
+
+        g.MapPut("/{id:int}/draft", async (int id, DraftValues body, CaseService service, CancellationToken ct) =>
+        {
+            await service.SaveDraftAsync(id, body.Values, body.Submit, ct);
+            return new { id, no = No(id) };
+        });
+        g.MapDelete("/{id:int}/draft", async (int id, CaseService service, CancellationToken ct) => { await service.DeleteDraftAsync(id, ct); return Results.NoContent(); });
+        g.MapPost("/{id:int}/nodes/{nodeId}/complete", async (int id, string nodeId, StageValues body, CaseService service, CancellationToken ct) => { await service.CompleteAsync(id, nodeId, body.Values, ct); return Results.NoContent(); });
+        g.MapPost("/{id:int}/nodes/{nodeId}/reopen", async (int id, string nodeId, CaseService service, CancellationToken ct) => { await service.ReopenAsync(id, nodeId, ct); return Results.NoContent(); });
+        g.MapPost("/{id:int}/withdraw", async (int id, CaseService service, CancellationToken ct) => { await service.WithdrawAsync(id, ct); return Results.NoContent(); });
+    }
+}

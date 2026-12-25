@@ -1,0 +1,100 @@
+using System.Text.Json;
+using Bpm.Api;
+using Bpm.Api.Cases;
+using Bpm.Api.Data;
+using Bpm.Api.Files;
+using Bpm.Api.Flow;
+using Bpm.Api.Forms;
+using Bpm.Api.Identity;
+using Bpm.Api.Seed;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+var storage = config.GetSection("Storage").Get<StorageOptions>() ?? new();
+storage.Root = Path.GetFullPath(storage.Root, builder.Environment.ContentRootPath);
+Directory.CreateDirectory(storage.Root);
+builder.Services.AddSingleton(storage);
+var maxBody = (storage.MaxFileMb + 1) * 1024L * 1024;
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = maxBody);
+builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = maxBody);
+
+builder.Services.AddDbContext<BpmDb>(o => o.UseSqlite($"Data Source={Path.Combine(storage.Root, "bpm.db")}"));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RoleDirectory>();
+builder.Services.AddScoped<CaseService>();
+builder.Services.AddHttpClient<FlowSource>(c =>
+{
+    c.BaseAddress = new Uri(config["FlowApi:BaseUrl"]!);
+    c.Timeout = TimeSpan.FromSeconds(8);
+});
+builder.Services.ConfigureHttpJsonOptions(o => Json.Configure(o.SerializerOptions));
+builder.Services.AddProblemDetails();
+
+// 登入方式只在這裡決定。接 Mini-SSO 時加一個 case，註冊自己的 ICurrentUser。
+var authMode = config["Auth:Mode"];
+switch (authMode)
+{
+    case DevSwitch.Mode: builder.Services.AddDevSwitch(); break;
+    default: builder.Services.AddScoped<ICurrentUser, NobodyCurrentUser>(); break;
+}
+
+var app = builder.Build();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<BpmDb>();
+    await db.Database.MigrateAsync();
+    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    if (config.GetValue("Seed:Demo", false)) await DemoForm.EnsureAsync(db, scope.ServiceProvider.GetRequiredService<RoleDirectory>());
+}
+if (authMode == DevSwitch.Mode) app.Logger.LogWarning("角色切換已啟用：任何人都能選擇身分，只能用來測試。");
+
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    ctx.Response.Headers.XFrameOptions = "DENY";
+    ctx.Response.Headers["Referrer-Policy"] = "same-origin";
+    try { await next(ctx); }
+    catch (Exception e) when (e is AppException or BadHttpRequestException && !ctx.Response.HasStarted)
+    {
+        var (status, message, errors) = e is AppException a ? (a.Status, a.Message, a.Errors)
+            : ((e as BadHttpRequestException)!.StatusCode, e.InnerException is JsonException ? "內容格式不對。" : "請求格式不對。", null);
+        ctx.Response.StatusCode = status;
+        await ctx.Response.WriteAsJsonAsync(new { message, errors }, Json.Options);
+    }
+});
+
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = c =>
+    {
+        // _nuxt 底下的檔名帶雜湊，可以永久快取；其他每次確認
+        var path = c.Context.Request.Path.Value ?? "";
+        c.Context.Response.Headers.CacheControl = path.StartsWith("/_nuxt/") || path.StartsWith("/fonts/") || path.StartsWith("/_fonts/")
+            ? "public, max-age=31536000, immutable" : "no-cache";
+    },
+});
+
+app.MapGet("/healthz", async (BpmDb db) => await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503));
+
+var api = app.MapGroup("").AddEndpointFilter(async (ctx, next) =>
+    ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsAuthenticated ? await next(ctx) : throw new AppException(401, "請先登入。"));
+api.MapForms();
+api.MapCases();
+api.MapFiles();
+api.MapGet("/api/roles", (RoleDirectory roles) => roles.All.Select(r => new { r.Id, r.Name }));
+
+// 不用登入就能問：目前是誰、要不要顯示角色切換
+app.MapGet("/api/me", (ICurrentUser me) => new { me.IsAuthenticated, me.Id, me.Name, me.Roles, IsDesigner = me.IsDesigner(), DevSwitch = authMode == DevSwitch.Mode });
+if (authMode == DevSwitch.Mode) app.MapDevSwitch();
+
+app.MapFallback("/api/{**rest}", () => Results.Json(new { message = "沒有這個 API" }, statusCode: 404));
+app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
+
+app.Run();
+
+public partial class Program;

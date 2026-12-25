@@ -1,0 +1,62 @@
+namespace Bpm.Api.Flow;
+
+/// <summary>流程圖格式，和 toolAPI 的 /api/Flow/{versionId} 一致。</summary>
+public sealed record ConditionLeaf(string Field, string Op, string Value);
+
+public sealed record ConditionGroup(string Operator, List<ConditionLeaf>? Leaves, List<ConditionGroup>? Groups);
+
+public sealed record FlowAction(int Type, int TargetUser, string? Message);
+
+public sealed record FlowRule(int Sort, ConditionGroup? Condition, FlowAction? Action);
+
+public sealed record FlowNode(string Id, string StageName, int Type, double PositionX, double PositionY, List<FlowRule>? Rules);
+
+public sealed record FlowEdge(string SourceNodeId, string TargetNodeId, ConditionGroup? Condition);
+
+public sealed record FlowSnapshot(int VersionId, int FlowId, string? FlowName, string? FlowVersion, List<FlowNode> Nodes, List<FlowEdge> Edges);
+
+public static class NodeType
+{
+    public const int Start = 0;
+    public const int Stage = 1;
+    public const int End = -1;
+}
+
+public static class RuleAction
+{
+    public const int Notify = 1;
+    public const int SendMessage = 2;
+    public const int Assign = 3;
+}
+
+/// <summary>查詢用的流程圖索引。連線沒有 id，用它在清單裡的順序當識別。</summary>
+public sealed class FlowGraph
+{
+    public FlowSnapshot Snapshot { get; }
+    public IReadOnlyDictionary<string, FlowNode> Nodes { get; }
+    private readonly ILookup<string, int> _out;
+
+    public FlowGraph(FlowSnapshot snapshot)
+    {
+        Snapshot = snapshot;
+        Nodes = snapshot.Nodes.GroupBy(n => n.Id).ToDictionary(g => g.Key, g => g.First());
+        _out = Enumerable.Range(0, snapshot.Edges.Count).ToLookup(i => snapshot.Edges[i].SourceNodeId);
+    }
+
+    public FlowEdge Edge(int i) => Snapshot.Edges[i];
+
+    public IEnumerable<int> Outgoing(string nodeId) => _out[nodeId].Where(i => Nodes.ContainsKey(Edge(i).TargetNodeId));
+
+    public FlowNode? Start => Snapshot.Nodes.FirstOrDefault(n => n.Type == NodeType.Start);
+
+    /// <summary>只看連線、不看條件，從某個節點能走到的所有節點（不含自己，除非有迴圈）。</summary>
+    public HashSet<string> ReachableFrom(string nodeId)
+    {
+        var seen = new HashSet<string>();
+        var stack = new Stack<string>([nodeId]);
+        while (stack.TryPop(out var id))
+            foreach (var e in Outgoing(id))
+                if (seen.Add(Edge(e).TargetNodeId)) stack.Push(Edge(e).TargetNodeId);
+        return seen;
+    }
+}

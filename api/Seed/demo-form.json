@@ -1,0 +1,776 @@
+{
+  "name": "採購與差旅申請",
+  "description": "示範表單：採購、合約、差旅共用一張，依金額與地區走不同的審查與簽核。",
+  "schema": {
+    "titleKey": "主旨",
+    "components": [
+      {
+        "id": "demo-1",
+        "type": "paragraph",
+        "key": "",
+        "label": "",
+        "width": 12,
+        "props": {
+          "text": "採購、合約與差旅共用這一張。依填寫的內容決定要經過哪些審查與簽核。"
+        }
+      },
+      {
+        "id": "demo-9",
+        "type": "section",
+        "key": "",
+        "label": "申請內容",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "demo-2",
+              "type": "text",
+              "key": "主旨",
+              "label": "主旨",
+              "width": 12,
+              "required": true,
+              "placeholder": "例如：設計部筆電汰換",
+              "rules": {
+                "minLength": 2,
+                "maxLength": 60
+              }
+            },
+            {
+              "id": "demo-3",
+              "type": "radio",
+              "key": "申請類型",
+              "label": "申請類型",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "採購",
+                  "label": "採購"
+                },
+                {
+                  "value": "合約",
+                  "label": "合約"
+                },
+                {
+                  "value": "差旅",
+                  "label": "差旅"
+                }
+              ]
+            },
+            {
+              "id": "demo-4",
+              "type": "switch",
+              "key": "緊急案件",
+              "label": "緊急案件",
+              "width": 6,
+              "help": "一萬元以下的緊急採購會自動核准。"
+            },
+            {
+              "id": "demo-5",
+              "type": "currency",
+              "key": "申請金額",
+              "label": "申請金額",
+              "width": 6,
+              "required": true,
+              "rules": {
+                "min": 1,
+                "max": 999999999
+              },
+              "props": {
+                "decimals": 0
+              },
+              "help": "金額決定由誰簽核。"
+            },
+            {
+              "id": "demo-6",
+              "type": "select",
+              "key": "幣別",
+              "label": "幣別",
+              "width": 6,
+              "required": true,
+              "default": "TWD",
+              "options": [
+                {
+                  "value": "TWD",
+                  "label": "TWD"
+                },
+                {
+                  "value": "USD",
+                  "label": "USD"
+                },
+                {
+                  "value": "EUR",
+                  "label": "EUR"
+                },
+                {
+                  "value": "JPY",
+                  "label": "JPY"
+                }
+              ]
+            },
+            {
+              "id": "demo-7",
+              "type": "radio",
+              "key": "交易地區",
+              "label": "交易地區",
+              "width": 6,
+              "required": true,
+              "default": "國內",
+              "options": [
+                {
+                  "value": "國內",
+                  "label": "國內"
+                },
+                {
+                  "value": "國外",
+                  "label": "國外"
+                },
+                {
+                  "value": "高風險",
+                  "label": "高風險"
+                }
+              ]
+            },
+            {
+              "id": "demo-8",
+              "type": "radio",
+              "key": "資料存取",
+              "label": "資料存取",
+              "width": 6,
+              "required": true,
+              "default": "無",
+              "options": [
+                {
+                  "value": "無",
+                  "label": "無"
+                },
+                {
+                  "value": "一般",
+                  "label": "一般"
+                },
+                {
+                  "value": "個資",
+                  "label": "個資"
+                }
+              ],
+              "help": "對方會不會接觸到公司資料。"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "demo-13",
+        "type": "section",
+        "key": "",
+        "label": "採購與合約",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "demo-10",
+              "type": "text",
+              "key": "供應商名稱",
+              "label": "供應商名稱",
+              "width": 6,
+              "required": true
+            },
+            {
+              "id": "demo-11",
+              "type": "text",
+              "key": "供應商統編",
+              "label": "統一編號",
+              "width": 6,
+              "rules": {
+                "format": "taxId"
+              }
+            },
+            {
+              "id": "demo-12",
+              "type": "table",
+              "key": "明細",
+              "label": "明細",
+              "width": 12,
+              "columns": [
+                {
+                  "key": "品名",
+                  "label": "品名",
+                  "type": "text",
+                  "required": true
+                },
+                {
+                  "key": "數量",
+                  "label": "數量",
+                  "type": "number"
+                },
+                {
+                  "key": "金額",
+                  "label": "金額",
+                  "type": "currency",
+                  "sum": true
+                }
+              ],
+              "rules": {
+                "maxItems": 50
+              }
+            }
+          ]
+        ],
+        "visibleWhen": {
+          "operator": "AND",
+          "leaves": [
+            {
+              "field": "申請類型",
+              "op": "!=",
+              "value": "差旅"
+            }
+          ],
+          "groups": []
+        }
+      },
+      {
+        "id": "demo-16",
+        "type": "section",
+        "key": "",
+        "label": "差旅行程",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "demo-14",
+              "type": "daterange",
+              "key": "出差期間",
+              "label": "出差期間",
+              "width": 6,
+              "required": true
+            },
+            {
+              "id": "demo-15",
+              "type": "text",
+              "key": "目的地",
+              "label": "目的地",
+              "width": 6,
+              "required": true
+            }
+          ]
+        ],
+        "visibleWhen": {
+          "operator": "AND",
+          "leaves": [
+            {
+              "field": "申請類型",
+              "op": "=",
+              "value": "差旅"
+            }
+          ],
+          "groups": []
+        }
+      },
+      {
+        "id": "demo-17",
+        "type": "textarea",
+        "key": "說明",
+        "label": "說明",
+        "width": 12,
+        "props": {
+          "rows": 3
+        },
+        "rules": {
+          "maxLength": 1000
+        }
+      },
+      {
+        "id": "demo-18",
+        "type": "file",
+        "key": "附件",
+        "label": "附件",
+        "width": 12,
+        "help": "報價單、合約草稿或行程表。",
+        "props": {
+          "maxFiles": 5,
+          "maxSizeMb": 10,
+          "accept": [
+            "pdf",
+            "png",
+            "jpg",
+            "jpeg",
+            "docx",
+            "xlsx"
+          ]
+        }
+      },
+      {
+        "id": "demo-27",
+        "type": "section",
+        "key": "",
+        "label": "受理與查核",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "demo-19",
+              "type": "radio",
+              "key": "文件齊備",
+              "label": "文件齊備",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "是",
+                  "label": "是"
+                },
+                {
+                  "value": "否",
+                  "label": "否"
+                }
+              ],
+              "stages": [
+                "申請受理"
+              ]
+            },
+            {
+              "id": "demo-20",
+              "type": "radio",
+              "key": "補件結果",
+              "label": "補件結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "已補齊",
+                  "label": "已補齊"
+                },
+                {
+                  "value": "逾期",
+                  "label": "逾期"
+                }
+              ],
+              "stages": [
+                "補件作業"
+              ]
+            },
+            {
+              "id": "demo-21",
+              "type": "radio",
+              "key": "供應商狀態",
+              "label": "供應商狀態",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "既有",
+                  "label": "既有"
+                },
+                {
+                  "value": "新",
+                  "label": "新"
+                }
+              ],
+              "stages": [
+                "供應商查核"
+              ]
+            },
+            {
+              "id": "demo-22",
+              "type": "radio",
+              "key": "KYC結果",
+              "label": "KYC 結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "通過",
+                  "label": "通過"
+                },
+                {
+                  "value": "存疑",
+                  "label": "存疑"
+                },
+                {
+                  "value": "拒絕",
+                  "label": "拒絕"
+                }
+              ],
+              "stages": [
+                "供應商 KYC"
+              ]
+            },
+            {
+              "id": "demo-23",
+              "type": "radio",
+              "key": "盡職調查結果",
+              "label": "盡職調查結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "通過",
+                  "label": "通過"
+                },
+                {
+                  "value": "拒絕",
+                  "label": "拒絕"
+                }
+              ],
+              "stages": [
+                "加強盡職調查"
+              ]
+            },
+            {
+              "id": "demo-24",
+              "type": "radio",
+              "key": "供應商風險",
+              "label": "供應商風險",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "低",
+                  "label": "低"
+                },
+                {
+                  "value": "中",
+                  "label": "中"
+                },
+                {
+                  "value": "高",
+                  "label": "高"
+                }
+              ],
+              "stages": [
+                "供應商風險評級"
+              ]
+            },
+            {
+              "id": "demo-25",
+              "type": "radio",
+              "key": "差旅政策",
+              "label": "差旅政策",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "符合",
+                  "label": "符合"
+                },
+                {
+                  "value": "例外",
+                  "label": "例外"
+                },
+                {
+                  "value": "違反",
+                  "label": "違反"
+                }
+              ],
+              "stages": [
+                "差旅政策檢查"
+              ]
+            },
+            {
+              "id": "demo-26",
+              "type": "radio",
+              "key": "差旅例外結果",
+              "label": "差旅例外結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "核准",
+                  "label": "核准"
+                },
+                {
+                  "value": "駁回",
+                  "label": "駁回"
+                }
+              ],
+              "stages": [
+                "差旅例外審核"
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "demo-36",
+        "type": "section",
+        "key": "",
+        "label": "審查",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "demo-28",
+              "type": "radio",
+              "key": "採購審查結果",
+              "label": "採購審查結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "通過",
+                  "label": "通過"
+                },
+                {
+                  "value": "退回",
+                  "label": "退回"
+                }
+              ],
+              "stages": [
+                "採購審查"
+              ]
+            },
+            {
+              "id": "demo-29",
+              "type": "textarea",
+              "key": "採購審查意見",
+              "label": "採購審查意見",
+              "width": 6,
+              "stages": [
+                "採購審查"
+              ],
+              "rules": {
+                "maxLength": 500
+              },
+              "props": {
+                "rows": 2
+              }
+            },
+            {
+              "id": "demo-30",
+              "type": "radio",
+              "key": "法務審查結果",
+              "label": "法務審查結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "通過",
+                  "label": "通過"
+                },
+                {
+                  "value": "退回",
+                  "label": "退回"
+                }
+              ],
+              "stages": [
+                "法務審查"
+              ]
+            },
+            {
+              "id": "demo-31",
+              "type": "textarea",
+              "key": "法務審查意見",
+              "label": "法務審查意見",
+              "width": 6,
+              "stages": [
+                "法務審查"
+              ],
+              "rules": {
+                "maxLength": 500
+              },
+              "props": {
+                "rows": 2
+              }
+            },
+            {
+              "id": "demo-32",
+              "type": "radio",
+              "key": "資安審查結果",
+              "label": "資安審查結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "通過",
+                  "label": "通過"
+                },
+                {
+                  "value": "退回",
+                  "label": "退回"
+                }
+              ],
+              "stages": [
+                "資安審查"
+              ]
+            },
+            {
+              "id": "demo-33",
+              "type": "textarea",
+              "key": "資安審查意見",
+              "label": "資安審查意見",
+              "width": 6,
+              "stages": [
+                "資安審查"
+              ],
+              "rules": {
+                "maxLength": 500
+              },
+              "props": {
+                "rows": 2
+              }
+            },
+            {
+              "id": "demo-34",
+              "type": "radio",
+              "key": "超出預算",
+              "label": "超出預算",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "否",
+                  "label": "否"
+                },
+                {
+                  "value": "是",
+                  "label": "是"
+                }
+              ],
+              "stages": [
+                "預算檢查"
+              ]
+            },
+            {
+              "id": "demo-35",
+              "type": "radio",
+              "key": "預算追加結果",
+              "label": "預算追加結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "核准",
+                  "label": "核准"
+                },
+                {
+                  "value": "駁回",
+                  "label": "駁回"
+                }
+              ],
+              "stages": [
+                "預算追加"
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "demo-41",
+        "type": "section",
+        "key": "",
+        "label": "簽核與付款",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "demo-37",
+              "type": "radio",
+              "key": "簽核結果",
+              "label": "簽核結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "核准",
+                  "label": "核准"
+                },
+                {
+                  "value": "駁回",
+                  "label": "駁回"
+                }
+              ],
+              "stages": [
+                "主管簽核",
+                "處長簽核",
+                "財務長簽核",
+                "總經理簽核"
+              ]
+            },
+            {
+              "id": "demo-38",
+              "type": "textarea",
+              "key": "簽核意見",
+              "label": "簽核意見",
+              "width": 6,
+              "stages": [
+                "主管簽核",
+                "處長簽核",
+                "財務長簽核",
+                "總經理簽核"
+              ],
+              "rules": {
+                "maxLength": 500
+              },
+              "props": {
+                "rows": 2
+              }
+            },
+            {
+              "id": "demo-39",
+              "type": "radio",
+              "key": "董事會結果",
+              "label": "董事會結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "通過",
+                  "label": "通過"
+                },
+                {
+                  "value": "否決",
+                  "label": "否決"
+                }
+              ],
+              "stages": [
+                "董事會決議"
+              ]
+            },
+            {
+              "id": "demo-40",
+              "type": "radio",
+              "key": "付款結果",
+              "label": "付款結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "成功",
+                  "label": "成功"
+                },
+                {
+                  "value": "失敗",
+                  "label": "失敗"
+                }
+              ],
+              "stages": [
+                "付款執行"
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "demo-42",
+        "type": "button",
+        "key": "",
+        "label": "送出申請",
+        "width": 3,
+        "props": {
+          "action": "submit",
+          "variant": "solid"
+        }
+      },
+      {
+        "id": "demo-43",
+        "type": "button",
+        "key": "",
+        "label": "存草稿",
+        "width": 3,
+        "props": {
+          "action": "draft",
+          "variant": "outline"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "dev": {
+      "commandName": "Project",
+      "applicationUrl": "http://127.0.0.1:5240",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development", "Auth__Mode": "DevSwitch" }
+    }
+  }
+}

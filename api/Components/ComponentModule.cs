@@ -33,7 +33,7 @@ public abstract class ComponentModule
     public virtual JsonNode? Normalize(FormComponent c, JsonNode? v, ValueSource source) =>
         v is null || Values.Text(v) is not { Length: > 0 } s ? null : JsonValue.Create(s);
     public virtual bool IsEmpty(JsonNode? v) => v is null || v is JsonArray { Count: 0 };
-    public virtual string EmptyMessage => "必填";
+    public virtual string EmptyMessage => L.T("必填");
     /// <summary>檢查有填的值；沒問題回 null。</summary>
     public virtual string? Check(FormComponent c, JsonNode v) => null;
     /// <summary>有固定選項時，流程可能看到的所有值。</summary>
@@ -56,12 +56,12 @@ public abstract class RefModule(string kind, string missing) : ComponentModule
 {
     public string RefKind { get; } = kind;
     public override bool Mappable => true;
-    public override string EmptyMessage => "請選擇";
+    public override string EmptyMessage => L.T("請選擇");
     public override JsonNode? Normalize(FormComponent c, JsonNode? v, ValueSource source)
     {
         var id = v is JsonObject o ? o["id"]?.ToString() : v is JsonValue ? v.ToString() : null;
         if (string.IsNullOrEmpty(id)) return null;
-        var found = source.Ref(RefKind, id) ?? throw new FormatException(missing);
+        var found = source.Ref(RefKind, id) ?? throw new FormatException(L.T(missing));
         return new JsonObject { ["id"] = found.Id, ["name"] = found.Name };
     }
     public override string FlowText(FormComponent c, JsonNode? v) => v?["name"]?.ToString() ?? "";

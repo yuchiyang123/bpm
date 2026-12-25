@@ -12,22 +12,22 @@ public partial class TextModule : ComponentModule
     public override string? Check(FormComponent c, JsonNode v)
     {
         var (s, r) = (v.ToString(), c.Rules ?? new());
-        if (r.MinLength is { } min && s.Length < min) return $"至少 {min} 個字";
-        if (r.MaxLength is { } max && s.Length > max) return $"最多 {max} 個字";
+        if (r.MinLength is { } min && s.Length < min) return L.T($"至少 {min} 個字");
+        if (r.MaxLength is { } max && s.Length > max) return L.T($"最多 {max} 個字");
         return r.Format switch
         {
-            "email" => Email().IsMatch(s) ? null : "Email 格式不對",
-            "phone" => Phone().IsMatch(s) ? null : "電話格式不對",
-            "url" => Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? null : "網址格式不對",
-            "taxId" => TaxId().IsMatch(s) ? null : "統一編號是 8 位數字",
-            "custom" when r.Pattern is { Length: > 0 } p => Matches(p, s) ? null : r.PatternMessage is { Length: > 0 } m ? m : "格式不對",
+            "email" => Email().IsMatch(s) ? null : L.T("Email 格式不對"),
+            "phone" => Phone().IsMatch(s) ? null : L.T("電話格式不對"),
+            "url" => Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? null : L.T("網址格式不對"),
+            "taxId" => TaxId().IsMatch(s) ? null : L.T("統一編號是 8 位數字"),
+            "custom" when r.Pattern is { Length: > 0 } p => Matches(p, s) ? null : r.PatternMessage is { Length: > 0 } m ? m : L.T("格式不對"),
             _ => null,
         };
     }
 
     public override IEnumerable<(string, string)> CheckSetup(FormComponent c, string name)
     {
-        if (c.Rules is { Format: "custom", Pattern: { Length: > 0 } p } && !IsRegex(p)) yield return ("bad-pattern", $"「{name}」的格式規則不是正確的正規表示式。");
+        if (c.Rules is { Format: "custom", Pattern: { Length: > 0 } p } && !IsRegex(p)) yield return ("bad-pattern", L.T($"「{name}」的格式規則不是正確的正規表示式。"));
     }
 
     private static bool Matches(string pattern, string s)

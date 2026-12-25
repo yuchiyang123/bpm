@@ -113,12 +113,12 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
     private void Unknown(Row r, string field, string column, string value)
     {
         _unknown[(field, value)] = _unknown.GetValueOrDefault((field, value)) + 1;
-        Fail(r, column, $"不認得「{value}」");
+        Fail(r, column, L.T($"不認得「{value}」"));
     }
 
     public async Task<ImportResult> RunAsync(string kind, string fileName, byte[] bytes, MappingBody? given, bool commit, CancellationToken ct)
     {
-        if (!Kinds.TryGetValue(kind, out var def)) throw AppException.NotFound("這種匯入");
+        if (!Kinds.TryGetValue(kind, out var def)) throw AppException.NotFound(L.T("這種匯入"));
         var savedJson = await db.ImportMappings.AsNoTracking().Where(m => m.Kind == kind).Select(m => m.Json).FirstOrDefaultAsync(ct);
         var saved = savedJson is null ? null : Json.Read<MappingBody>(savedJson);
         var use = given ?? saved;
@@ -135,9 +135,9 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
                 .ThenByDescending(i => Known(rows[i].Cells) > 0 ? 0 : rows[i].Cells.Count(c => c.Length > 0)).ThenBy(i => i).First();
             return (x.Name, Rows: grid?.Rows ?? rows, At: at, Grid: grid, Score: grid is not null ? 100 : Known(rows[at].Cells) * 2 + (rows.Count > at + 1 ? 1 : 0));
         }).ToList();
-        if (sheets.Count == 0) throw AppException.Invalid("檔案裡沒有資料。第一列要是欄位名稱。");
+        if (sheets.Count == 0) throw AppException.Invalid(L.T("檔案裡沒有資料。第一列要是欄位名稱。"));
         var sheet = sheets.FirstOrDefault(x => x.Name == use?.Sheet) is { Rows: not null } chosen ? chosen : sheets.MaxBy(x => x.Score);
-        if (sheet.Rows.Count < sheet.At + 2) throw AppException.Invalid("檔案裡沒有資料。第一列要是欄位名稱。");
+        if (sheet.Rows.Count < sheet.At + 2) throw AppException.Invalid(L.T("檔案裡沒有資料。第一列要是欄位名稱。"));
 
         var headers = Headers(sheet.Rows[sheet.At].Cells);
         _options = Complete(def.Fields, headers, given, saved, kind == "employees") with { Sheet = sheets.Count > 1 ? sheet.Name : null };
@@ -145,7 +145,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         // 德文、法文的檔案常是「Name、Vorname」：Name 只有姓
         if (given?.Columns is null && kind == "employees" && columns.ContainsKey("firstName") && !columns.ContainsKey("lastName") && columns.Remove("name", out var only)) columns["lastName"] = only;
         _mapped = [.. columns.Keys];
-        if (sheet.Grid is { } g) _notes.Add($"看出是一人一列的班表{(g.Month is { } m0 ? $"，第一天在 {m0.Year} 年 {m0.Month} 月" : "")}，已經拆成每人每天一筆。");
+        if (sheet.Grid is { } g) _notes.Add(L.T($"看出是一人一列的班表{(g.Month is { } m0 ? L.T($"，第一天在 {m0.Year} 年 {m0.Month} 月") : "")}，已經拆成每人每天一筆。"));
 
         var index = headers.Select((h, i) => (h, i)).ToDictionary(x => x.h, x => x.i);
         var rows = sheet.Rows.Skip(sheet.At + 1).Where(x => x.Cells.Any(c => !string.IsNullOrWhiteSpace(c)))
@@ -161,9 +161,9 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         var dateKeys = def.Fields.Select(f => f.Key).Where(k => k is "date" or "from" or "to" || k.EndsWith("Date")).ToList();
         var askOrder = GuessDateOrder([.. rows.SelectMany(r => dateKeys.Select(k => Cleaner.YearLast(r[k]))).OfType<(int First, int Second, int Year)>()]);
         var askMonth = sheet.Grid?.NeedMonth == true;
-        if (askMonth) _errors.Add((0, new(0, "日期", "檔案裡沒有寫是哪一年哪一月，請選月份。")));
+        if (askMonth) _errors.Add((0, new(0, L.T("日期"), L.T("檔案裡沒有寫是哪一年哪一月，請選月份。"))));
         var missing = def.Fields.Where(f => f.Required && !_mapped.Contains(f.Key) && !(f.Key == "shift" && _mapped.Contains("state"))).ToList();
-        foreach (var f in missing) _errors.Add((0, new(0, f.Name, $"還沒對應「{f.Name}」。")));
+        foreach (var f in missing) _errors.Add((0, new(0, L.T(f.Name), L.T($"還沒對應「{f.Name}」。"))));
         var required = def.Fields.Where(f => f.Required && !(f.Key == "shift" && _mapped.Contains("state"))).ToList();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -174,7 +174,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         while (ready)
         {
             var keep = rows.Where(r => !skipped.Contains(r.Key)).ToList();
-            foreach (var r in keep) foreach (var f in required.Where(f => !r.Has(f.Key))) Fail(r, f.Name, "空白");
+            foreach (var r in keep) foreach (var f in required.Where(f => !r.Has(f.Key))) Fail(r, L.T(f.Name), L.T("空白"));
             var usable = keep.Where(r => required.All(f => r.Has(f.Key))).ToList();
             await (kind switch { "employees" => EmployeesAsync(usable, _options.Custom!, ct), "calendar" => CalendarAsync(usable, ct), "roster" => RosterAsync(usable, ct), _ => GrantsAsync(usable, ct) });
             var bad = _errors.Where(e => e.Key != 0).Select(e => e.Key).ToHashSet();
@@ -188,7 +188,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
 
         if (commit)
         {
-            if (_errors.Count > 0) throw AppException.Invalid($"還有 {_errors.Count} 個錯誤，整批都沒有匯入。");
+            if (_errors.Count > 0) throw AppException.Invalid(L.T($"還有 {_errors.Count} 個錯誤，整批都沒有匯入。"));
             var m = await db.ImportMappings.FindAsync([kind], ct);
             if (m is null) db.Add(m = new() { Kind = kind });
             // 月份和要不要略過，每次都要重新決定
@@ -197,14 +197,14 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             if (kind == "employees") await cases.ReassignAsync(ct);
             await tx.CommitAsync(ct);
         }
-        if (_missingRefs > 0 && _options.BlankRefs) _notes.Add($"有 {_missingRefs} 個主管或代理人找不到，先留空。沒有主管的人送不出要主管簽的單。");
+        if (_missingRefs > 0 && _options.BlankRefs) _notes.Add(L.T($"有 {_missingRefs} 個主管或代理人找不到，先留空。沒有主管的人送不出要主管簽的單。"));
         // 同樣的問題合成一條，幾百列的檔案才看得完
         var errors = shown.Concat(_errors.Select(e => e.Error)).GroupBy(e => (e.Column, e.Message)).Select(x => x.MinBy(e => e.Row)! with { Count = x.Count() }).OrderBy(e => e.Row).ToList();
-        var unknown = _unknown.Concat(_translated.Where(t => !_unknown.ContainsKey(t.Key))).GroupBy(u => u.Key.Field).Select(x => new UnknownValues(x.Key, def.Fields.First(f => f.Key == x.Key).Name,
+        var unknown = _unknown.Concat(_translated.Where(t => !_unknown.ContainsKey(t.Key))).GroupBy(u => u.Key.Field).Select(x => new UnknownValues(x.Key, L.T(def.Fields.First(f => f.Key == x.Key).Name),
             [.. x.OrderByDescending(u => u.Value).Take(100).Select(u => new UnknownValue(u.Key.Value, u.Value, _options.Values?.GetValueOrDefault(x.Key)?.GetValueOrDefault(u.Key.Value)))], _choices.GetValueOrDefault(x.Key) ?? [])).ToList();
-        return new(headers, sheet.Rows[sheet.At].Number, def.Fields, _options, given is null && saved is not null, rows.Count, _added, _updated, _same, skipped.Count, _errors.Count, [.. errors.Take(200)],
+        return new(headers, sheet.Rows[sheet.At].Number, [.. def.Fields.Select(f => f with { Name = L.T(f.Name) })], _options, given is null && saved is not null, rows.Count, _added, _updated, _same, skipped.Count, _errors.Count, [.. errors.Take(200)],
             unknown, [.. _notes.Distinct()], [.. sheets.Where(_ => sheets.Count > 1).Select(x => x.Name)], askMonth, askOrder, _missingRefs,
-            [.. def.Fields.Where(f => _mapped.Contains(f.Key) && f.Key is not ("lastName" or "firstName" or "state")).Select(f => f.Name)], _preview, commit);
+            [.. def.Fields.Where(f => _mapped.Contains(f.Key) && f.Key is not ("lastName" or "firstName" or "state")).Select(f => L.T(f.Name))], _preview, commit);
     }
 
     /// <summary>表格下面的說明文字和合計列不是資料。</summary>
@@ -213,7 +213,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         var several = fields.Count(f => f.Required) > 1 && _mapped.Count > 1;
         var remarks = rows.Where(r => (several && r.Filled <= 1) || fields.Any(f => f.Required && Totals.Contains(Cleaner.Header(r[f.Key])))).ToList();
         if (remarks.Count == 0) return rows;
-        _notes.Add($"有 {remarks.Count} 列看起來是說明或合計，沒有讀：第 {string.Join("、", remarks.Take(8).Select(r => r.Number))} 列{(remarks.Count > 8 ? "等" : "")}。");
+        _notes.Add(L.T($"有 {remarks.Count} 列看起來是說明或合計，沒有讀：第 {string.Join(L.T("、"), remarks.Take(8).Select(r => r.Number))} 列{(remarks.Count > 8 ? L.T("等") : "")}。"));
         return [.. rows.Except(remarks)];
     }
 
@@ -225,9 +225,9 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         if (_options.DateOrder is null && dayFirst != monthFirst)
         {
             _options = _options with { DateOrder = dayFirst ? DateOrder.DayFirst : DateOrder.MonthFirst };
-            _notes.Add($"日期照「{(dayFirst ? "日/月/年" : "月/日/年")}」讀。");
+            _notes.Add(L.T($"日期照「{(dayFirst ? L.T("日/月/年") : L.T("月/日/年"))}」讀。"));
         }
-        else if (_options.DateOrder is null) _errors.Add((0, new(0, "日期", $"「{dates[0].First}/{dates[0].Second}/{dates[0].Year}」分不出月和日，請選順序。")));
+        else if (_options.DateOrder is null) _errors.Add((0, new(0, L.T("日期"), L.T($"「{dates[0].First}/{dates[0].Second}/{dates[0].Year}」分不出月和日，請選順序。"))));
         return true;
     }
 
@@ -272,20 +272,22 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
     }
 
     /// <summary>猜檔案編碼用：解對了，第一列才會是認得的欄位名稱。</summary>
-    private static HashSet<string> Known_(List<ImportField> fields) => [.. fields.SelectMany(f => f.Aliases.Append(f.Name)).Select(Cleaner.Header)];
+    /// <summary>欄位可能的名稱，包含用別的語系下載的範本。</summary>
+    private static IEnumerable<string> Titles(ImportField f) => f.Aliases.Append(f.Name).Concat(L.All.Select(l => L.BuiltIn(l, f.Name)).OfType<string>());
+    private static HashSet<string> Known_(List<ImportField> fields) => [.. fields.SelectMany(Titles).Select(Cleaner.Header)];
 
     /// <summary>很多系統用這些字代表沒有資料。</summary>
     private static string Blank(string s) => s.ToLowerInvariant() is "-" or "--" or "n/a" or "#n/a" or "na" or "nan" or "null" or "none" or "nil" or "無" or "无" or "なし" or "없음" ? "" : s;
 
     private static string Cell(string[] row, int i) => i < row.Length ? Cleaner.Text(row[i]) : "";
-    private static bool Matches(ImportField f, string header) => Cleaner.Header(header) is { Length: > 0 } h && f.Aliases.Append(f.Name).Any(a => Cleaner.Header(a) == h);
+    private static bool Matches(ImportField f, string header) => Cleaner.Header(header) is { Length: > 0 } h && Titles(f).Any(a => Cleaner.Header(a) == h);
 
     private static List<string> Headers(string[] row)
     {
         var used = new HashSet<string>();
         return [.. row.Select((h, i) =>
         {
-            var name = Cleaner.Text(h) is { Length: > 0 } t ? t : $"第 {i + 1} 欄";
+            var name = Cleaner.Text(h) is { Length: > 0 } t ? t : L.T($"第 {i + 1} 欄");
             var unique = name;
             for (var n = 2; !used.Add(unique); n++) unique = $"{name} ({n})";
             return unique;
@@ -316,49 +318,49 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
     private void NoRepeats(IEnumerable<Row> rows, Func<Row, string> key, string column)
     {
         foreach (var g in rows.GroupBy(key).Where(g => g.Count() > 1))
-            foreach (var r in g.Skip(1)) Fail(r, column, $"和第 {g.First().Number} 列重複");
+            foreach (var r in g.Skip(1)) Fail(r, column, L.T($"和第 {g.First().Number} 列重複"));
     }
 
     private async Task EmployeesAsync(List<Row> rows, List<string> custom, CancellationToken ct)
     {
         var all = await db.Employees.ToDictionaryAsync(e => e.Id, ct);
         var shifts = await db.Shifts.AsNoTracking().ToListAsync(ct);
-        NoRepeats(rows, r => r["id"], "員工編號");
+        NoRepeats(rows, r => r["id"], L.T("員工編號"));
         var existing = new People([.. all.Values]);
         var today = DateOnly.FromDateTime(CompanyData.LocalNow(clock, await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new()));
-        _choices["shift"] = [.. shifts.Select(x => new Choice(x.Id, x.Name)), new(Skip, "公司預設班")];
-        _choices["status"] = [new(Active, "在職"), new(Inactive, "離職")];
+        _choices["shift"] = [.. shifts.Select(x => new Choice(x.Id, x.Name)), new(Skip, L.T("公司預設班"))];
+        _choices["status"] = [new(Active, L.T("在職")), new(Inactive, L.T("離職"))];
         var touched = new List<(Row Row, Employee E, bool New)>();
         var badMails = new List<int>();
         foreach (var r in rows.DistinctBy(r => r["id"]))
         {
-            if (r["id"].Length > 50) { Fail(r, "員工編號", "太長"); continue; }
+            if (r["id"].Length > 50) { Fail(r, L.T("員工編號"), L.T("太長")); continue; }
             var isNew = !all.TryGetValue(r["id"], out var e);
-            if (isNew && existing.Twin(r["id"]) is { } twin) _notes.Add($"「{r["id"]}」和已經有的「{twin.Id} {twin.Name}」編號只差開頭的 0 或大小寫，會當成另一個人。如果是同一位，請先把檔案裡的編號改好。");
+            if (isNew && existing.Twin(r["id"]) is { } twin) _notes.Add(L.T($"「{r["id"]}」和已經有的「{twin.Id} {twin.Name}」編號只差開頭的 0 或大小寫，會當成另一個人。如果是同一位，請先把檔案裡的編號改好。"));
             if (isNew) { all[r["id"]] = e = new() { Id = r["id"], UserId = r["id"] }; db.Add(e); }
             // 沒填的格子不動原本的值，避免少一欄就把資料清掉
-            void Set(string key, string name, int max, Action<string> set) { if (r[key].Length > max) Fail(r, name, $"最多 {max} 個字"); else if (r.Has(key)) set(r[key]); }
-            Set("name", "姓名", 100, v => e!.Name = v);
-            Set("department", "部門", 100, v => e!.Department = v);
-            Set("title", "職稱", 100, v => e!.Title = v);
+            void Set(string key, string name, int max, Action<string> set) { if (r[key].Length > max) Fail(r, name, L.T($"最多 {max} 個字")); else if (r.Has(key)) set(r[key]); }
+            Set("name", L.T("姓名"), 100, v => e!.Name = v);
+            Set("department", L.T("部門"), 100, v => e!.Department = v);
+            Set("title", L.T("職稱"), 100, v => e!.Title = v);
             // Email 不影響簽核，寫錯就先留空，不要擋住整個人
             Set("email", "Email", 200, v => { if (CompanyEndpoints.IsEmail(v)) e!.Email = v; else badMails.Add(r.Number); });
-            Set("userId", "登入帳號", 100, v => e!.UserId = v);
-            void SetDate(string key, string name, Action<DateOnly> set) { if (!r.Has(key)) return; if (DateOf(r[key]) is { } d) set(d); else Fail(r, name, $"看不懂日期「{r[key]}」"); }
-            SetDate("hireDate", "到職日", d => { if (CompanyEndpoints.Plausible(d, today)) e!.HireDate = d; else Fail(r, "到職日", $"「{r["hireDate"]}」不合理，請檢查年份"); });
-            SetDate("seniorityDate", "年資起算日", d => { if (CompanyEndpoints.Plausible(d, today)) e!.SeniorityDate = d; else Fail(r, "年資起算日", $"「{r["seniorityDate"]}」不合理，請檢查年份"); });
+            Set("userId", L.T("登入帳號"), 100, v => e!.UserId = v);
+            void SetDate(string key, string name, Action<DateOnly> set) { if (!r.Has(key)) return; if (DateOf(r[key]) is { } d) set(d); else Fail(r, name, L.T($"看不懂日期「{r[key]}」")); }
+            SetDate("hireDate", L.T("到職日"), d => { if (CompanyEndpoints.Plausible(d, today)) e!.HireDate = d; else Fail(r, L.T("到職日"), L.T($"「{r["hireDate"]}」不合理，請檢查年份")); });
+            SetDate("seniorityDate", L.T("年資起算日"), d => { if (CompanyEndpoints.Plausible(d, today)) e!.SeniorityDate = d; else Fail(r, L.T("年資起算日"), L.T($"「{r["seniorityDate"]}」不合理，請檢查年份")); });
             if (r.Has("weeklyHours"))
             {
-                if (Cleaner.Amount(r["weeklyHours"], true) is { Days: 0, Hours: > 0 and <= 60 } w) e!.WeeklyHours = w.Hours; else Fail(r, "每週工時", $"「{r["weeklyHours"]}」要在 0 到 60 小時之間");
+                if (Cleaner.Amount(r["weeklyHours"], true) is { Days: 0, Hours: > 0 and <= 60 } w) e!.WeeklyHours = w.Hours; else Fail(r, L.T("每週工時"), L.T($"「{r["weeklyHours"]}」要在 0 到 60 小時之間"));
             }
             if (r.Has("shift"))
             {
                 var code = Mapped("shift", r["shift"]) ?? r["shift"];
-                if (code == Skip) e!.ShiftId = null; else if (Find(shifts, code) is { } s) e!.ShiftId = s.Id; else Unknown(r, "shift", "固定班別", r["shift"]);
+                if (code == Skip) e!.ShiftId = null; else if (Find(shifts, code) is { } s) e!.ShiftId = s.Id; else Unknown(r, "shift", L.T("固定班別"), r["shift"]);
             }
-            if (r.Has("status")) { if (IsActive(Mapped("status", r["status"]) ?? r["status"]) is { } on) e!.Active = on; else Unknown(r, "status", "在職狀態", r["status"]); }
+            if (r.Has("status")) { if (IsActive(Mapped("status", r["status"]) ?? r["status"]) is { } on) e!.Active = on; else Unknown(r, "status", L.T("在職狀態"), r["status"]); }
             // 有離職日又已經過了，就是離職，不管狀態欄怎麼寫
-            SetDate("endDate", "離職日", d => { e!.EndDate = d; if (d < e.HireDate) Fail(r, "離職日", "早於到職日"); if (d < today) e.Active = false; });
+            SetDate("endDate", L.T("離職日"), d => { e!.EndDate = d; if (d < e.HireDate) Fail(r, L.T("離職日"), L.T("早於到職日")); if (d < today) e.Active = false; });
             if (custom.Count > 0)
             {
                 var extra = Json.Read<JsonObject>(e!.CustomJson);
@@ -368,7 +370,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             touched.Add((r, e!, isNew));
         }
 
-        if (badMails.Count > 0) _notes.Add($"有 {badMails.Count} 個 Email 格式不對，先不匯入：第 {string.Join("、", badMails.Take(8))} 列{(badMails.Count > 8 ? "等" : "")}。");
+        if (badMails.Count > 0) _notes.Add(L.T($"有 {badMails.Count} 個 Email 格式不對，先不匯入：第 {string.Join(L.T("、"), badMails.Take(8))} 列{(badMails.Count > 8 ? L.T("等") : "")}。"));
 
         // 主管和代理人可能在後面的列才出現，所以等全部讀完再找
         var people = new People([.. all.Values]);
@@ -380,22 +382,22 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
                 _missingRefs++;
                 if (_options.BlankRefs) return old;
             }
-            if (hit is null) { Fail(r, column, same > 1 ? $"有 {same} 位「{r[key]}」，請改填員工編號" : $"找不到「{r[key]}」"); return null; }
+            if (hit is null) { Fail(r, column, same > 1 ? L.T($"有 {same} 位「{r[key]}」，請改填員工編號") : L.T($"找不到「{r[key]}」")); return null; }
             if (hit != self) return hit.Id;
             if (key == "manager") return null; // 最高主管常把自己填成主管
-            Fail(r, column, "不能是自己");
+            Fail(r, column, L.T("不能是自己"));
             return null;
         }
         foreach (var (r, e, _) in touched)
         {
-            if (r.Has("manager")) e.ManagerId = Who(r, "manager", "直屬主管", e, e.ManagerId);
-            if (r.Has("delegate")) e.DelegateId = Who(r, "delegate", "簽核代理人", e, e.DelegateId);
+            if (r.Has("manager")) e.ManagerId = Who(r, "manager", L.T("直屬主管"), e, e.ManagerId);
+            if (r.Has("delegate")) e.DelegateId = Who(r, "delegate", L.T("簽核代理人"), e, e.DelegateId);
         }
         var byId = touched.ToDictionary(t => t.E.Id, t => t.Row);
         foreach (var g in all.Values.GroupBy(e => e.UserId).Where(g => g.Count() > 1))
-            if (g.Select(e => byId.GetValueOrDefault(e.Id)).OfType<Row>().LastOrDefault() is { } r) Fail(r, "登入帳號", $"「{g.Key}」有 {g.Count()} 個人使用");
+            if (g.Select(e => byId.GetValueOrDefault(e.Id)).OfType<Row>().LastOrDefault() is { } r) Fail(r, L.T("登入帳號"), L.T($"「{g.Key}」有 {g.Count()} 個人使用"));
         try { CompanyEndpoints.CheckLoops(all.Values.Where(e => e.ManagerId is not null).ToDictionary(e => e.Id, e => e.ManagerId!)); }
-        catch (AppException x) { _errors.Add((0, new(0, "直屬主管", x.Message))); }
+        catch (AppException x) { _errors.Add((0, new(0, L.T("直屬主管"), x.Message))); }
 
         foreach (var (r, e, isNew) in touched)
             Count(r, isNew, db.Entry(e).Properties.Any(p => p.IsModified),
@@ -403,7 +405,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
                 {
                     "id" => e.Id, "name" => e.Name, "department" => e.Department, "title" => e.Title, "email" => e.Email, "userId" => e.UserId,
                     "manager" => e.ManagerId is { } m ? all[m].Name : "", "delegate" => e.DelegateId is { } d ? all[d].Name : "",
-                    "hireDate" => e.HireDate?.ToString("yyyy-MM-dd") ?? "", "shift" => e.ShiftId ?? "", "seniorityDate" => e.SeniorityDate?.ToString("yyyy-MM-dd") ?? "", "endDate" => e.EndDate?.ToString("yyyy-MM-dd") ?? "", "weeklyHours" => e.WeeklyHours?.ToString("0.##") ?? "", _ => e.Active ? "在職" : "離職",
+                    "hireDate" => e.HireDate?.ToString("yyyy-MM-dd") ?? "", "shift" => e.ShiftId ?? "", "seniorityDate" => e.SeniorityDate?.ToString("yyyy-MM-dd") ?? "", "endDate" => e.EndDate?.ToString("yyyy-MM-dd") ?? "", "weeklyHours" => e.WeeklyHours?.ToString("0.##") ?? "", _ => e.Active ? L.T("在職") : L.T("離職"),
                 })]);
     }
 
@@ -411,33 +413,33 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
     {
         var off = CompanyData.OffDays(await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new());
         var days = await db.Calendar.ToDictionaryAsync(d => d.Date, ct);
-        NoRepeats(rows, r => DateOf(r["date"])?.ToString() ?? $"#{r.Number}", "日期");
+        NoRepeats(rows, r => DateOf(r["date"])?.ToString() ?? $"#{r.Number}", L.T("日期"));
         foreach (var r in rows)
         {
-            if (DateOf(r["date"]) is not { } date) { Fail(r, "日期", $"看不懂日期「{r["date"]}」"); continue; }
+            if (DateOf(r["date"]) is not { } date) { Fail(r, L.T("日期"), L.T($"看不懂日期「{r["date"]}」")); continue; }
             // 人事行政總處的檔案：0 上班、2 放假
-            bool? holiday = r["off"].ToLowerInvariant() switch { "2" or "1" or "是" or "y" or "yes" or "true" or "放假" or "休" or "v" => true, "0" or "否" or "n" or "no" or "false" or "上班" or "補班" => false, _ => null };
-            if (holiday is not { } isOff) { Fail(r, "是否放假", $"看不懂「{r["off"]}」，請填是或否"); continue; }
+            bool? holiday = r["off"].ToLowerInvariant() switch { "2" or "1" or "是" or "y" or "yes" or "true" or "はい" or "có" or "放假" or "休" or "v" => true, "0" or "否" or "n" or "no" or "false" or "いいえ" or "không" or "上班" or "補班" => false, _ => null };
+            if (holiday is not { } isOff) { Fail(r, L.T("是否放假"), L.T($"看不懂「{r["off"]}」，請填是或否")); continue; }
             var existing = days.GetValueOrDefault(date);
             // 和每週固定休假一樣、又沒有名稱的日子不用另外記
             var plain = isOff == off.Contains(date.DayOfWeek) && !r.Has("name");
             if (plain)
             {
-                if (existing is not null) { db.Remove(existing); Count(r, false, true, Shown(("date", date.ToString("yyyy-MM-dd")), ("off", isOff ? "放假" : "上班"), ("name", ""))); }
+                if (existing is not null) { db.Remove(existing); Count(r, false, true, Shown(("date", date.ToString("yyyy-MM-dd")), ("off", isOff ? L.T("放假") : L.T("上班")), ("name", ""))); }
                 else _same++;
                 continue;
             }
             var isNew = existing is null;
             if (existing is null) { days[date] = existing = new() { Date = date }; db.Add(existing); }
             (existing.IsWorkday, existing.Name) = (!isOff, r["name"].Length > 100 ? r["name"][..100] : r["name"]);
-            Count(r, isNew, db.Entry(existing).Properties.Any(p => p.IsModified), Shown(("date", date.ToString("yyyy-MM-dd")), ("off", isOff ? "放假" : "上班"), ("name", existing.Name)));
+            Count(r, isNew, db.Entry(existing).Properties.Any(p => p.IsModified), Shown(("date", date.ToString("yyyy-MM-dd")), ("off", isOff ? L.T("放假") : L.T("上班")), ("name", existing.Name)));
         }
     }
 
     private async Task RosterAsync(List<Row> rows, CancellationToken ct)
     {
         var shifts = await db.Shifts.AsNoTracking().ToListAsync(ct);
-        _choices["shift"] = _choices["state"] = [.. shifts.Select(x => new Choice(x.Id, x.Name)), new(Off, "休假"), new(Skip, "不匯入")];
+        _choices["shift"] = _choices["state"] = [.. shifts.Select(x => new Choice(x.Id, x.Name)), new(Off, L.T("休假")), new(Skip, L.T("不匯入"))];
         var people = await PeopleAsync(ct);
         var dates = rows.Select(r => DateOf(r["date"])).OfType<DateOnly>().ToList();
         var (from, to) = dates.Count == 0 ? (default, default) : (dates.Min(), dates.Max());
@@ -446,20 +448,20 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         foreach (var r in rows)
         {
             var who = Person(people, r);
-            if (DateOf(r["date"]) is not { } date) { Fail(r, "日期", $"看不懂日期「{r["date"]}」"); continue; }
+            if (DateOf(r["date"]) is not { } date) { Fail(r, L.T("日期"), L.T($"看不懂日期「{r["date"]}」")); continue; }
             var field = r.Has("shift") ? "shift" : "state";
-            if (!r.Has(field)) { Fail(r, "班別", "空白"); continue; }
+            if (!r.Has(field)) { Fail(r, L.T("班別"), L.T("空白")); continue; }
             var code = Mapped(field, r[field]) ?? r[field];
             if (code == Skip) { _same++; continue; }
             var rest = IsRest(code);
             var shift = rest ? null : Find(shifts, code);
-            if (!rest && shift is null) { Unknown(r, field, field == "shift" ? "班別" : "出勤狀態", r[field]); continue; }
+            if (!rest && shift is null) { Unknown(r, field, field == "shift" ? L.T("班別") : L.T("出勤狀態"), r[field]); continue; }
             if (who is null) continue;
-            if (!seen.TryAdd((who.Id, date), r.Number)) { Fail(r, "日期", $"和第 {seen[(who.Id, date)]} 列重複"); continue; }
+            if (!seen.TryAdd((who.Id, date), r.Number)) { Fail(r, L.T("日期"), L.T($"和第 {seen[(who.Id, date)]} 列重複")); continue; }
             var isNew = !roster.TryGetValue((who.Id, date), out var x);
             if (isNew) db.Add(x = new() { EmployeeId = who.Id, Date = date });
             x!.ShiftId = shift?.Id;
-            Count(r, isNew, db.Entry(x).Properties.Any(p => p.IsModified), Shown(("employee", who.Name), ("date", date.ToString("yyyy-MM-dd")), ("shift", shift?.Name ?? "排休")));
+            Count(r, isNew, db.Entry(x).Properties.Any(p => p.IsModified), Shown(("employee", who.Name), ("date", date.ToString("yyyy-MM-dd")), ("shift", shift?.Name ?? L.T("排休"))));
         }
     }
 
@@ -470,7 +472,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         var shifts = await db.Shifts.AsNoTracking().ToListAsync(ct);
         var types = await db.LeaveTypes.AsNoTracking().ToListAsync(ct);
         var people = await PeopleAsync(ct);
-        _choices["type"] = [.. types.Where(t => t.UsesQuota).Select(t => new Choice(t.Id, t.Name)), new(Skip, "不匯入")];
+        _choices["type"] = [.. types.Where(t => t.UsesQuota).Select(t => new Choice(t.Id, t.Name)), new(Skip, L.T("不匯入"))];
         var hours = _options.Hours ?? (_options.Columns!.GetValueOrDefault("days") is { } h && HourHeader().IsMatch(h));
         _options = _options with { Hours = hours };
         var year = CompanyData.LocalNow(clock, setting).Year;
@@ -482,18 +484,18 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             var name = Mapped("type", r["type"]) ?? r["type"];
             if (name == Skip) { _same++; continue; }
             var type = types.FirstOrDefault(t => t.Id == name || t.Name == name) ?? (name.TrimEnd('假') is { Length: > 0 } stem ? types.FirstOrDefault(t => t.Name.StartsWith(stem)) : null);
-            if (type is null) Unknown(r, "type", "假別", r["type"]);
-            else if (!type.UsesQuota) { Fail(r, "假別", $"「{type.Name}」不限額度，不用匯入"); type = null; }
+            if (type is null) Unknown(r, "type", L.T("假別"), r["type"]);
+            else if (!type.UsesQuota) { Fail(r, L.T("假別"), L.T($"「{type.Name}」不限額度，不用匯入")); type = null; }
             var amount = Cleaner.Amount(r["days"], hours);
-            if (amount is not { Days: >= 0 and <= 366, Hours: >= 0 and <= 366 * 24 }) { Fail(r, "天數", $"「{r["days"]}」不是合理的額度"); amount = null; }
+            if (amount is not { Days: >= 0 and <= 366, Hours: >= 0 and <= 366 * 24 }) { Fail(r, L.T("天數"), L.T($"「{r["days"]}」不是合理的額度")); amount = null; }
             var from = r.Has("from") ? DateOf(r["from"]) : new DateOnly(year, 1, 1);
             var to = r.Has("to") ? DateOf(r["to"]) : new DateOnly((from ?? new(year, 1, 1)).Year, 12, 31);
-            if (from is null) Fail(r, "生效日", $"看不懂日期「{r["from"]}」");
-            if (to is null) Fail(r, "到期日", $"看不懂日期「{r["to"]}」");
-            if (to < from) { Fail(r, "到期日", "早於生效日"); to = null; }
+            if (from is null) Fail(r, L.T("生效日"), L.T($"看不懂日期「{r["from"]}」"));
+            if (to is null) Fail(r, L.T("到期日"), L.T($"看不懂日期「{r["to"]}」"));
+            if (to < from) { Fail(r, L.T("到期日"), L.T("早於生效日")); to = null; }
             if (who is null || type is null || amount is null || from is null || to is null) continue;
             var key = (who.Id, type.Id, from.Value, to.Value);
-            if (!seen.TryAdd(key, r.Number)) { Fail(r, "員工編號", $"和第 {seen[key]} 列重複"); continue; }
+            if (!seen.TryAdd(key, r.Number)) { Fail(r, L.T("員工編號"), L.T($"和第 {seen[key]} 列重複")); continue; }
             var shift = shifts.FirstOrDefault(s => s.Id == who.ShiftId) ?? shifts.FirstOrDefault(s => s.Id == setting.DefaultShiftId);
             // 同一個人、同假別、同期間再匯入一次是更新，不會變成兩倍
             var isNew = !grants.TryGetValue(key, out var g);
@@ -512,7 +514,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
     private Employee? Person(People people, Row r)
     {
         var (hit, same) = people.Find(r["employee"]);
-        if (hit is null) Fail(r, "員工編號", same == 0 ? $"找不到「{r["employee"]}」，請先匯入員工" : $"有 {same} 位「{r["employee"]}」，請改填員工編號");
+        if (hit is null) Fail(r, L.T("員工編號"), same == 0 ? L.T($"找不到「{r["employee"]}」，請先匯入員工") : L.T($"有 {same} 位「{r["employee"]}」，請改填員工編號"));
         return hit;
     }
 
@@ -532,7 +534,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
 
     private static bool? IsActive(string s) => s.ToLowerInvariant() switch
     {
-        Active or "在職" or "在職中" or "是" or "y" or "yes" or "1" or "true" or "正職" or "試用" or "試用期" or "留停" or "留職停薪" or "在籍" or "休職" or "休職中" or "在职" or "正式" or "试用" or "试用期" or "转正" or "재직" or "재직중" or "휴직" or "aktiv" or "actif" or "activo" or "current" or "probation" or "育嬰留停" or "on leave" or "loa" or "leave of absence" or "employed" => true,
+        Active or "在職" or "在職中" or "是" or "はい" or "có" or "y" or "yes" or "1" or "true" or "正職" or "試用" or "試用期" or "留停" or "留職停薪" or "在籍" or "休職" or "休職中" or "在职" or "正式" or "试用" or "试用期" or "转正" or "재직" or "재직중" or "휴직" or "aktiv" or "actif" or "activo" or "current" or "probation" or "育嬰留停" or "on leave" or "loa" or "leave of absence" or "employed" => true,
         Inactive or "離職" or "否" or "n" or "no" or "0" or "false" or "已離職" or "退職" or "退社" or "离职" or "已离职" or "퇴사" or "퇴직" or "inaktiv" or "ausgeschieden" or "inactif" or "sorti" or "inactivo" or "baja" or "former" or "deceased" or "離退" or "退休" or "資遣" or "terminated" or "resigned" or "retired" or "left" => false,
         _ => null,
     };

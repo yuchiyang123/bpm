@@ -9,8 +9,8 @@ public class RadioModule : ComponentModule
     public override string Type => "radio";
     public override bool Mappable => true;
     public override bool IsChoice => true;
-    public override string EmptyMessage => "請選擇";
-    public override string? Check(FormComponent c, JsonNode v) => (c.Options ?? []).Any(o => o.Value == v.ToString()) ? null : "選項不存在";
+    public override string EmptyMessage => L.T("請選擇");
+    public override string? Check(FormComponent c, JsonNode v) => (c.Options ?? []).Any(o => o.Value == v.ToString()) ? null : L.T("選項不存在");
     public override List<string> Possible(FormComponent c) => [.. (c.Options ?? []).Select(o => o.Value)];
     public override IEnumerable<(string, string)> CheckSetup(FormComponent c, string name) => Values.CheckOptions(c.Options, name);
 }
@@ -24,19 +24,19 @@ public class CheckboxGroupModule : ComponentModule
 {
     public override string Type => "checkboxgroup";
     public override bool IsChoice => true;
-    public override string EmptyMessage => "請選擇";
+    public override string EmptyMessage => L.T("請選擇");
 
     public override JsonNode? Normalize(FormComponent c, JsonNode? v, ValueSource source)
     {
         if (v is null) return null;
-        if (v is not JsonArray list) throw new FormatException("格式不對");
+        if (v is not JsonArray list) throw new FormatException(L.T("格式不對"));
         return new JsonArray([.. list.OfType<JsonValue>().Select(x => x.ToString()).Distinct().Select(x => (JsonNode)JsonValue.Create(x)!)]);
     }
 
     public override string? Check(FormComponent c, JsonNode v)
     {
         var picked = v.AsArray();
-        return picked.Any(p => (c.Options ?? []).All(o => o.Value != p!.ToString())) ? "選項不存在" : Values.CheckCount(c.Rules, picked.Count, "項");
+        return picked.Any(p => (c.Options ?? []).All(o => o.Value != p!.ToString())) ? L.T("選項不存在") : Values.CheckCount(c.Rules, picked.Count, L.T("項"));
     }
 
     public override IEnumerable<(string, string)> CheckSetup(FormComponent c, string name) => Values.CheckOptions(c.Options, name);
@@ -59,6 +59,6 @@ public class SwitchModule : ComponentModule
 public sealed class CheckboxModule : SwitchModule
 {
     public override string Type => "checkbox";
-    public override string EmptyMessage => "請勾選";
+    public override string EmptyMessage => L.T("請勾選");
     public override bool IsEmpty(JsonNode? v) => !Values.IsTrue(v);
 }

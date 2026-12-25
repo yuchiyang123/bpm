@@ -15,10 +15,10 @@ public class NumberModule : ComponentModule
     public override string? Check(FormComponent c, JsonNode v)
     {
         var n = Values.Decimal(v)!.Value;
-        if (c.Rules?.Min is { } lo && n < lo) return $"不能小於 {lo:0.####}";
-        if (c.Rules?.Max is { } hi && n > hi) return $"不能大於 {hi:0.####}";
+        if (c.Rules?.Min is { } lo && n < lo) return L.T($"不能小於 {lo:0.####}");
+        if (c.Rules?.Max is { } hi && n > hi) return L.T($"不能大於 {hi:0.####}");
         var decimals = Math.Clamp(c.Props?.Decimals ?? DefaultDecimals, 0, 12);
-        return decimal.Round(n, decimals) == n ? null : decimals == 0 ? "請填整數" : $"最多 {decimals} 位小數";
+        return decimal.Round(n, decimals) == n ? null : decimals == 0 ? L.T("請填整數") : L.T($"最多 {decimals} 位小數");
     }
 }
 

@@ -27,8 +27,8 @@ public sealed class AppException(int status, string message, IReadOnlyDictionary
     public IReadOnlyDictionary<string, string>? Errors { get; } = errors;
 
     /// <summary>一定要有的內容沒送來。</summary>
-    public static T Need<T>(T? value) where T : class => value ?? throw new AppException(400, "內容格式不對。");
-    public static AppException NotFound(string what) => new(404, $"找不到{what}");
+    public static T Need<T>(T? value) where T : class => value ?? throw new AppException(400, L.T("內容格式不對。"));
+    public static AppException NotFound(string what) => new(404, L.T($"找不到{what}"));
     public static AppException Forbidden(string message) => new(403, message);
     public static AppException Conflict(string message) => new(409, message);
     public static AppException Invalid(string message, IReadOnlyDictionary<string, string>? errors = null) => new(422, message, errors);

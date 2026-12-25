@@ -89,7 +89,7 @@ public sealed class Redaction
         data.Any(x => !Keys.Contains(x.Key) && x.Value is JsonArray list && list.OfType<JsonObject>().Any(o => Guid.TryParse(o["id"]?.ToString(), out var id) && id == file));
 
     private static readonly ConditionGroup Secret = new("AND", [new("條件", "=", "不公開")], null);
-    public const string HiddenReason = "沒有符合的出口。原因和你看不到的欄位有關，請找流程管理員或處理這一關的人。";
+    public static string HiddenReason => L.T("沒有符合的出口。原因和你看不到的欄位有關，請找流程管理員或處理這一關的人。");
 
     /// <summary>流程條件會寫出「金額 ≥ 50 萬」這類內容，用到隱藏欄位的都遮起來。</summary>
     public FlowView Flow(FlowSnapshot flow, FlowBinding binding)
@@ -109,6 +109,6 @@ public sealed class Redaction
     /// <param name="Messages">因為隱藏欄位而發的通知，不列出來。</param>
     public sealed record FlowView(FlowSnapshot Flow, HashSet<string> Secretive, HashSet<(string, string?)> Messages)
     {
-        public string? Reason(string? nodeId, string? reason) => reason is not null && nodeId is not null && Secretive.Contains(nodeId) ? HiddenReason : reason;
+        public string? Reason(string? nodeId, string? reason) => reason is not null && nodeId is not null && Secretive.Contains(nodeId) ? HiddenReason : L.Show(reason);
     }
 }

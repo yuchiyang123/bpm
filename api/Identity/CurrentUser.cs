@@ -39,7 +39,9 @@ public sealed class RoleDirectory(IConfiguration config)
     public IReadOnlySet<string> Ids => _ids ??= All.Select(r => r.Id).ToHashSet();
     private HashSet<string>? _ids;
 
-    public string NameOf(string? id) => Company.Approvers.All.FirstOrDefault(a => a.Id == id).Name ?? All.FirstOrDefault(r => r.Id == id)?.Name ?? id ?? "";
+    public string NameOf(string? id) => L.T(RawName(id));
+    /// <summary>沒翻譯的名稱，要存起來的時候用。</summary>
+    public string RawName(string? id) => Company.Approvers.All.FirstOrDefault(a => a.Id == id).Name ?? All.FirstOrDefault(r => r.Id == id)?.Name ?? id ?? "";
 
     /// <summary>從關卡名稱猜負責角色：取最長的相符關鍵字（「財務長簽核」是財務長，不是財務）。</summary>
     public string? Guess(string stageName) => All

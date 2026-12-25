@@ -6,13 +6,13 @@ namespace Bpm.Api.Components;
 public sealed class TableModule : ComponentModule
 {
     public override string Type => "table";
-    public override string EmptyMessage => "請至少填一列";
+    public override string EmptyMessage => L.T("請至少填一列");
 
     public override JsonNode? Normalize(FormComponent c, JsonNode? v, ValueSource source)
     {
         if (v is null) return null;
-        if (v is not JsonArray rows) throw new FormatException("格式不對");
-        if (rows.Count > 500) throw new FormatException("表格最多 500 列");
+        if (v is not JsonArray rows) throw new FormatException(L.T("格式不對"));
+        if (rows.Count > 500) throw new FormatException(L.T("表格最多 500 列"));
         var result = new JsonArray();
         foreach (var row in rows.OfType<JsonObject>())
         {
@@ -37,20 +37,20 @@ public sealed class TableModule : ComponentModule
             foreach (var col in c.Columns ?? [])
             {
                 var cell = rows[i]![col.Key];
-                if (col.Required && (cell is null || (col.Type == "checkbox" && !Values.IsTrue(cell)))) return $"第 {i + 1} 列「{col.Label}」必填";
-                if (col.Type == "select" && cell is not null && (col.Options ?? []).All(o => o.Value != cell.ToString())) return $"第 {i + 1} 列「{col.Label}」的選項不存在";
+                if (col.Required && (cell is null || (col.Type == "checkbox" && !Values.IsTrue(cell)))) return L.T($"第 {i + 1} 列「{col.Label}」必填");
+                if (col.Type == "select" && cell is not null && (col.Options ?? []).All(o => o.Value != cell.ToString())) return L.T($"第 {i + 1} 列「{col.Label}」的選項不存在");
             }
-        return Values.CheckCount(c.Rules, rows.Count, "列");
+        return Values.CheckCount(c.Rules, rows.Count, L.T("列"));
     }
 
     public override IEnumerable<(string, string)> CheckSetup(FormComponent c, string name)
     {
-        if (c.Columns is not { Count: > 0 }) yield return ("no-columns", $"表格「{name}」沒有欄位。");
+        if (c.Columns is not { Count: > 0 }) yield return ("no-columns", L.T($"表格「{name}」沒有欄位。"));
         foreach (var g in (c.Columns ?? []).GroupBy(x => x.Key))
         {
             var col = g.First();
-            if (g.Count() > 1 || !FormChecker.IsKey(g.Key)) yield return ("bad-column", $"表格「{name}」的欄位代號「{g.Key}」重複或格式不對。");
-            if (!ComponentTypes.Columns.Contains(col.Type)) yield return ("bad-column", $"表格「{name}」的欄位型別「{col.Type}」不支援。");
+            if (g.Count() > 1 || !FormChecker.IsKey(g.Key)) yield return ("bad-column", L.T($"表格「{name}」的欄位代號「{g.Key}」重複或格式不對。"));
+            if (!ComponentTypes.Columns.Contains(col.Type)) yield return ("bad-column", L.T($"表格「{name}」的欄位型別「{col.Type}」不支援。"));
             if (col.Type == "select") foreach (var x in Values.CheckOptions(col.Options, $"{name}／{col.Label}")) yield return x;
         }
     }

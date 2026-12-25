@@ -25,8 +25,11 @@ public sealed class BpmDb(DbContextOptions<BpmDb> options) : DbContext(options)
     public DbSet<LeaveRecord> LeaveRecords => Set<LeaveRecord>();
     public DbSet<ImportMapping> ImportMappings => Set<ImportMapping>();
 
+    public DbSet<Word> Words => Set<Word>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Word>().HasKey(w => new { w.Lang, w.Text });
         b.Entity<Employee>().HasIndex(e => e.UserId).IsUnique();
         b.Entity<Employee>().HasIndex(e => e.DelegateId);
         b.Entity<RosterDay>().HasKey(r => new { r.EmployeeId, r.Date });

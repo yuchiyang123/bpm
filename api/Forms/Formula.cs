@@ -27,11 +27,11 @@ public sealed class Formula
     {
         _s = s;
         _root = Sum();
-        if (Peek() != '\0') throw new FormatException($"看不懂「{_s[_i..]}」");
+        if (Peek() != '\0') throw new FormatException(L.T($"看不懂「{_s[_i..]}」"));
     }
 
     public static Formula Parse(string? s) =>
-        string.IsNullOrWhiteSpace(s) ? throw new FormatException("算式是空的") : s.Length > 500 ? throw new FormatException("算式太長") : new(s);
+        string.IsNullOrWhiteSpace(s) ? throw new FormatException(L.T("算式是空的")) : s.Length > 500 ? throw new FormatException(L.T("算式太長")) : new(s);
 
     public decimal? Evaluate(Func<string, decimal?> get)
     {
@@ -53,7 +53,7 @@ public sealed class Formula
 
     private Node Sum()
     {
-        if (++_depth > 40) throw new FormatException("括號太多層");
+        if (++_depth > 40) throw new FormatException(L.T("括號太多層"));
         var left = Product();
         while (Peek() is '+' or '-')
         {
@@ -92,20 +92,20 @@ public sealed class Formula
         if (Take('('))
         {
             var inner = Sum();
-            return Take(')') ? inner : throw new FormatException("少了右括號");
+            return Take(')') ? inner : throw new FormatException(L.T("少了右括號"));
         }
         var c = Peek();
         var start = _i;
         if (char.IsAsciiDigit(c) || c == '.')
         {
             while (_i < _s.Length && (char.IsAsciiDigit(_s[_i]) || _s[_i] == '.')) _i++;
-            return decimal.TryParse(_s[start.._i], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n) ? _ => n : throw new FormatException($"「{_s[start.._i]}」不是數字");
+            return decimal.TryParse(_s[start.._i], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n) ? _ => n : throw new FormatException(L.T($"「{_s[start.._i]}」不是數字"));
         }
-        if (!char.IsLetter(c) && c != '_') throw new FormatException(c == '\0' ? "算式還沒寫完" : $"看不懂「{c}」");
+        if (!char.IsLetter(c) && c != '_') throw new FormatException(c == '\0' ? L.T("算式還沒寫完") : L.T($"看不懂「{c}」"));
         while (_i < _s.Length && (char.IsLetterOrDigit(_s[_i]) || _s[_i] is '_' or '.')) _i++;
         var name = _s[start.._i];
         if (Peek() == '(' && Functions.TryGetValue(name, out var count)) return Call(name.ToUpperInvariant(), count.Min, count.Max);
-        if (name.Contains('.')) throw new FormatException($"表格欄位要用 SUM({name})");
+        if (name.Contains('.')) throw new FormatException(L.T($"表格欄位要用 SUM({name})"));
         Fields.Add(name);
         return g => g(name);
     }
@@ -117,17 +117,17 @@ public sealed class Formula
         {
             Peek();
             var end = _s.IndexOfAny([')', '）'], _i);
-            if (end < 0) throw new FormatException("少了右括號");
+            if (end < 0) throw new FormatException(L.T("少了右括號"));
             var column = _s[_i..end].Trim();
             _i = end + 1;
-            if (column.Count(x => x == '.') != 1) throw new FormatException("SUM 裡面要寫「表格.欄位」");
+            if (column.Count(x => x == '.') != 1) throw new FormatException(L.T("SUM 裡面要寫「表格.欄位」"));
             Fields.Add(column);
             return g => g(column);
         }
         var args = new List<Node>();
         do args.Add(Sum()); while (Take(','));
-        if (!Take(')')) throw new FormatException("少了右括號");
-        if (args.Count < min || args.Count > max) throw new FormatException($"{name} 的參數數量不對");
+        if (!Take(')')) throw new FormatException(L.T("少了右括號"));
+        if (args.Count < min || args.Count > max) throw new FormatException(L.T($"{name} 的參數數量不對"));
         return g =>
         {
             var v = args.Select(a => a(g)).ToList();

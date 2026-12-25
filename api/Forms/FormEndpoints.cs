@@ -26,14 +26,14 @@ public static class FormEndpoints
     {
         var g = app.MapGroup("/api/forms").AddEndpointFilter(async (ctx, next) =>
             ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsDesigner()
-                ? await next(ctx) : throw AppException.Forbidden("只有流程管理員可以設計表單。"));
+                ? await next(ctx) : throw AppException.Forbidden(L.T("只有流程管理員可以設計表單。")));
 
         g.MapGet("/", async (BpmDb db, CancellationToken ct) =>
         {
             var forms = await db.Forms.AsNoTracking().OrderByDescending(f => f.UpdatedAt)
                 .Select(f => new { f, Number = db.FormVersions.Where(v => v.Id == f.CurrentVersionId).Select(v => (int?)v.Number).FirstOrDefault(), Cases = db.Cases.Count(c => c.FormId == f.Id && c.Status != CaseStatus.Draft) })
                 .ToListAsync(ct);
-            return forms.Select(x => new FormSummary(x.f.Id, x.f.Name, x.f.Description, x.f.Category, Flow(x.f)?.FlowName, x.Number, Dirty(x.f), x.f.Archived, x.f.UpdatedAt, x.f.UpdatedBy, x.Cases));
+            return forms.Select(x => new FormSummary(x.f.Id, x.f.Name, x.f.Description, x.f.Category, Flow(x.f)?.FlowName, x.Number, Dirty(x.f), x.f.Archived, x.f.UpdatedAt, L.T(x.f.UpdatedBy), x.Cases));
         });
 
         g.MapPost("/", async (CreateForm body, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
@@ -104,11 +104,11 @@ public static class FormEndpoints
         {
             var form = await Find(db, id, ct);
             return Simulate(Json.Read<FormSchema>(form.SchemaJson), Json.Read<FlowBinding>(form.BindingJson),
-                Flow(form) ?? throw AppException.Invalid("還沒有選流程。"), AppException.Need(body.Values), roles, await CompanyData.LoadAsync(db, me.Id, body.Values, clock, ct));
+                Flow(form) ?? throw AppException.Invalid(L.T("還沒有選流程。")), AppException.Need(body.Values), roles, await CompanyData.LoadAsync(db, me.Id, body.Values, clock, ct));
         });
 
         app.MapGet("/api/flows", async (bool? refresh, FlowSource source, ICurrentUser me, CancellationToken ct) =>
-            me.IsDesigner() ? await source.ListAsync(refresh == true, ct) : throw AppException.Forbidden("只有流程管理員可以選流程。"));
+            me.IsDesigner() ? await source.ListAsync(refresh == true, ct) : throw AppException.Forbidden(L.T("只有流程管理員可以選流程。")));
 
         // 已發布、這個人可以申請的表單
         app.MapGet("/api/apply", async (BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
@@ -119,7 +119,7 @@ public static class FormEndpoints
                               where !f.Archived
                               orderby v.PublishedAt descending
                               select new { v, f.AccessJson }).ToListAsync(ct);
-            return list.Where(x => Json.Read<FormAccess>(x.AccessJson).CanApply(me, self)).Select(x => x.v).Select(v => new ApplyItem(v.FormId, v.Name, v.Description, v.Number, v.PublishedAt, Json.Read<FlowSnapshot>(v.FlowJson).FlowName));
+            return list.Where(x => Json.Read<FormAccess>(x.AccessJson).CanApply(me, self)).Select(x => x.v).Select(v => new ApplyItem(v.FormId, L.T(v.Name), L.T(v.Description), v.Number, v.PublishedAt, Json.Read<FlowSnapshot>(v.FlowJson).FlowName is { } flow ? L.T(flow) : null));
         });
 
         app.MapGet("/api/apply/{formId:int}", async (int formId, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
@@ -127,7 +127,7 @@ public static class FormEndpoints
             var v = await PublishedAsync(db, formId, await Access.LoadAsync(db, me, clock, ct), ct);
             var schema = Json.Read<FormSchema>(v.SchemaJson);
             // 申請人以後看不到的欄位，現在也不用知道有這一欄
-            return new ApplyForm(formId, v.Id, v.Number, v.Name, v.Description, new Redaction(schema, true, new HashSet<string>(), me.Roles).Schema(schema, []));
+            return new ApplyForm(formId, v.Id, v.Number, L.T(v.Name), L.T(v.Description), Translate.Form(new Redaction(schema, true, new HashSet<string>(), me.Roles).Schema(schema, [])));
         });
     }
 
@@ -138,7 +138,7 @@ public static class FormEndpoints
                          join v in db.FormVersions on f.CurrentVersionId equals v.Id
                          where f.Id == formId && !f.Archived
                          select new { v, f.AccessJson }).FirstOrDefaultAsync(ct);
-        return hit is not null && Json.Read<FormAccess>(hit.AccessJson).CanApply(access.Me, access.Self) ? hit.v : throw AppException.NotFound("可以申請的表單");
+        return hit is not null && Json.Read<FormAccess>(hit.AccessJson).CanApply(access.Me, access.Self) ? hit.v : throw AppException.NotFound(L.T("可以申請的表單"));
     }
 
     public static List<Issue> Issues(Form form, RoleDirectory roles, Features features) =>
@@ -147,7 +147,7 @@ public static class FormEndpoints
     public static async Task<FormVersion> Publish(BpmDb db, Form form, RoleDirectory roles, Features features, string by, DateTime now, CancellationToken ct)
     {
         var errors = Issues(form, roles, features).Where(i => i.Level == IssueLevel.Error).ToList();
-        if (errors.Count > 0) throw AppException.Invalid($"還有 {errors.Count} 個問題要先修好：{errors[0].Message}");
+        if (errors.Count > 0) throw AppException.Invalid(L.T($"還有 {errors.Count} 個問題要先修好：{errors[0].Message}"));
         var last = await db.FormVersions.Where(v => v.FormId == form.Id).MaxAsync(v => (int?)v.Number, ct) ?? 0;
         var version = new FormVersion
         {
@@ -183,7 +183,7 @@ public static class FormEndpoints
     public static Simulation Simulate(FormSchema schema, FlowBinding binding, FlowSnapshot flow, JsonObject values, RoleDirectory roles, CompanyData? company = null)
     {
         var graph = new FlowGraph(flow);
-        if (graph.Start is null) throw AppException.Invalid("流程沒有開始節點。");
+        if (graph.Start is null) throw AppException.Invalid(L.T("流程沒有開始節點。"));
         var runtime = new FlowRuntime(graph, PolicyFor(schema, binding));
 
         // 和真的送件一樣：先只有申請人的值，每過一關才多出那一關填的值
@@ -199,8 +199,8 @@ public static class FormEndpoints
         var entered = runtime.Events.Where(e => e.Type == FlowEventType.Entered).Select(e => e.NodeId).ToList();
         var steps = entered.Select((id, i) => new SimulatedNode(id, graph.Nodes[id].StageName, i, runtime.Nodes[id].State,
             binding.Stages.GetValueOrDefault(id) is { Mode: not StageMode.Auto } s && runtime.Events.Any(e => e.NodeId == id && e.Type == FlowEventType.Waiting) ? roles.NameOf(s.RoleId) : null,
-            runtime.Nodes[id].Reason, [.. runtime.Events.Where(e => e.NodeId == id && e.Type == FlowEventType.Rule)])).ToList();
-        return new(steps, [.. runtime.TakenEdges.Order()], runtime.Status, runtime.StuckReason);
+            L.Show(runtime.Nodes[id].Reason), [.. runtime.Events.Where(e => e.NodeId == id && e.Type == FlowEventType.Rule)])).ToList();
+        return new(steps, [.. runtime.TakenEdges.Order()], runtime.Status, L.Show(runtime.StuckReason));
     }
 
     public static FlowPolicy PolicyFor(FormSchema schema, FlowBinding binding)
@@ -210,7 +210,7 @@ public static class FormEndpoints
             binding.FieldMap.Where(m => owners.ContainsKey(m.Value)).ToDictionary(m => m.Key, m => (IReadOnlyCollection<string>)owners[m.Value]));
     }
 
-    private static async Task<Form> Find(BpmDb db, int id, CancellationToken ct) => await db.Forms.FindAsync([id], ct) ?? throw AppException.NotFound("這份表單");
+    private static async Task<Form> Find(BpmDb db, int id, CancellationToken ct) => await db.Forms.FindAsync([id], ct) ?? throw AppException.NotFound(L.T("這份表單"));
 
     private static FlowSnapshot? Flow(Form f) => f.FlowJson is null ? null : Json.Read<FlowSnapshot>(f.FlowJson);
 
@@ -228,7 +228,7 @@ public static class FormEndpoints
 
     private static void Expect(Form form, int revision)
     {
-        if (form.Revision != revision) throw AppException.Conflict("這份表單在別的視窗改過了，請重新整理再改。");
+        if (form.Revision != revision) throw AppException.Conflict(L.T("這份表單在別的視窗改過了，請重新整理再改。"));
     }
 
     private static async Task Touch(BpmDb db, Form form, ICurrentUser me, TimeProvider clock, CancellationToken ct)
@@ -237,15 +237,15 @@ public static class FormEndpoints
         form.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         form.UpdatedBy = me.Name;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { throw AppException.Conflict("這份表單在別的視窗改過了，請重新整理再改。"); }
+        catch (DbUpdateConcurrencyException) { throw AppException.Conflict(L.T("這份表單在別的視窗改過了，請重新整理再改。")); }
     }
 
-    private static string CleanName(string? name) => name?.Trim() is { Length: > 0 } n ? n[..Math.Min(n.Length, 100)] : "未命名表單";
+    private static string CleanName(string? name) => name?.Trim() is { Length: > 0 } n ? n[..Math.Min(n.Length, 100)] : L.T("未命名表單");
     private static string Clip(string? s) => s is null ? "" : s[..Math.Min(s.Length, 500)];
 
     private static FlowBinding Guard(FlowBinding? b)
     {
-        if (b?.FieldMap is null || b.Stages is null || b.FieldMap.Values.Any(v => v is null) || b.Stages.Values.Any(s => s is null)) throw AppException.Invalid("流程對應的內容不對。");
+        if (b?.FieldMap is null || b.Stages is null || b.FieldMap.Values.Any(v => v is null) || b.Stages.Values.Any(s => s is null)) throw AppException.Invalid(L.T("流程對應的內容不對。"));
         return b;
     }
 
@@ -253,7 +253,7 @@ public static class FormEndpoints
     {
         foreach (var x in new[] { a.Apply, a.Watch }.OfType<Audience>())
             if (x.Roles is null || x.Departments is null || x.People is null || x.Roles.Count + x.Departments.Count + x.People.Count > 500 || x.People.Any(p => p is null || string.IsNullOrEmpty(p.Id)))
-                throw AppException.Invalid("表單權限的內容不對。");
+                throw AppException.Invalid(L.T("表單權限的內容不對。"));
         return a;
     }
 
@@ -261,12 +261,12 @@ public static class FormEndpoints
     private static FormSchema Guard(FormSchema? schema)
     {
         static bool Whole(List<FormComponent>? list) => list is not null && list.All(c => c is { Id: not null, Type: not null, Key: not null, Label: not null, Readers: null or { Stages: not null, Roles: not null } } && (c.Slots ?? []).All(Whole));
-        if (schema is null || !Whole(schema.Components)) throw AppException.Invalid("表單的內容不完整。");
+        if (schema is null || !Whole(schema.Components)) throw AppException.Invalid(L.T("表單的內容不完整。"));
         var all = schema.All().ToList();
-        if (all.Count > 500) throw AppException.Invalid("一份表單最多 500 個元件。");
-        if (all.Any(c => !ComponentTypes.IsKnown(c.Type))) throw AppException.Invalid("表單裡有不認得的元件類型。");
-        if (all.Any(c => c.Id.Length == 0) || all.Select(c => c.Id).Distinct().Count() != all.Count) throw AppException.Invalid("元件的 id 空白或重複。");
-        if (all.Any(c => c.Slots is { Count: > 0 } && !ComponentTypes.IsContainer(c.Type))) throw AppException.Invalid("只有區塊和分欄可以放其他元件。");
+        if (all.Count > 500) throw AppException.Invalid(L.T("一份表單最多 500 個元件。"));
+        if (all.Any(c => !ComponentTypes.IsKnown(c.Type))) throw AppException.Invalid(L.T("表單裡有不認得的元件類型。"));
+        if (all.Any(c => c.Id.Length == 0) || all.Select(c => c.Id).Distinct().Count() != all.Count) throw AppException.Invalid(L.T("元件的 id 空白或重複。"));
+        if (all.Any(c => c.Slots is { Count: > 0 } && !ComponentTypes.IsContainer(c.Type))) throw AppException.Invalid(L.T("只有區塊和分欄可以放其他元件。"));
         foreach (var c in all) c.Width = Math.Clamp(c.Width, 1, 12);
         return schema;
     }

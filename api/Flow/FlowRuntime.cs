@@ -60,8 +60,8 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
 
     public void Start(IReadOnlyDictionary<string, string> data)
     {
-        if (Nodes.Count > 0) throw new InvalidOperationException("流程已經開始");
-        var start = graph.Start ?? throw new InvalidOperationException("流程沒有開始節點");
+        if (Nodes.Count > 0) throw new InvalidOperationException(L.T("流程已經開始"));
+        var start = graph.Start ?? throw new InvalidOperationException(L.T("流程沒有開始節點"));
         Use(data);
         Arrive(start.Id);
         Advance();
@@ -71,7 +71,7 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
     public void Complete(string nodeId, IReadOnlyDictionary<string, string> data)
     {
         if (!Nodes.TryGetValue(nodeId, out var n) || n.State != NodeState.Waiting)
-            throw new InvalidOperationException("這一關目前不需要處理");
+            throw new InvalidOperationException(L.T("這一關目前不需要處理"));
         Use(data);
         Events.Add(new(FlowEventType.Completed, nodeId));
         Leave(nodeId);
@@ -82,7 +82,7 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
     public void Reopen(string nodeId)
     {
         if (!Nodes.TryGetValue(nodeId, out var n) || n.State != NodeState.Stuck)
-            throw new InvalidOperationException("這一關沒有卡住");
+            throw new InvalidOperationException(L.T("這一關沒有卡住"));
         n.State = NodeState.Waiting;
         n.Reason = null;
     }
@@ -175,15 +175,16 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
         TakenEdges.UnionWith(passed);
 
         if (passed.Count == 0)
-            Stick(nodeId, outgoing.Count == 0 ? $"「{node.StageName}」沒有畫出口，走不到結束。" : DescribeStuck(node, outgoing));
+            Stick(nodeId, () => outgoing.Count == 0 ? L.T($"「{node.StageName}」沒有畫出口，走不到結束。") : DescribeStuck(node, outgoing));
         else if (passed.All(i => Nodes.TryGetValue(graph.Edge(i).TargetNodeId, out var t) && t.State == NodeState.Done))
-            Stick(nodeId, $"「{node.StageName}」的出口都回到已經走過的關卡（{string.Join("、", passed.Select(i => graph.Nodes[graph.Edge(i).TargetNodeId].StageName))}），每一關只會啟動一次。");
+            Stick(nodeId, () => L.T($"「{node.StageName}」的出口都回到已經走過的關卡（{string.Join(L.T("、"), passed.Select(i => graph.Nodes[graph.Edge(i).TargetNodeId].StageName))}），每一關只會啟動一次。"));
         else
             foreach (var i in passed) Arrive(graph.Edge(i).TargetNodeId);
     }
 
-    private void Stick(string nodeId, string reason)
+    private void Stick(string nodeId, Func<string> why)
     {
+        var reason = L.Keep(why); // 會存進案件，之後每個人用自己的語系看
         Nodes[nodeId].State = NodeState.Stuck;
         Nodes[nodeId].Reason = reason;
         Events.Add(new(FlowEventType.Stuck, nodeId, reason));
@@ -192,9 +193,9 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
     private string DescribeStuck(FlowNode node, List<int> outgoing)
     {
         var fields = outgoing.SelectMany(i => Conditions.Leaves(graph.Edge(i).Condition)).Select(l => l.Field).Distinct();
-        var actual = string.Join("、", fields.Select(f => $"{f} = {Conditions.Show(_get(f))}"));
-        var wanted = string.Join("；", outgoing.Select(i => $"到「{graph.Nodes[graph.Edge(i).TargetNodeId].StageName}」需要 {Conditions.Describe(graph.Edge(i).Condition)}"));
-        return $"「{node.StageName}」沒有任何出口成立。目前 {actual}。{wanted}。";
+        var actual = string.Join(L.T("、"), fields.Select(f => $"{f} = {Conditions.Show(_get(f))}"));
+        var wanted = string.Join(L.T("；"), outgoing.Select(i => L.T($"到「{graph.Nodes[graph.Edge(i).TargetNodeId].StageName}」需要 {Conditions.Describe(graph.Edge(i).Condition)}")));
+        return L.T($"「{node.StageName}」沒有任何出口成立。目前 {actual}。{wanted}。");
     }
 
     private bool UsesOwnField(FlowRule rule, string nodeId) =>

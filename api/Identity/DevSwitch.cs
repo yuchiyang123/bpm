@@ -37,7 +37,7 @@ public static class DevSwitch
         services.AddScoped<ICurrentUser, HeaderCurrentUser>();
     }
 
-    public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", () => Users);
+    public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", () => Users.Select(u => u with { Title = L.T(u.Title) }));
 
     private sealed class HeaderCurrentUser(IHttpContextAccessor http) : ICurrentUser
     {

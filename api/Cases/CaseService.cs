@@ -24,7 +24,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
                            join v in db.FormVersions on f.CurrentVersionId equals v.Id
                            where f.Id == formId && !f.Archived
                            select new { v, f.AccessJson }).FirstOrDefaultAsync(ct);
-        if (found is null || !Json.Read<FormAccess>(found.AccessJson).CanApply(me, (await AccessAsync(ct)).Self)) throw AppException.NotFound("可以申請的表單");
+        if (found is null || !Json.Read<FormAccess>(found.AccessJson).CanApply(me, (await AccessAsync(ct)).Self)) throw AppException.NotFound(L.T("可以申請的表單"));
         var version = found.v;
         var now = Now;
         // 檢查額度到存檔之間不能有別的寫入，所以整段包在同一個交易裡（SQLite 一次只有一個寫入者）
@@ -46,24 +46,24 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     public async Task SaveDraftAsync(int id, JsonObject values, bool submit, CancellationToken ct)
     {
         var item = await LoadAsync(id, ct);
-        if (item.ApplicantId != me.Id) throw AppException.NotFound("這個案件");
-        if (item.Status != CaseStatus.Draft) throw AppException.Conflict("這個案件已經送出了。");
+        if (item.ApplicantId != me.Id) throw AppException.NotFound(L.T("這個案件"));
+        if (item.Status != CaseStatus.Draft) throw AppException.Conflict(L.T("這個案件已經送出了。"));
         // 存草稿之後才被收回權限的，草稿留著但不能送
         if (submit && !Json.Read<FormAccess>(await db.Forms.Where(f => f.Id == item.FormId).Select(f => f.AccessJson).FirstAsync(ct)).CanApply(me, _access!.Self))
-            throw AppException.Forbidden("你現在沒有權限申請這張表單。");
+            throw AppException.Forbidden(L.T("你現在沒有權限申請這張表單。"));
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await FillDraftAsync(item, values, submit, ct);
-        await SaveOrConflictAsync(item, "這份草稿在別的視窗改過了，請重新整理。", ct);
+        await SaveOrConflictAsync(item, L.T("這份草稿在別的視窗改過了，請重新整理。"), ct);
         await AttachFilesAsync(item, ct);
         await tx.CommitAsync(ct);
     }
 
     public async Task DeleteDraftAsync(int id, CancellationToken ct)
     {
-        var item = await db.Cases.FirstOrDefaultAsync(c => c.Id == id && c.ApplicantId == me.Id, ct) ?? throw AppException.NotFound("這份草稿");
-        if (item.Status != CaseStatus.Draft) throw AppException.Conflict("已經送出的案件不能刪除，可以撤回。");
+        var item = await db.Cases.FirstOrDefaultAsync(c => c.Id == id && c.ApplicantId == me.Id, ct) ?? throw AppException.NotFound(L.T("這份草稿"));
+        if (item.Status != CaseStatus.Draft) throw AppException.Conflict(L.T("已經送出的案件不能刪除，可以撤回。"));
         db.Cases.Remove(item);
-        await SaveOrConflictAsync(null, "這份草稿剛剛被更新過，請重新整理。", ct);
+        await SaveOrConflictAsync(null, L.T("這份草稿剛剛被更新過，請重新整理。"), ct);
     }
 
     public async Task CompleteAsync(int id, string nodeId, JsonObject values, CancellationToken ct)
@@ -75,8 +75,8 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             var item = await LoadAsync(id, ct);
             var node = item.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
             await RequireHandlerAsync(item, node, ct);
-            if (item.Status == CaseStatus.Withdrawn) throw AppException.Conflict("申請人已經撤回這個案件。");
-            if (node!.State != NodeState.Waiting) throw AppException.Conflict(node.CompletedBy is { } by ? $"「{node.Name}」已經由{by}處理完了。" : $"「{node.Name}」目前不需要處理。");
+            if (item.Status == CaseStatus.Withdrawn) throw AppException.Conflict(L.T("申請人已經撤回這個案件。"));
+            if (node!.State != NodeState.Waiting) throw AppException.Conflict(node.CompletedBy is { } by ? L.T($"「{node.Name}」已經由{L.Show(by)}處理完了。") : L.T($"「{node.Name}」目前不需要處理。"));
 
             var v = Unpack(item.FormVersion);
             var company = await CompanyData.LoadAsync(db, item.ApplicantId, values, clock, ct, item.Id);
@@ -105,26 +105,26 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         var item = await LoadAsync(id, ct);
         var node = item.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
         await RequireHandlerAsync(item, node, ct);
-        if (item.Status == CaseStatus.Withdrawn || node!.State != NodeState.Stuck) throw AppException.Conflict("這一關沒有卡住。");
+        if (item.Status == CaseStatus.Withdrawn || node!.State != NodeState.Stuck) throw AppException.Conflict(L.T("這一關沒有卡住。"));
         var v = Unpack(item.FormVersion);
-        if (v.Binding.Stages.GetValueOrDefault(nodeId) is not { Mode: not StageMode.Auto }) throw AppException.Conflict("這一關沒有人工步驟，不能重填。請申請人撤回後重新送件。");
+        if (v.Binding.Stages.GetValueOrDefault(nodeId) is not { Mode: not StageMode.Auto }) throw AppException.Conflict(L.T("這一關沒有人工步驟，不能重填。請申請人撤回後重新送件。"));
         var runtime = Restore(item, v);
         runtime.Reopen(nodeId);
         AddEvent(item, CaseEventType.Reopened, nodeId, node.Name, null);
         Record(item, v, runtime, null, await CompanyData.LoadAsync(db, item.ApplicantId, null, clock, ct));
-        await SaveOrConflictAsync(item, "這個案件剛剛被別人更新了，請重新整理。", ct);
+        await SaveOrConflictAsync(item, L.T("這個案件剛剛被別人更新了，請重新整理。"), ct);
     }
 
     public async Task WithdrawAsync(int id, CancellationToken ct)
     {
         var item = await LoadAsync(id, ct);
-        if (item.ApplicantId != me.Id) throw AppException.Forbidden("只有申請人可以撤回案件。");
-        if (item.Status is not (CaseStatus.Running or CaseStatus.Stuck)) throw AppException.Conflict("這個案件現在不能撤回。");
+        if (item.ApplicantId != me.Id) throw AppException.Forbidden(L.T("只有申請人可以撤回案件。"));
+        if (item.Status is not (CaseStatus.Running or CaseStatus.Stuck)) throw AppException.Conflict(L.T("這個案件現在不能撤回。"));
         item.Status = CaseStatus.Withdrawn;
         item.FinishedAt = Now;
         AddEvent(item, CaseEventType.Withdrawn, null, null, null);
         await LeaveService.SettleAsync(db, item, Json.Read<FlowBinding>(item.FormVersion.BindingJson).Leave, ct);
-        await SaveOrConflictAsync(item, "這個案件剛剛被別人更新了，請重新整理再撤回。", ct);
+        await SaveOrConflictAsync(item, L.T("這個案件剛剛被別人更新了，請重新整理再撤回。"), ct);
     }
 
     private sealed record Definition(FormSchema Schema, FlowBinding Binding, FlowGraph Graph);
@@ -133,13 +133,13 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         new(Json.Read<FormSchema>(v.SchemaJson), Json.Read<FlowBinding>(v.BindingJson), new(Json.Read<FlowSnapshot>(v.FlowJson)));
 
     private async Task<Case> LoadAsync(int id, CancellationToken ct) =>
-        await (await AccessAsync(ct)).Visible(db.Cases.Include(c => c.FormVersion).Include(c => c.Nodes)).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw AppException.NotFound("這個案件");
+        await (await AccessAsync(ct)).Visible(db.Cases.Include(c => c.FormVersion).Include(c => c.Nodes)).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw AppException.NotFound(L.T("這個案件"));
 
     private async Task RequireHandlerAsync(Case item, CaseNode? node, CancellationToken ct)
     {
-        if (node is null) throw AppException.Conflict("案件還沒走到這一關。");
+        if (node is null) throw AppException.Conflict(L.T("案件還沒走到這一關。"));
         if (!(await AccessAsync(ct)).CanHandle(item.ApplicantId, node))
-            throw AppException.Forbidden($"「{node.Name}」由{node.AssigneeName ?? roles.NameOf(node.RoleId)}負責，你不能處理。");
+            throw AppException.Forbidden(L.T($"「{node.Name}」由{node.AssigneeName ?? roles.NameOf(node.RoleId)}負責，你不能處理。"));
     }
 
     /// <summary>整理申請人填的值；submit 時一併檢查、保留額度並開始流程。</summary>
@@ -148,7 +148,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         var v = Unpack(item.FormVersion);
         var company = await CompanyData.LoadAsync(db, me.Id, values, clock, ct, item.Id);
         if (submit && features.Missing(v.Schema, v.Binding).Select(m => m.Feature).FirstOrDefault() is { } missing)
-            throw AppException.Forbidden($"這張表單用到「{Features.NameOf(missing)}」，目前沒有開通，不能提出新的申請。");
+            throw AppException.Forbidden(L.T($"這張表單用到「{Features.NameOf(missing)}」，目前沒有開通，不能提出新的申請。"));
 
         var result = FormValues.Apply(v.Schema, [], values, null, await FileFinderAsync(values, item.Id, ct), submit, company);
         item.DataJson = Json.Write(result.Data);
@@ -160,7 +160,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         if (v.Binding.Leave is { } leave) await LeaveService.SubmitAsync(db, item, leave, result.Data, company, result.Errors, ct);
         ThrowIfInvalid(result);
         if (company.Managers.Count == 0 && v.Binding.Stages.Values.Any(s => s.Mode != StageMode.Auto && Approvers.IsManager(s.RoleId)))
-            throw AppException.Invalid(company.Applicant is null ? "你還沒有員工資料，找不到直屬主管。請人資先建立。" : "你的員工資料沒有設定直屬主管，請人資補上後再送出。");
+            throw AppException.Invalid(company.Applicant is null ? L.T("你還沒有員工資料，找不到直屬主管。請人資先建立。") : L.T("你的員工資料沒有設定直屬主管，請人資補上後再送出。"));
 
         item.SubmittedAt = Now;
         item.ApplicantRolesJson = Json.Write(me.Roles.Order());
@@ -240,7 +240,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             var at = item.Nodes.First(n => n.NodeId == e.NodeId);
             if (t == CaseEventType.Completed) ev.ActorName = at.CompletedBy ?? me.Name;
             if (t is CaseEventType.Waiting or CaseEventType.Completed)
-                ev.RoleName = at.AssigneeName is { } who ? $"{who}（{(Approvers.IsManager(at.RoleId) ? "主管" : roles.NameOf(at.RoleId))}）" : roles.NameOf(v.Binding.Stages.GetValueOrDefault(e.NodeId)?.RoleId);
+                ev.RoleName = at.AssigneeName is { } who ? L.Keep(() => L.T($"{who}（{(Approvers.IsManager(at.RoleId) ? L.T("主管") : roles.NameOf(at.RoleId))}）")) : roles.RawName(v.Binding.Stages.GetValueOrDefault(e.NodeId)?.RoleId);
         }
 
         item.TakenEdgesJson = Json.Write(runtime.TakenEdges.Order());
@@ -261,7 +261,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
 
     private static void ThrowIfInvalid(FormResult r)
     {
-        if (r.Errors.Count > 0) throw AppException.Invalid($"有 {r.Errors.Count} 個欄位需要修改。", r.Errors);
+        if (r.Errors.Count > 0) throw AppException.Invalid(L.T($"有 {r.Errors.Count} 個欄位需要修改。"), r.Errors);
     }
 
     private async Task SaveOrConflictAsync(Case? item, string message, CancellationToken ct)

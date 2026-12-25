@@ -37,7 +37,7 @@ public static partial class RosterGrid
             var headers = left.Select(c =>
             {
                 var above = sheet.Take(at + 1).Select(r => c < r.Cells.Length ? Cleaner.Text(r.Cells[c]) : "").Where(t => t.Length > 0).Reverse().ToList();
-                var name = above.FirstOrDefault(known) ?? above.FirstOrDefault(t => MonthOf(t) is null) ?? $"第 {c + 1} 欄";
+                var name = above.FirstOrDefault(known) ?? above.FirstOrDefault(t => MonthOf(t) is null) ?? L.T($"第 {c + 1} 欄");
                 return used.Add(name) ? name : $"{name} ({c + 1})";
             }).ToList();
             var rows = new List<SheetRow> { new(sheet[at].Number, [.. headers, Date, Shift]) };
@@ -50,7 +50,7 @@ public static partial class RosterGrid
                 var who = left.Select(At).ToArray();
                 for (var i = 0; i < days.Count; i++)
                     if (plan[i].Length > 0) rows.Add(new(r.Number, [.. who, start is null ? "?" : On(start.Value, days, i).ToString("yyyy-MM-dd"), plan[i]]));
-                if (rows.Count > SheetReader.MaxRows * 2) throw AppException.Invalid("這份班表太大，請拆成幾個檔案。");
+                if (rows.Count > SheetReader.MaxRows * 2) throw AppException.Invalid(L.T("這份班表太大，請拆成幾個檔案。"));
             }
             return new(at, rows, start, start is null);
         }

@@ -23,7 +23,7 @@ public static class CalcEndpoints
         var notes = r.Notes;
         if (body.NodeId is null) foreach (var (key, text) in LeaveService.Hints(schema, binding.Leave, r.Data, company)) notes[key] = text;
         var calculated = schema.All().Where(c => Calculator.IsCalculated(c) && c.FilledByStage(body.NodeId)).Select(c => c.Key).Distinct();
-        return new CalcResponse(calculated.ToDictionary(k => k, k => r.Data[k]?.DeepClone()), notes, r.Parts);
+        return new CalcResponse(calculated.ToDictionary(k => k, k => r.Data[k]?.DeepClone()), notes, r.Parts.ToDictionary(p => p.Key, p => Translate.Days(p.Value)));
     });
 
     private static async Task<(FormSchema, FlowBinding, JsonObject, string)> SourceAsync(CalcRequest body, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct)
@@ -31,16 +31,16 @@ public static class CalcEndpoints
         if (body.CaseId is { } caseId)
         {
             var access = await Access.LoadAsync(db, me, clock, ct);
-            var c = await access.Visible(db.Cases.AsNoTracking().Include(x => x.FormVersion).Include(x => x.Nodes)).FirstOrDefaultAsync(x => x.Id == caseId, ct) ?? throw AppException.NotFound("這個案件");
+            var c = await access.Visible(db.Cases.AsNoTracking().Include(x => x.FormVersion).Include(x => x.Nodes)).FirstOrDefaultAsync(x => x.Id == caseId, ct) ?? throw AppException.NotFound(L.T("這個案件"));
             var node = c.Nodes.FirstOrDefault(n => n.NodeId == body.NodeId);
             if (body.NodeId is null ? c.ApplicantId != me.Id || c.Status != CaseStatus.Draft : node is null || !access.CanHandle(c.ApplicantId, node))
-                throw AppException.Forbidden("現在不是由你填寫。");
+                throw AppException.Forbidden(L.T("現在不是由你填寫。"));
             return (Json.Read<FormSchema>(c.FormVersion.SchemaJson), Json.Read<FlowBinding>(c.FormVersion.BindingJson), body.NodeId is null ? [] : Json.Read<JsonObject>(c.DataJson), c.ApplicantId);
         }
         if (body.DraftId is { } draftId)
         {
-            if (!me.IsDesigner()) throw AppException.Forbidden("只有流程管理員可以設計表單。");
-            var f = await db.Forms.AsNoTracking().FirstOrDefaultAsync(x => x.Id == draftId, ct) ?? throw AppException.NotFound("這份表單");
+            if (!me.IsDesigner()) throw AppException.Forbidden(L.T("只有流程管理員可以設計表單。"));
+            var f = await db.Forms.AsNoTracking().FirstOrDefaultAsync(x => x.Id == draftId, ct) ?? throw AppException.NotFound(L.T("這份表單"));
             return (Json.Read<FormSchema>(f.SchemaJson), Json.Read<FlowBinding>(f.BindingJson), [], me.Id);
         }
         var v = await FormEndpoints.PublishedAsync(db, body.FormId ?? 0, await Access.LoadAsync(db, me, clock, ct), ct);

@@ -59,14 +59,14 @@ public static class Conditions
     /// <summary>給人看的條件，例如「申請金額 ≥ 500000 且 幣別 ≠ TWD」。</summary>
     public static string Describe(ConditionGroup? group)
     {
-        if (group is null) return "無條件";
+        if (group is null) return L.T("無條件");
         var parts = (group.Leaves ?? []).Select(l => $"{l.Field} {Symbol(l.Op)} {Show(l.Value)}")
             .Concat((group.Groups ?? []).Select(g => (g.Leaves?.Count ?? 0) + (g.Groups?.Count ?? 0) > 1 ? $"（{Describe(g)}）" : Describe(g)))
             .ToList();
-        return parts.Count == 0 ? "無條件" : string.Join(group.Operator == "AND" ? " 且 " : " 或 ", parts);
+        return parts.Count == 0 ? L.T("無條件") : string.Join(group.Operator == "AND" ? L.T(" 且 ") : L.T(" 或 "), parts);
     }
 
-    public static string Show(string value) => value.Length == 0 ? "（空白）" : value;
+    public static string Show(string value) => value.Length == 0 ? L.T("（空白）") : value;
 
     private static string Symbol(string op) => op switch { "!=" => "≠", ">=" => "≥", "<=" => "≤", _ => op };
 }

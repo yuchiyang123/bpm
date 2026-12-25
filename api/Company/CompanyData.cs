@@ -51,7 +51,7 @@ public sealed partial class CompanyData
 
     public IEnumerable<LeaveRecord> Cancellable => Records.Where(r => r is { State: LeaveState.Approved, CancelCaseId: null });
 
-    public static string Describe(LeaveRecord r) => $"{r.TypeName} {Span(r.From, r.To)}（{r.Days:0.##} 天）";
+    public static string Describe(LeaveRecord r) => L.T($"{r.TypeName} {Span(r.From, r.To)}（{r.Days:0.##} 天）");
     public static string Span(string from, string to) => from[..10] == to[..10] ? $"{Short(from)}～{to[11..]}" : $"{Short(from)}～{Short(to)}";
     private static string Short(string s) => $"{int.Parse(s[..4])}/{int.Parse(s[5..7])}/{int.Parse(s[8..10])} {s[11..]}";
 
@@ -67,18 +67,18 @@ public sealed partial class CompanyData
     public string? Basis(LeaveType type)
     {
         if (type.Grant == GrantRule.Manual || Applicant is null) return null;
-        if (Applicant.SeniorityStart is not { } start) return "沒有到職日，算不出天數";
-        if (start > Today) return $"{start:yyyy/M/d} 到職";
+        if (Applicant.SeniorityStart is not { } start) return L.T("沒有到職日，算不出天數");
+        if (start > Today) return L.T($"{start:yyyy/M/d} 到職");
         var months = AnnualLeave.Months(start, Today);
         var next = GrantsOf(type.Id).Where(g => g.Id == 0 && g.ValidFrom > Today).OrderBy(g => g.ValidFrom).FirstOrDefault();
-        return $"年資{AnnualLeave.Length(months)}{(next is null ? "" : $"，下次 {next.ValidFrom:yyyy/M/d} 給 {ShowDays(next.Minutes)}")}{(PartTime is { } p ? $"。每週 {Applicant.WeeklyHours:0.##} 小時，按比例給 {p * 100:0.#}%" : "")}";
+        return L.T($"年資{AnnualLeave.Length(months)}{(next is null ? "" : L.T($"，下次 {next.ValidFrom:yyyy/M/d} 給 {ShowDays(next.Minutes)}"))}{(PartTime is { } p ? L.T($"。每週 {Applicant.WeeklyHours:0.##} 小時，按比例給 {p * 100:0.#}%") : "")}");
     }
 
     /// <summary>還沒用完、最快到期的那一筆。</summary>
     public string? Expiring(LeaveType type) => LeaveBalance.Settle(GrantsOf(type.Id), Uses(type.Id)).Grants
-        .Where(g => g.Left > 0 && g.Grant.ValidFrom <= Today && Today <= g.Grant.ValidTo).Select(g => $"{ShowDays(g.Left)}到 {g.Grant.ValidTo:yyyy/M/d}").FirstOrDefault();
+        .Where(g => g.Left > 0 && g.Grant.ValidFrom <= Today && Today <= g.Grant.ValidTo).Select(g => L.T($"{ShowDays(g.Left)}到 {g.Grant.ValidTo:yyyy/M/d}")).FirstOrDefault();
 
-    public string ShowDays(int minutes) => $"{Math.Round((decimal)minutes / Schedule.StandardMinutes, 2):0.##} 天";
+    public string ShowDays(int minutes) => L.T($"{Math.Round((decimal)minutes / Schedule.StandardMinutes, 2):0.##} 天");
 
     /// <param name="values">送來的值：裡面提到的員工和日期決定要讀哪些資料。</param>
     /// <param name="left">離職的人也要讀，離職結算才用。</param>

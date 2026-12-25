@@ -25,7 +25,7 @@ public static class SheetReader
         {
             ".csv" or ".txt" or ".tsv" => [new("", Csv(Decode(bytes, words)))],
             ".xlsx" or ".xls" => Excel(bytes),
-            _ => throw AppException.Invalid("只能匯入 Excel（xlsx、xls）或 CSV。"),
+            _ => throw AppException.Invalid(L.T("只能匯入 Excel（xlsx、xls）或 CSV。")),
         };
         foreach (var (_, rows) in sheets)
             while (rows.Count > 0 && rows[^1].All(string.IsNullOrWhiteSpace)) rows.RemoveAt(rows.Count - 1);
@@ -80,7 +80,7 @@ public static class SheetReader
             // xlsx 是壓縮檔，先看解開有多大，避免小檔案撐爆記憶體
             if (bytes is [0x50, 0x4B, ..])
                 using (var zip = new ZipArchive(new MemoryStream(bytes)))
-                    if (zip.Entries.Sum(e => e.Length) > 200L * 1024 * 1024) throw AppException.Invalid("這個 Excel 內容太大，請拆成幾個檔案。");
+                    if (zip.Entries.Sum(e => e.Length) > 200L * 1024 * 1024) throw AppException.Invalid(L.T("這個 Excel 內容太大，請拆成幾個檔案。"));
             using var reader = ExcelReaderFactory.CreateReader(new MemoryStream(bytes));
             var sheets = new List<Sheet>();
             do
@@ -95,12 +95,12 @@ public static class SheetReader
             } while (sheets.Count < MaxSheets && reader.NextResult());
             return sheets;
         }
-        catch (Exception e) when (e is not AppException) { throw AppException.Invalid("打不開這個 Excel，可能有密碼或檔案壞了。"); }
+        catch (Exception e) when (e is not AppException) { throw AppException.Invalid(L.T("打不開這個 Excel，可能有密碼或檔案壞了。")); }
     }
 
     private static void Add(List<string[]> rows, string[] row)
     {
-        if (rows.Count >= MaxRows) throw AppException.Invalid($"一次最多 {MaxRows} 列，請拆成幾個檔案。");
+        if (rows.Count >= MaxRows) throw AppException.Invalid(L.T($"一次最多 {MaxRows} 列，請拆成幾個檔案。"));
         rows.Add(row.Length > MaxColumns ? row[..MaxColumns] : row);
     }
 

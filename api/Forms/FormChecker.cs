@@ -20,10 +20,10 @@ public static partial class FormChecker
         var issues = new List<Issue>();
         CheckComponents(schema, issues);
         foreach (var (f, c) in features?.Missing(schema, binding) ?? [])
-            issues.Add(new(IssueLevel.Error, "no-feature", $"{(c is null ? "請假設定" : $"「{(c.Label.Length > 0 ? c.Label : c.Key)}」")}要先開通「{Features.NameOf(f)}」。", c is null ? "stages" : "form", c?.Id));
+            issues.Add(new(IssueLevel.Error, "no-feature", L.T($"{(c is null ? L.T("請假設定") : $"「{(c.Label.Length > 0 ? c.Label : c.Key)}」")}要先開通「{Features.NameOf(f)}」。"), c is null ? "stages" : "form", c?.Id));
         if (flow is null)
         {
-            issues.Add(new(IssueLevel.Error, "no-flow", "還沒有選流程。", "fields"));
+            issues.Add(new(IssueLevel.Error, "no-flow", L.T("還沒有選流程。"), "fields"));
             return issues;
         }
 
@@ -43,33 +43,33 @@ public static partial class FormChecker
         void Error(FormComponent c, string code, string message) => issues.Add(new(IssueLevel.Error, code, message, "form", c.Id));
         var all = schema.All().ToList();
         var inputs = all.Where(c => ComponentTypes.IsInput(c.Type)).ToList();
-        if (inputs.All(c => !c.FilledByStage(null))) issues.Add(new(IssueLevel.Error, "empty-form", "表單沒有任何給申請人填的欄位。", "form"));
+        if (inputs.All(c => !c.FilledByStage(null))) issues.Add(new(IssueLevel.Error, "empty-form", L.T("表單沒有任何給申請人填的欄位。"), "form"));
 
-        foreach (var c in all.Where(c => !ComponentTypes.IsKnown(c.Type))) Error(c, "unknown-type", $"不認得的元件類型「{c.Type}」。");
+        foreach (var c in all.Where(c => !ComponentTypes.IsKnown(c.Type))) Error(c, "unknown-type", L.T($"不認得的元件類型「{c.Type}」。"));
         foreach (var g in inputs.GroupBy(c => c.Key).Where(g => g.Count() > 1))
-            Error(g.Last(), "duplicate-key", $"欄位代號「{g.Key}」重複了 {g.Count()} 次。");
+            Error(g.Last(), "duplicate-key", L.T($"欄位代號「{g.Key}」重複了 {g.Count()} 次。"));
 
         var fields = FormValues.Fields(schema);
         var keys = fields.Keys.ToHashSet();
-        foreach (var c in Calculator.Cycles(fields)) Error(c, "calc-cycle", $"「{c.Label}」的計算繞回自己，算不出來。");
+        foreach (var c in Calculator.Cycles(fields)) Error(c, "calc-cycle", L.T($"「{c.Label}」的計算繞回自己，算不出來。"));
         foreach (var c in all)
         {
             var name = c.Label.Length > 0 ? c.Label : c.Key;
             if (ComponentTypes.IsInput(c.Type))
             {
-                if (!KeyRegex().IsMatch(c.Key)) Error(c, "bad-key", $"「{name}」的欄位代號只能用文字、數字和底線。");
-                if (c.Label.Trim().Length == 0) issues.Add(new(IssueLevel.Warning, "no-label", $"「{c.Key}」沒有標籤。", "form", c.Id));
+                if (!KeyRegex().IsMatch(c.Key)) Error(c, "bad-key", L.T($"「{name}」的欄位代號只能用文字、數字和底線。"));
+                if (c.Label.Trim().Length == 0) issues.Add(new(IssueLevel.Warning, "no-label", L.T($"「{c.Key}」沒有標籤。"), "form", c.Id));
             }
             foreach (var (code, message) in ComponentTypes.Find(c.Type)?.CheckSetup(c, name) ?? []) Error(c, code, message);
             foreach (var (code, message) in Calculator.CheckSetup(c, name, fields)) Error(c, code, message);
             if (c.Rules is { Min: { } lo, Max: { } hi } && lo > hi || c.Rules is { MinLength: { } l1, MaxLength: { } l2 } && l1 > l2)
-                Error(c, "bad-range", $"「{name}」的最小值大於最大值。");
+                Error(c, "bad-range", L.T($"「{name}」的最小值大於最大值。"));
             foreach (var f in Conditions.Leaves(c.VisibleWhen).Select(l => l.Field).Distinct().Where(f => !keys.Contains(f)))
-                Error(c, "bad-visible", $"「{name}」的顯示條件用到不存在的欄位「{f}」。");
+                Error(c, "bad-visible", L.T($"「{name}」的顯示條件用到不存在的欄位「{f}」。"));
             if (c.Props?.BusyDuring is { Length: > 0 } during && fields.GetValueOrDefault(during)?.Type is not ("period" or "daterange"))
-                Error(c, "bad-busy", $"「{name}」要對照的期間欄位「{during}」不存在。");
+                Error(c, "bad-busy", L.T($"「{name}」要對照的期間欄位「{during}」不存在。"));
             if (c is { Type: "button", Props: { Action: "custom", SetField: { Length: > 0 } set } } && !keys.Contains(set))
-                Error(c, "bad-button", $"按鈕「{name}」要填的欄位「{set}」不存在。");
+                Error(c, "bad-button", L.T($"按鈕「{name}」要填的欄位「{set}」不存在。"));
         }
     }
 
@@ -80,21 +80,21 @@ public static partial class FormChecker
         var fields = FormValues.Fields(schema);
         void Need(string? key, string what, params string[] types)
         {
-            if (key is null || !fields.TryGetValue(key, out var f) || !types.Contains(f.Type)) issues.Add(new(IssueLevel.Error, "bad-leave", $"請假設定還沒選{what}。", "stages"));
-            else if (!f.FilledByStage(null) || !f.Required || f.VisibleWhen is not null) issues.Add(new(IssueLevel.Error, "bad-leave", $"「{f.Label}」是請假要用的欄位，要由申請人填、必填，而且一直顯示。", "form", f.Id));
+            if (key is null || !fields.TryGetValue(key, out var f) || !types.Contains(f.Type)) issues.Add(new(IssueLevel.Error, "bad-leave", L.T($"請假設定還沒選{what}。"), "stages"));
+            else if (!f.FilledByStage(null) || !f.Required || f.VisibleWhen is not null) issues.Add(new(IssueLevel.Error, "bad-leave", L.T($"「{f.Label}」是請假要用的欄位，要由申請人填、必填，而且一直顯示。"), "form", f.Id));
         }
         if (leave.Action == LeaveAction.Request)
         {
-            Need(leave.TypeKey, "假別欄位", "leavetype");
-            Need(leave.PeriodKey, "期間欄位", "period", "daterange");
+            Need(leave.TypeKey, L.T("假別欄位"), "leavetype");
+            Need(leave.PeriodKey, L.T("期間欄位"), "period", "daterange");
             if (leave.ProofKey is { Length: > 0 } proof && (!fields.TryGetValue(proof, out var f) || f.Type != "file" || !f.FilledByStage(null)))
-                issues.Add(new(IssueLevel.Error, "bad-leave", "請假設定的證明文件欄位不存在，或不是由申請人上傳。", "stages"));
+                issues.Add(new(IssueLevel.Error, "bad-leave", L.T("請假設定的證明文件欄位不存在，或不是由申請人上傳。"), "stages"));
         }
-        else Need(leave.RecordKey, "要取消的假", "leaverecord");
+        else Need(leave.RecordKey, L.T("要取消的假"), "leaverecord");
         if (leave.ApprovedNodeId is null || !graph.Nodes.TryGetValue(leave.ApprovedNodeId, out var n) || n.Type != NodeType.Stage)
-            issues.Add(new(IssueLevel.Error, "bad-leave", "請假設定還沒選「走到哪一關算核准」。", "stages"));
+            issues.Add(new(IssueLevel.Error, "bad-leave", L.T("請假設定還沒選「走到哪一關算核准」。"), "stages"));
         else if (binding.Stages.GetValueOrDefault(n.Id) is { Mode: not StageMode.Auto, RoleId: Approvers.Applicant })
-            issues.Add(new(IssueLevel.Error, "bad-leave", $"「{n.StageName}」由申請人自己處理，不能當成核准。", "stages", n.Id));
+            issues.Add(new(IssueLevel.Error, "bad-leave", L.T($"「{n.StageName}」由申請人自己處理，不能當成核准。"), "stages", n.Id));
     }
 
     /// <summary>設定了「誰看得到」的欄位：設定本身對不對，會不會從別的地方被看出來。</summary>
@@ -106,9 +106,9 @@ public static partial class FormChecker
         if (limited.Count == 0) return;
         foreach (var c in limited)
         {
-            if (c.Readers!.Stages.Any(s => !graph.Nodes.TryGetValue(s, out var n) || n.Type != NodeType.Stage)) Add(IssueLevel.Error, "bad-readers", $"「{Name(c)}」開放給不存在的關卡看，請重新選。", c);
-            if (c.Readers.Roles.Any(r => !roles.Contains(r))) Add(IssueLevel.Error, "bad-readers", $"「{Name(c)}」開放給不存在的角色看，請重新選。", c);
-            if (c.Readers is { Applicant: false, Stages.Count: 0, Roles.Count: 0 }) Add(IssueLevel.Warning, "no-readers", $"「{Name(c)}」除了填的人，沒有人看得到內容。", c);
+            if (c.Readers!.Stages.Any(s => !graph.Nodes.TryGetValue(s, out var n) || n.Type != NodeType.Stage)) Add(IssueLevel.Error, "bad-readers", L.T($"「{Name(c)}」開放給不存在的關卡看，請重新選。"), c);
+            if (c.Readers.Roles.Any(r => !roles.Contains(r))) Add(IssueLevel.Error, "bad-readers", L.T($"「{Name(c)}」開放給不存在的角色看，請重新選。"), c);
+            if (c.Readers is { Applicant: false, Stages.Count: 0, Roles.Count: 0 }) Add(IssueLevel.Warning, "no-readers", L.T($"「{Name(c)}」除了填的人，沒有人看得到內容。"), c);
         }
 
         var fields = FormValues.Fields(schema);
@@ -117,15 +117,15 @@ public static partial class FormChecker
         var viewers = stages.Select(s => (Stage: (string?)s, Hidden: new Redaction(schema, binding.Stages.GetValueOrDefault(s)?.RoleId == Approvers.Applicant, new HashSet<string> { s }, binding.Stages.GetValueOrDefault(s)?.RoleId is { } r ? new HashSet<string> { r } : []).Keys))
             .Prepend((null, new Redaction(schema, true, new HashSet<string>(), new HashSet<string>()).Keys)).ToList();
         if (schema.TitleKey is { Length: > 0 } title && fields.TryGetValue(title, out var t) && viewers.Any(v => v.Hidden.Contains(title)))
-            Add(IssueLevel.Error, "title-leak", $"「{Name(t)}」是案件標題，列表上每個人都看得到，不能限制誰看。請換一個欄位當標題。", t);
+            Add(IssueLevel.Error, "title-leak", L.T($"「{Name(t)}」是案件標題，列表上每個人都看得到，不能限制誰看。請換一個欄位當標題。"), t);
         foreach (var c in fields.Values)
         {
             if (Calculator.IsCalculated(c) && Calculator.Uses(c).Where(fields.ContainsKey).FirstOrDefault(k => viewers.Any(v => v.Hidden.Contains(k) && !v.Hidden.Contains(c.Key))) is { } from)
-                Add(IssueLevel.Warning, "calc-leak", $"「{Name(c)}」是用「{Name(fields[from])}」算出來的，看不到「{Name(fields[from])}」的人還是能從這裡推回去。", c);
+                Add(IssueLevel.Warning, "calc-leak", L.T($"「{Name(c)}」是用「{Name(fields[from])}」算出來的，看不到「{Name(fields[from])}」的人還是能從這裡推回去。"), c);
             if (c.Props?.SumFrom is { Length: > 0 } sum && viewers.Any(v => c.FilledByStage(v.Stage) && v.Hidden.Contains(sum.Split('.')[0])))
-                Add(IssueLevel.Error, "sum-hidden", $"負責「{Name(c)}」的人看不到它要加總的表格，請讓他看得到。", c);
+                Add(IssueLevel.Error, "sum-hidden", L.T($"負責「{Name(c)}」的人看不到它要加總的表格，請讓他看得到。"), c);
             if (Conditions.Leaves(c.VisibleWhen).Select(l => l.Field).Where(fields.ContainsKey).FirstOrDefault(k => viewers.Any(v => v.Hidden.Contains(k) && !v.Hidden.Contains(c.Key))) is { } when)
-                Add(IssueLevel.Warning, "show-leak", $"「{Name(c)}」會依「{Name(fields[when])}」決定要不要出現，看不到「{Name(fields[when])}」的人可以從這裡猜到。", c);
+                Add(IssueLevel.Warning, "show-leak", L.T($"「{Name(c)}」會依「{Name(fields[when])}」決定要不要出現，看不到「{Name(fields[when])}」的人可以從這裡猜到。"), c);
         }
     }
 
@@ -138,17 +138,17 @@ public static partial class FormChecker
         foreach (var n in flow.Nodes)
         {
             void Add(IssueLevel level, string code, string message) => issues.Add(new(level, code, message, "stages", n.Id));
-            if (n.StageName.Trim().Length == 0) Add(IssueLevel.Error, "no-name", "有關卡還沒取名。");
+            if (n.StageName.Trim().Length == 0) Add(IssueLevel.Error, "no-name", L.T("有關卡還沒取名。"));
             var outgoing = graph.Outgoing(n.Id).Select(graph.Edge).ToList();
             var conditions = outgoing.Select(e => e.Condition).Concat((n.Rules ?? []).Select(r => r.Condition)).SelectMany(Conditions.Leaves).ToList();
-            if (conditions.Any(l => l.Field.Trim().Length == 0)) Add(IssueLevel.Error, "no-field", $"「{n.StageName}」有條件還沒選欄位。");
+            if (conditions.Any(l => l.Field.Trim().Length == 0)) Add(IssueLevel.Error, "no-field", L.T($"「{n.StageName}」有條件還沒選欄位。"));
             foreach (var l in conditions.Where(l => Conditions.IsNumericOp(l.Op) && (l.Value.Trim().Length == 0 || !double.IsFinite(Conditions.ToNumber(l.Value)))))
-                Add(IssueLevel.Error, "not-a-number", $"「{n.StageName}」的條件用「{l.Field}」比大小，後面要填數字。");
+                Add(IssueLevel.Error, "not-a-number", L.T($"「{n.StageName}」的條件用「{l.Field}」比大小，後面要填數字。"));
             if (outgoing.Count > 1 && outgoing.Any(e => e.Condition is null) && outgoing.Any(e => e.Condition is not null))
-                Add(IssueLevel.Warning, "always-taken", $"「{n.StageName}」有一條沒有條件的出口，不管其他條件成不成立都會走。");
+                Add(IssueLevel.Warning, "always-taken", L.T($"「{n.StageName}」有一條沒有條件的出口，不管其他條件成不成立都會走。"));
         }
         foreach (var g in flow.Nodes.Where(n => n.Type == NodeType.Stage && n.StageName.Trim().Length > 0).GroupBy(n => n.StageName.Trim()).Where(g => g.Count() > 1))
-            issues.Add(new(IssueLevel.Warning, "same-name", $"有 {g.Count()} 關都叫「{g.Key}」，之後會分不清楚。", "stages", g.Last().Id));
+            issues.Add(new(IssueLevel.Warning, "same-name", L.T($"有 {g.Count()} 關都叫「{g.Key}」，之後會分不清楚。"), "stages", g.Last().Id));
         return issues;
     }
 
@@ -156,19 +156,19 @@ public static partial class FormChecker
     {
         var nodes = graph.Snapshot.Nodes;
         var starts = nodes.Count(n => n.Type == NodeType.Start);
-        if (starts != 1) issues.Add(new(IssueLevel.Error, "start", $"流程要剛好一個開始節點，現在有 {starts} 個。", "stages"));
+        if (starts != 1) issues.Add(new(IssueLevel.Error, "start", L.T($"流程要剛好一個開始節點，現在有 {starts} 個。"), "stages"));
         var ends = nodes.Where(n => n.Type == NodeType.End).Select(n => n.Id).ToHashSet();
-        if (ends.Count == 0) issues.Add(new(IssueLevel.Error, "no-end", "流程沒有結束節點。", "stages"));
+        if (ends.Count == 0) issues.Add(new(IssueLevel.Error, "no-end", L.T("流程沒有結束節點。"), "stages"));
 
         var fromStart = graph.Start is { } s ? reach[s.Id] : [];
         foreach (var n in nodes)
         {
             if (n.Type != NodeType.End && ends.Count > 0 && !reach[n.Id].Overlaps(ends))
-                issues.Add(new(IssueLevel.Error, "no-exit", $"「{n.StageName}」走不到結束。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Error, "no-exit", L.T($"「{n.StageName}」走不到結束。"), "stages", n.Id));
             if (n.Type != NodeType.Start && starts == 1 && !fromStart.Contains(n.Id))
-                issues.Add(new(IssueLevel.Warning, "unreachable", $"從開始走不到「{n.StageName}」。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Warning, "unreachable", L.T($"從開始走不到「{n.StageName}」。"), "stages", n.Id));
             if (reach[n.Id].Contains(n.Id))
-                issues.Add(new(IssueLevel.Warning, "loop", $"「{n.StageName}」在迴圈裡。每一關只會啟動一次，繞回來時不會重跑。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Warning, "loop", L.T($"「{n.StageName}」在迴圈裡。每一關只會啟動一次，繞回來時不會重跑。"), "stages", n.Id));
         }
     }
 
@@ -176,19 +176,19 @@ public static partial class FormChecker
     {
         var owned = schema.All().Where(c => ComponentTypes.IsInput(c.Type)).SelectMany(c => (c.Stages ?? []).Select(s => (Stage: s, c))).ToLookup(x => x.Stage, x => x.c);
         foreach (var g in owned.Where(g => !graph.Nodes.TryGetValue(g.Key, out var n) || n.Type != NodeType.Stage))
-            foreach (var c in g) issues.Add(new(IssueLevel.Error, "bad-stage", $"「{c.Label}」指定的關卡不在這個流程裡。", "form", c.Id));
+            foreach (var c in g) issues.Add(new(IssueLevel.Error, "bad-stage", L.T($"「{c.Label}」指定的關卡不在這個流程裡。"), "form", c.Id));
 
         foreach (var n in graph.Snapshot.Nodes.Where(n => n.Type == NodeType.Stage))
         {
             var setting = binding.Stages.GetValueOrDefault(n.Id) ?? new();
             if (setting.Mode != StageMode.Auto && string.IsNullOrEmpty(setting.RoleId))
-                issues.Add(new(IssueLevel.Error, "no-role", $"「{n.StageName}」需要人處理，但沒有指定負責角色。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Error, "no-role", L.T($"「{n.StageName}」需要人處理，但沒有指定負責角色。"), "stages", n.Id));
             else if (setting.Mode != StageMode.Auto && !roles.Contains(setting.RoleId!) && Approvers.All.All(a => a.Id != setting.RoleId))
-                issues.Add(new(IssueLevel.Error, "bad-role", $"「{n.StageName}」的負責角色不存在。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Error, "bad-role", L.T($"「{n.StageName}」的負責角色不存在。"), "stages", n.Id));
             if (setting.Mode != StageMode.Manual && owned[n.Id].Any())
-                issues.Add(new(IssueLevel.Error, "skipped-fields", $"「{n.StageName}」有欄位要填（{string.Join("、", owned[n.Id].Select(c => c.Label))}），但設定成不一定會停。請改成「一定要處理」。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Error, "skipped-fields", L.T($"「{n.StageName}」有欄位要填（{string.Join(L.T("、"), owned[n.Id].Select(c => c.Label))}），但設定成不一定會停。請改成「一定要處理」。"), "stages", n.Id));
             if (setting.Mode == StageMode.Assigned && (n.Rules ?? []).All(r => r.Action?.Type != RuleAction.Assign))
-                issues.Add(new(IssueLevel.Warning, "never-assigned", $"「{n.StageName}」設定成有指派才停，但這一關沒有指派規則，等於永遠自動通過。", "stages", n.Id));
+                issues.Add(new(IssueLevel.Warning, "never-assigned", L.T($"「{n.StageName}」設定成有指派才停，但這一關沒有指派規則，等於永遠自動通過。"), "stages", n.Id));
         }
     }
 
@@ -200,31 +200,31 @@ public static partial class FormChecker
             void Add(IssueLevel level, string code, string message) => issues.Add(new(level, code, message, "fields", f.Name));
             if (!binding.FieldMap.TryGetValue(f.Name, out var key) || key.Length == 0)
             {
-                Add(IssueLevel.Error, "unmapped", $"流程欄位「{f.Name}」還沒有對應到表單元件。");
+                Add(IssueLevel.Error, "unmapped", L.T($"流程欄位「{f.Name}」還沒有對應到表單元件。"));
                 continue;
             }
             if (!byKey.TryGetValue(key, out var c))
             {
-                Add(IssueLevel.Error, "missing-component", $"流程欄位「{f.Name}」對應的元件「{key}」已經不存在。");
+                Add(IssueLevel.Error, "missing-component", L.T($"流程欄位「{f.Name}」對應的元件「{key}」已經不存在。"));
                 continue;
             }
             if (!ComponentTypes.IsMappable(c.Type))
             {
-                Add(IssueLevel.Error, "not-mappable", $"「{c.Label}」是一次多個值的元件，不能拿來判斷流程欄位「{f.Name}」。");
+                Add(IssueLevel.Error, "not-mappable", L.T($"「{c.Label}」是一次多個值的元件，不能拿來判斷流程欄位「{f.Name}」。"));
                 continue;
             }
             if (f.Numeric && !ComponentTypes.IsNumber(c.Type))
-                Add(IssueLevel.Warning, "not-number", $"流程用「{f.Name}」比大小，但「{c.Label}」不是數字欄。");
+                Add(IssueLevel.Warning, "not-number", L.T($"流程用「{f.Name}」比大小，但「{c.Label}」不是數字欄。"));
 
             var possible = ComponentTypes.Of(c).Possible(c);
             var missing = f.Numeric || possible is null ? [] : f.Values.Where(v => v.Length > 0 && !possible.Contains(v)).ToList();
             if (missing.Count > 0)
-                Add(IssueLevel.Error, "option-mismatch", $"流程用到「{f.Name} = {string.Join("、", missing)}」，但「{c.Label}」沒有這個選項（現有：{string.Join("、", possible!)}）。");
+                Add(IssueLevel.Error, "option-mismatch", L.T($"流程用到「{f.Name} = {string.Join(L.T("、"), missing)}」，但「{c.Label}」沒有這個選項（現有：{string.Join(L.T("、"), possible!)}）。"));
 
             // 走到某一關要用這個欄位時，得已經有人填過
             if (c.Stages is { Count: > 0 } owners)
                 foreach (var use in f.UsedAt.Where(u => !owners.Any(o => o == u || (reach.TryGetValue(o, out var r) && r.Contains(u)))))
-                    Add(IssueLevel.Error, "used-before-filled", $"「{graph.Nodes[use].StageName}」要用「{f.Name}」判斷，但負責填的關卡在它之後。");
+                    Add(IssueLevel.Error, "used-before-filled", L.T($"「{graph.Nodes[use].StageName}」要用「{f.Name}」判斷，但負責填的關卡在它之後。"));
         }
     }
 
@@ -246,7 +246,7 @@ public static partial class FormChecker
                 var data = fields.Zip(combo).ToDictionary(x => x.First, x => x.Second);
                 if (edges.Any(e => Conditions.Evaluate(e.Condition, f => data[f]))) continue;
                 issues.Add(new(IssueLevel.Warning, "may-stick",
-                    $"「{node.StageName}」可能卡住：{string.Join("、", data.Select(d => $"{d.Key} = {Conditions.Show(d.Value)}"))} 時沒有任何出口成立。", "stages", node.Id));
+                    L.T($"「{node.StageName}」可能卡住：{string.Join(L.T("、"), data.Select(d => $"{d.Key} = {Conditions.Show(d.Value)}"))} 時沒有任何出口成立。"), "stages", node.Id));
                 break;
             }
         }

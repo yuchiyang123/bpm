@@ -750,6 +750,26 @@ namespace Bpm.Api.Data.Migrations
                     b.ToTable("Files");
                 });
 
+            modelBuilder.Entity("Bpm.Api.Word", b =>
+                {
+                    b.Property<string>("Lang")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Lang", "Text");
+
+                    b.ToTable("Words");
+                });
+
             modelBuilder.Entity("Bpm.Api.Company.LeaveRecord", b =>
                 {
                     b.HasOne("Bpm.Api.Data.Case", "Case")

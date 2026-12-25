@@ -25,7 +25,7 @@ public static class AnnualLeave
         if (who.EndDate < until) until = who.EndDate.Value;
         if (type.Grant == GrantRule.Manual || who.SeniorityStart is not { } start || start > until) return [];
         if (type.Grant == GrantRule.Anniversary)
-            return [.. Spans(start, type.ExtraDays, until).Where(s => s.From <= until).Select(s => Make(s.From, s.To, who.WeeklyHours is null ? s.Days * dayMinutes : Up(s.Days * dayMinutes), $"年資滿{Length(s.Months)}"))];
+            return [.. Spans(start, type.ExtraDays, until).Where(s => s.From <= until).Select(s => Make(s.From, s.To, who.WeeklyHours is null ? s.Days * dayMinutes : Up(s.Days * dayMinutes), L.T($"年資滿{Length(s.Months)}")))];
 
         var list = new List<LeaveGrant>();
         for (var year = start.AddMonths(6).Year; year <= until.Year; year++)
@@ -33,13 +33,13 @@ public static class AnnualLeave
             var (jan, dec) = (new DateOnly(year, 1, 1), new DateOnly(year, 12, 31));
             var first = start.AddMonths(6);
             // 除不盡的往上進到半小時，不會比法定少
-            list.Add(Make(first > jan ? first : jan, dec, Up(YearDays(start, type.ExtraDays, year) * dayMinutes), $"{year} 年，按年資比例"));
+            list.Add(Make(first > jan ? first : jan, dec, Up(YearDays(start, type.ExtraDays, year) * dayMinutes), L.T($"{year} 年，按年資比例")));
         }
         return list;
 
         static decimal Up(decimal minutes) => Math.Ceiling(Math.Round(minutes, 4) / 30) * 30;
         LeaveGrant Make(DateOnly from, DateOnly to, decimal minutes, string note) =>
-            new() { EmployeeId = who.Id, LeaveTypeId = type.Id, Minutes = (int)Math.Round(minutes), ValidFrom = from, ValidTo = to, Note = note, CreatedBy = "系統" };
+            new() { EmployeeId = who.Id, LeaveTypeId = type.Id, Minutes = (int)Math.Round(minutes), ValidFrom = from, ValidTo = to, Note = note, CreatedBy = L.T("系統") };
     }
 
     /// <summary>曆年制：每一段週年的天數，按落在這一年裡的比例分。半年的那 3 天只跨半年，另外按那半年的比例。</summary>
@@ -77,5 +77,5 @@ public static class AnnualLeave
         return start.AddMonths(n) > on ? n - 1 : n;
     }
 
-    public static string Length(int months) => months < 12 ? $" {months} 個月" : months % 12 == 0 ? $" {months / 12} 年" : $" {months / 12} 年 {months % 12} 個月";
+    public static string Length(int months) => months < 12 ? L.T($" {months} 個月") : months % 12 == 0 ? L.T($" {months / 12} 年") : L.T($" {months / 12} 年 {months % 12} 個月");
 }

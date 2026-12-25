@@ -25,11 +25,11 @@ public sealed class Features(IConfiguration config)
 
     public IReadOnlySet<string> On => _on;
     public bool Has(string id) => _on.Contains(id);
-    public static string NameOf(string id) => All.FirstOrDefault(f => f.Id == id)?.Name ?? id;
+    public static string NameOf(string id) => All.FirstOrDefault(f => f.Id == id)is { } f ? L.T(f.Name) : id;
 
     public void Require(string id)
     {
-        if (!Has(id)) throw AppException.Forbidden($"還沒有開通「{NameOf(id)}」。");
+        if (!Has(id)) throw AppException.Forbidden(L.T($"還沒有開通「{NameOf(id)}」。"));
     }
 
     /// <summary>這張表單用到、但沒有開通的功能，和用到它的元件（表單層級的設定是 null）。</summary>

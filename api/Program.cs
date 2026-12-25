@@ -59,8 +59,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 if (authMode == DevSwitch.Mode) app.Logger.LogWarning("角色切換已啟用：任何人都能選擇身分，只能用來測試。");
 
+await using (var scope = app.Services.CreateAsyncScope()) await Translate.LoadAsync(scope.ServiceProvider.GetRequiredService<BpmDb>());
+
 app.Use(async (ctx, next) =>
 {
+    L.Lang = ctx.Request.Headers["X-Lang"].ToString();
     ctx.Response.Headers.XContentTypeOptions = "nosniff";
     ctx.Response.Headers.XFrameOptions = "DENY";
     ctx.Response.Headers["Referrer-Policy"] = "same-origin";
@@ -68,8 +71,8 @@ app.Use(async (ctx, next) =>
     catch (Exception e) when (e is AppException or BadHttpRequestException or DbUpdateException && !ctx.Response.HasStarted)
     {
         var (status, message, errors) = e is AppException a ? (a.Status, a.Message, a.Errors)
-            : e is BadHttpRequestException b ? (b.StatusCode, e.InnerException is JsonException ? "內容格式不對。" : "請求格式不對。", null)
-            : (409, "剛好有人同時在改同一筆資料，請重新整理再試一次。", null);
+            : e is BadHttpRequestException b ? (b.StatusCode, e.InnerException is JsonException ? L.T("內容格式不對。") : L.T("請求格式不對。"), null)
+            : (409, L.T("剛好有人同時在改同一筆資料，請重新整理再試一次。"), null);
         if (e is DbUpdateException) app.Logger.LogError(e, "存檔失敗");
         ctx.Response.StatusCode = status;
         await ctx.Response.WriteAsJsonAsync(new { message, errors }, Json.Options);
@@ -91,7 +94,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.MapGet("/healthz", async (BpmDb db) => await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503));
 
 var api = app.MapGroup("").AddEndpointFilter(async (ctx, next) =>
-    ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsAuthenticated ? await next(ctx) : throw new AppException(401, "請先登入。"));
+    ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsAuthenticated ? await next(ctx) : throw new AppException(401, L.T("請先登入。")));
 api.MapForms();
 api.MapOwnFlows();
 api.MapCases();
@@ -99,13 +102,14 @@ api.MapCalc();
 api.MapCompany();
 api.MapImport();
 api.MapFiles();
-api.MapGet("/api/roles", (RoleDirectory roles) => Approvers.All.Select(a => new { a.Id, a.Name }).Concat(roles.All.Select(r => new { r.Id, r.Name })));
+api.MapWords();
+api.MapGet("/api/roles", (RoleDirectory roles) => Approvers.All.Select(a => new { a.Id, Name = L.T(a.Name) }).Concat(roles.All.Select(r => new { r.Id, Name = L.T(r.Name) })));
 
 // 不用登入就能問：目前是誰、要不要顯示角色切換
 app.MapGet("/api/me", (ICurrentUser me, Features features) => new { me.IsAuthenticated, me.Id, me.Name, me.Roles, IsDesigner = me.IsDesigner(), IsHr = me.IsHr(), Features = features.On, DevSwitch = authMode == DevSwitch.Mode });
 if (authMode == DevSwitch.Mode) app.MapDevSwitch();
 
-app.MapFallback("/api/{**rest}", () => Results.Json(new { message = "沒有這個 API" }, statusCode: 404));
+app.MapFallback("/api/{**rest}", () => Results.Json(new { message = L.T("沒有這個 API") }, statusCode: 404));
 app.MapFallbackToFile("index.html", new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
 
 app.Run();

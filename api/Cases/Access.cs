@@ -37,7 +37,7 @@ public sealed record Access(ICurrentUser Me, Employee? Self, List<string> ActsFo
 
     /// <summary>簽核紀錄上的名字。替別人簽的要寫清楚。</summary>
     public string SignAs(CaseNode n) =>
-        n.AssigneeId is null || n.AssigneeId == Me.Id || (n.RoleId is { } r && Me.Roles.Contains(r)) ? Me.Name : $"{Me.Name}（代理{n.AssigneeName}）";
+        n.AssigneeId is null || n.AssigneeId == Me.Id || (n.RoleId is { } r && Me.Roles.Contains(r)) ? Me.Name : L.Keep(() => L.T($"{Me.Name}（代理{n.AssigneeName}）"));
 
     public static async Task<Access> LoadAsync(BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct)
     {

@@ -56,14 +56,14 @@ public static class Calculator
         if (calc.Measure == CalcMeasure.Days) return new(JsonValue.Create((decimal)(p.End.DayNumber - p.Start.DayNumber + 1)));
         if (company is null) return new(null);
         var type = calc.TypeKey is { } key ? company.TypeOf(data[key]?["id"]?.ToString()) : null;
-        if (company.Schedule.Measure(p, type?.Unit, type?.CountHolidays ?? false) is not { } d) return new(null, $"期間最多 {WorkSchedule.MaxDays} 天");
+        if (company.Schedule.Measure(p, type?.Unit, type?.CountHolidays ?? false) is not { } d) return new(null, L.T($"期間最多 {WorkSchedule.MaxDays} 天"));
         return new(Round(c, calc.Measure == CalcMeasure.Workhours ? d.Minutes / 60m : d.Days, 2), null, d.Parts);
     }
 
     private static CalcResult Lookup(FormComponent c, FormCalc calc, JsonObject data, CompanyData company)
     {
         var e = string.IsNullOrEmpty(calc.Of) ? company.Applicant : company.Person(data[calc.Of]?["id"]?.ToString());
-        if (e is null) return new(null, string.IsNullOrEmpty(calc.Of) ? "你還沒有員工資料，請人資先建立" : null);
+        if (e is null) return new(null, string.IsNullOrEmpty(calc.Of) ? L.T("你還沒有員工資料，請人資先建立") : null);
         var text = calc.Field switch
         {
             "id" => e.Id, "name" => e.Name, "department" => e.Department, "title" => e.Title, "email" => e.Email,
@@ -79,7 +79,7 @@ public static class Calculator
     {
         if (company.TypeOf(calc.TypeKey is { } k ? data[k]?["id"]?.ToString() : null) is not { } type || company.Applicant is null) return new(null);
         var minutes = company.Balance(type, company.Today);
-        return minutes is { } m ? new(Round(c, (decimal)m / company.Schedule.StandardMinutes, 2)) : new(null, "這個假別不限額度");
+        return minutes is { } m ? new(Round(c, (decimal)m / company.Schedule.StandardMinutes, 2)) : new(null, L.T("這個假別不限額度"));
     }
 
     private static JsonNode? Round(FormComponent c, decimal? n, int fallback = 6) =>
@@ -108,36 +108,36 @@ public static class Calculator
     public static IEnumerable<(string Code, string Message)> CheckSetup(FormComponent c, string name, IReadOnlyDictionary<string, FormComponent> fields)
     {
         bool Column(string path) => path.Split('.') is [var t, var col] && fields.TryGetValue(t, out var table) && (table.Columns ?? []).Any(x => x.Key == col && ComponentTypes.IsNumber(x.Type));
-        if (c.Props?.SumFrom is { Length: > 0 } from && !Column(from)) yield return ("bad-sum", $"「{name}」要加總的表格欄位「{from}」不存在。");
+        if (c.Props?.SumFrom is { Length: > 0 } from && !Column(from)) yield return ("bad-sum", L.T($"「{name}」要加總的表格欄位「{from}」不存在。"));
         if (c.Props?.Calc is not { } calc) yield break;
         bool Is(string? key, params string[] types) => key is not null && fields.TryGetValue(key, out var f) && types.Contains(f.Type);
         var bad = "bad-calc";
         switch (calc.Kind)
         {
             case CalcKind.Duration:
-                if (!Is(calc.From, "daterange", "period")) yield return (bad, $"「{name}」還沒選要計算哪個期間。");
-                if (calc.TypeKey is { Length: > 0 } && !Is(calc.TypeKey, "leavetype")) yield return (bad, $"「{name}」用到的假別欄位不存在。");
-                if (!ComponentTypes.IsNumber(c.Type)) yield return (bad, $"「{name}」算出來是數字，請改用數字欄位。");
+                if (!Is(calc.From, "daterange", "period")) yield return (bad, L.T($"「{name}」還沒選要計算哪個期間。"));
+                if (calc.TypeKey is { Length: > 0 } && !Is(calc.TypeKey, "leavetype")) yield return (bad, L.T($"「{name}」用到的假別欄位不存在。"));
+                if (!ComponentTypes.IsNumber(c.Type)) yield return (bad, L.T($"「{name}」算出來是數字，請改用數字欄位。"));
                 break;
             case CalcKind.Balance:
-                if (!Is(calc.TypeKey, "leavetype")) yield return (bad, $"「{name}」還沒選假別欄位。");
+                if (!Is(calc.TypeKey, "leavetype")) yield return (bad, L.T($"「{name}」還沒選假別欄位。"));
                 break;
             case CalcKind.Lookup:
-                if (string.IsNullOrEmpty(calc.Field)) yield return (bad, $"「{name}」還沒選要帶出什麼資料。");
-                if (!string.IsNullOrEmpty(calc.Of) && !Is(calc.Of, "employee")) yield return (bad, $"「{name}」用到的員工欄位不存在。");
+                if (string.IsNullOrEmpty(calc.Field)) yield return (bad, L.T($"「{name}」還沒選要帶出什麼資料。"));
+                if (!string.IsNullOrEmpty(calc.Of) && !Is(calc.Of, "employee")) yield return (bad, L.T($"「{name}」用到的員工欄位不存在。"));
                 break;
             case CalcKind.When:
-                if (calc.Cases is not { Count: > 0 }) yield return (bad, $"「{name}」還沒設定條件。");
-                foreach (var f in Uses(c).Distinct().Where(f => !fields.ContainsKey(f))) yield return (bad, $"「{name}」的計算條件用到不存在的欄位「{f}」。");
+                if (calc.Cases is not { Count: > 0 }) yield return (bad, L.T($"「{name}」還沒設定條件。"));
+                foreach (var f in Uses(c).Distinct().Where(f => !fields.ContainsKey(f))) yield return (bad, L.T($"「{name}」的計算條件用到不存在的欄位「{f}」。"));
                 break;
             case CalcKind.Formula:
                 string? problem = null;
                 HashSet<string> used = [];
                 try { used = Formula.Parse(calc.Expr).Fields; } catch (FormatException e) { problem = e.Message; }
-                if (problem is not null) yield return (bad, $"「{name}」的算式有問題：{problem}。");
+                if (problem is not null) yield return (bad, L.T($"「{name}」的算式有問題：{problem}。"));
                 foreach (var f in used)
                     if (f.Contains('.') ? !Column(f) : !fields.TryGetValue(f, out var x) || !(ComponentTypes.IsNumber(x.Type) || x.Type is "select" or "radio"))
-                        yield return (bad, $"「{name}」的算式用到「{f}」，但沒有這個數字欄位。");
+                        yield return (bad, L.T($"「{name}」的算式用到「{f}」，但沒有這個數字欄位。"));
                 break;
         }
     }

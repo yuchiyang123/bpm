@@ -13,7 +13,7 @@ public sealed record DraftValues(JsonObject Values, bool Submit);
 public sealed record StageValues(JsonObject Values);
 public sealed record CaseSummary(int Id, string No, string Title, string FormName, string ApplicantName, CaseStatus Status, string? Outcome, List<string> CurrentStages, DateTime UpdatedAt, DateTime? SubmittedAt);
 /// <param name="Count">這個人看得到、符合其他條件的件數。</param>
-public sealed record CaseForm(int Id, string Name, string Category, int Count);
+public sealed record CaseForm(int Id, string Name, string Category, string CategoryName, int Count);
 public sealed record CasePage(List<CaseSummary> Items, int Total, int Page, int PageSize, Dictionary<string, int> Counts, List<CaseForm> Forms);
 public sealed record Todo(int CaseId, string No, string Title, string FormName, string ApplicantName, string NodeId, string StageName, string RoleName, DateTime Since);
 public sealed record CaseNodeView(string NodeId, string Name, NodeState State, string? RoleId, string? RoleName, string? AssigneeId, string? Reason, DateTime ArrivedAt, DateTime? CompletedAt, string? CompletedBy, bool CanHandle, bool CanReopen);
@@ -44,7 +44,7 @@ public static class CaseEndpoints
             }
             // 篩選清單照其他條件算件數，但不受自己影響，才能直接換另一種單
             var forms = await query.GroupBy(c => c.FormId).Select(x => new { x.Key, Count = x.Count() })
-                .Join(db.Forms, x => x.Key, f => f.Id, (x, f) => new CaseForm(f.Id, f.Name, f.Category, x.Count)).ToListAsync(ct);
+                .Join(db.Forms, x => x.Key, f => f.Id, (x, f) => new CaseForm(f.Id, f.Name, f.Category, f.Category, x.Count)).ToListAsync(ct);
             if (form is not null) query = query.Where(c => c.FormId == form);
             if (category is not null) query = query.Where(c => db.Forms.Any(f => f.Id == c.FormId && f.Category == category));
             var counts = await query.GroupBy(c => c.Status).Select(x => new { x.Key, Count = x.Count() }).ToListAsync(ct);
@@ -57,10 +57,10 @@ public static class CaseEndpoints
                     c.Id, c.Title, FormName = c.FormVersion.Name, c.ApplicantName, c.Status, c.Outcome, c.UpdatedAt, c.SubmittedAt,
                     Stages = c.Nodes.Where(x => x.State == NodeState.Waiting || x.State == NodeState.Stuck).OrderBy(x => x.Order).Select(x => x.Name).ToList(),
                 }).ToListAsync(ct);
-            return new CasePage([.. items.Select(c => new CaseSummary(c.Id, No(c.Id), c.Title, c.FormName, c.ApplicantName, c.Status, c.Outcome,
-                    c.Status is CaseStatus.Running or CaseStatus.Stuck ? c.Stages : [], c.UpdatedAt, c.SubmittedAt))],
+            return new CasePage([.. items.Select(c => new CaseSummary(c.Id, No(c.Id), L.T(c.Title), L.T(c.FormName), c.ApplicantName, c.Status, L.T(c.Outcome),
+                    c.Status is CaseStatus.Running or CaseStatus.Stuck ? [.. c.Stages.Select(s => L.T(s))] : [], c.UpdatedAt, c.SubmittedAt))],
                 total, index, size, counts.ToDictionary(c => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(c.Key.ToString()), c => c.Count),
-                [.. forms.OrderBy(f => f.Category.Length == 0).ThenBy(f => f.Category, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal)]);
+                [.. forms.OrderBy(f => f.Category.Length == 0).ThenBy(f => f.Category, StringComparer.Ordinal).ThenBy(f => f.Name, StringComparer.Ordinal).Select(f => f with { Name = L.T(f.Name), CategoryName = L.T(f.Category) })]);
         });
 
         app.MapGet("/api/todos", async (BpmDb db, ICurrentUser me, RoleDirectory roles, TimeProvider clock, CancellationToken ct) =>
@@ -70,8 +70,8 @@ public static class CaseEndpoints
                 .OrderBy(n => n.ArrivedAt).Take(200)
                 .Select(n => new { n.CaseId, n.Case.Title, FormName = n.Case.FormVersion.Name, n.Case.ApplicantName, n.NodeId, n.Name, n.RoleId, n.AssigneeId, n.AssigneeName, n.ArrivedAt })
                 .ToListAsync(ct);
-            return list.Select(n => new Todo(n.CaseId, No(n.CaseId), n.Title, n.FormName, n.ApplicantName, n.NodeId, n.Name,
-                n.AssigneeId is not null && n.AssigneeId != me.Id && !me.Roles.Contains(n.RoleId!) ? $"代理{n.AssigneeName}" : roles.NameOf(n.RoleId), n.ArrivedAt));
+            return list.Select(n => new Todo(n.CaseId, No(n.CaseId), L.T(n.Title), L.T(n.FormName), n.ApplicantName, n.NodeId, L.T(n.Name),
+                n.AssigneeId is not null && n.AssigneeId != me.Id && !me.Roles.Contains(n.RoleId!) ? L.T($"代理{n.AssigneeName}") : roles.NameOf(n.RoleId), n.ArrivedAt));
         });
 
         g.MapPost("/", async (SubmitCase body, CaseService service, CancellationToken ct) =>
@@ -84,7 +84,7 @@ public static class CaseEndpoints
         {
             var access = await Access.LoadAsync(db, me, clock, ct);
             var c = await access.Visible(db.Cases.AsNoTracking().AsSplitQuery().Include(x => x.FormVersion).Include(x => x.Nodes).Include(x => x.Events))
-                .FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppException.NotFound("這個案件");
+                .FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppException.NotFound(L.T("這個案件"));
             var v = c.FormVersion;
             var binding = Json.Read<FlowBinding>(v.BindingJson);
             var active = c.Status is CaseStatus.Running or CaseStatus.Stuck;
@@ -96,18 +96,18 @@ public static class CaseEndpoints
             var hide = Redaction.For(schema, c, access);
             var flow = hide.Flow(Json.Read<FlowSnapshot>(v.FlowJson), binding);
             var shown = hide.Schema(schema, data);
-            return new CaseDetail(c.Id, No(c.Id), c.Title, c.FormId, v.Name, v.Number, c.ApplicantName, mine, c.Status, c.Outcome, c.CreatedAt, c.SubmittedAt, c.FinishedAt,
-                hide.Data(data), shown, flow.Flow,
+            return new CaseDetail(c.Id, No(c.Id), L.T(c.Title), c.FormId, L.T(v.Name), v.Number, c.ApplicantName, mine, c.Status, L.T(c.Outcome), c.CreatedAt, c.SubmittedAt, c.FinishedAt,
+                Translate.Data(schema, hide.Data(data)), Translate.Form(shown), Translate.Flow(flow.Flow),
                 binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => roles.NameOf(s.Value.RoleId)),
                 [.. c.Nodes.OrderBy(n => n.Order).Select(n =>
                 {
                     var myRole = active && access.CanHandle(c.ApplicantId, n);
-                    return new CaseNodeView(n.NodeId, n.Name, n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : roles.NameOf(n.RoleId)), n.AssigneeId, flow.Reason(n.NodeId, n.Reason), n.ArrivedAt, n.CompletedAt, n.CompletedBy,
+                    return new CaseNodeView(n.NodeId, L.T(n.Name), n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : roles.NameOf(n.RoleId)), n.AssigneeId, flow.Reason(n.NodeId, n.Reason), n.ArrivedAt, n.CompletedAt, L.Show(n.CompletedBy),
                         myRole && n.State == NodeState.Waiting, myRole && n.State == NodeState.Stuck);
                 })],
                 Json.Read<List<int>>(c.TakenEdgesJson),
-                [.. c.Events.Where(e => e.Type != CaseEventType.Notice || !flow.Messages.Contains((e.NodeId ?? "", e.Message))).OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, e.NodeName, e.ActorName, e.RoleName, e.Type == CaseEventType.Stuck ? flow.Reason(e.NodeId, e.Message) : e.Message, e.ActionType, e.DataJson is null ? null : hide.Data(Json.Read<JsonObject>(e.DataJson))))],
-                mine && active, leave is null || hide.Keys.Contains(binding.Leave?.PeriodKey ?? "") ? null : Json.Read<List<DayPart>>(leave.PartsJson),
+                [.. c.Events.Where(e => e.Type != CaseEventType.Notice || !flow.Messages.Contains((e.NodeId ?? "", e.Message))).OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, L.T(e.NodeName), L.Show(e.ActorName), L.Show(e.RoleName), e.Type == CaseEventType.Stuck ? flow.Reason(e.NodeId, e.Message) : L.Show(e.Message), e.ActionType, e.DataJson is null ? null : Translate.Data(schema, hide.Data(Json.Read<JsonObject>(e.DataJson)))))],
+                mine && active, leave is null || hide.Keys.Contains(binding.Leave?.PeriodKey ?? "") ? null : Translate.Days(Json.Read<List<DayPart>>(leave.PartsJson)),
                 leave?.State switch { LeaveState.Held => "held", LeaveState.Approved => "approved", LeaveState.Cancelled => "cancelled", _ => null });
         });
 

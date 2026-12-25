@@ -7,7 +7,7 @@
     <p v-if="problem" class="t-lead mt-8">{{ problem }}</p>
     <div v-else class="rows mt-10">
       <div v-for="f in list" :key="f.id" class="row line">
-        <NuxtLink :to="`/forms/${f.id}`" class="min-w-0"><span class="row-title link-ink">{{ f.name }}</span><span class="note block">{{ f.flowName ?? "還沒選流程" }}</span></NuxtLink>
+        <NuxtLink :to="`/forms/${f.id}`" class="min-w-0"><span class="row-title link-ink">{{ f.name }}</span><span class="note block">{{ f.category ? `${f.category}・` : "" }}{{ f.flowName ?? "還沒選流程" }}</span></NuxtLink>
         <span>{{ f.archived ? "已停用" : f.publishedNumber ? `第 ${f.publishedNumber} 版` : "未發布" }}<span v-if="f.publishedNumber && f.hasUnpublished" class="note block">有還沒發布的修改</span></span>
         <span class="note">{{ f.caseCount }} 件申請</span>
         <span class="note">{{ f.updatedBy }}・{{ timeAgo(f.updatedAt) }}</span>

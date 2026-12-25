@@ -3,6 +3,9 @@
     <h2 class="t-h3">表單</h2>
     <label class="f"><span>名稱</span><input v-model="designer.draft.name" class="input input--sm" maxlength="100"></label>
     <label class="f"><span>說明</span><textarea v-model="designer.draft.description" class="input input--sm" rows="3" maxlength="500" /></label>
+    <label class="f"><span>分類</span><input v-model.trim="designer.draft.category" class="input input--sm" maxlength="30" list="form-categories" placeholder="例如：人事、採購、財務"></label>
+    <datalist id="form-categories"><option v-for="x in ['人事', '採購', '財務', '總務', '資訊']" :key="x" :value="x" /></datalist>
+    <p class="note">在「案件」可以照分類找。改了馬上生效，不用重新發布。</p>
     <label class="f"><span>案件標題用哪個欄位</span>
       <select class="input input--sm" :value="designer.draft.schema.titleKey ?? ''" @change="designer.draft.schema.titleKey = val($event) || null">
         <option value="">表單名稱</option><option v-for="x in titleFields" :key="x.id" :value="x.key">{{ x.label }}</option>

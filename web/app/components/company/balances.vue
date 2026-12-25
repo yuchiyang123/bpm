@@ -7,8 +7,8 @@
         <thead><tr><th>員工</th><th>假別</th><th class="num">剩餘</th><th class="num">今年已請</th><th class="num">簽核中</th><th><span class="sr-only">操作</span></th></tr></thead>
         <tbody>
           <tr v-for="r in rows" :key="`${r.employeeId}-${r.leaveTypeId}`">
-            <td><b>{{ r.name }}</b> <span class="note">{{ r.department }}</span></td><td>{{ r.typeName }}</td>
-            <td class="num">{{ r.leftDays }} 天</td><td class="num">{{ r.usedDays || "" }}</td><td class="num">{{ r.heldDays || "" }}</td>
+            <td><b>{{ r.name }}</b> <span class="note">{{ r.department }}</span></td><td>{{ r.typeName }}<span v-if="r.basis" class="note block">{{ r.basis }}</span></td>
+            <td class="num">{{ r.leftDays }} 天<span v-if="r.expiring" class="note block">{{ r.expiring }}</span></td><td class="num">{{ r.usedDays || "" }}</td><td class="num">{{ r.heldDays || "" }}</td>
             <td class="num"><button type="button" class="tool" :aria-label="`調整${r.name}的${r.typeName}`" @click="show(r)">調整</button></td>
           </tr>
         </tbody>
@@ -16,7 +16,7 @@
       <p v-if="ready && !rows.length" class="note mt-4">沒有資料。先在「假別」啟用要有額度的假別。</p>
     </div>
 
-    <UModal v-model:open="open" :title="chosen ? `${chosen.name}的額度` : ''" description="每次發放或扣減都會留一筆紀錄，不會覆蓋以前的。">
+    <UModal v-model:open="open" :title="chosen ? `${chosen.name}的額度` : ''" description="依年資給的由系統自動算。這裡發放或扣減是另外加上去，每次都留一筆紀錄。">
       <template #body>
         <form id="grant" class="grid grid-cols-2 gap-4" @submit.prevent="give">
           <label class="f"><span>假別</span><select v-model="form.leaveTypeId" class="input input--sm"><option v-for="t in quota" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
@@ -28,7 +28,7 @@
         <p v-if="problem" class="error-text mt-3" role="alert">{{ problem }}</p>
         <template v-if="history">
           <h3 class="t-h3 mt-6">發放紀錄</h3>
-          <ul class="log"><li v-for="g in history.grants" :key="g.id"><span>{{ nameOf(g.leaveTypeId) }} <b class="t-num">{{ g.days > 0 ? "+" : "" }}{{ g.days }}</b> 天</span><span class="note">{{ g.validFrom }}～{{ g.validTo }}・{{ g.note }}・{{ g.createdBy }}</span></li></ul>
+          <ul class="log"><li v-for="(g, i) in history.grants" :key="i"><span>{{ nameOf(g.leaveTypeId) }} <b class="t-num">{{ g.days > 0 ? "+" : "" }}{{ g.days }}</b> 天</span><span class="note">{{ g.validFrom }}～{{ g.validTo }}・{{ g.note }}・{{ g.createdBy }}</span></li></ul>
           <template v-if="history.records.length"><h3 class="t-h3 mt-6">請假紀錄</h3><ul class="log"><li v-for="r in history.records" :key="r.caseId"><span>{{ r.text }}</span><span class="note">{{ { held: "簽核中", approved: "已核准", cancelled: "已取消" }[r.state] }}</span></li></ul></template>
         </template>
       </template>

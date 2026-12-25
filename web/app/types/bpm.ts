@@ -54,11 +54,11 @@ export type FlowStage = { id: string; name: string; type: number; suggestedMode:
 export type FlowAnalysis = { fields: FlowField[]; stages: FlowStage[] };
 
 export type FormSummary = {
-  id: number; name: string; description: string; flowName?: string; publishedNumber?: number; hasUnpublished: boolean;
+  id: number; name: string; description: string; category: string; flowName?: string; publishedNumber?: number; hasUnpublished: boolean;
   archived: boolean; updatedAt: string; updatedBy: string; caseCount: number;
 };
 export type FormDetail = {
-  id: number; name: string; description: string; schema: FormSchema; binding: FlowBinding; flow?: FlowSnapshot; analysis?: FlowAnalysis;
+  id: number; name: string; description: string; category: string; schema: FormSchema; binding: FlowBinding; flow?: FlowSnapshot; analysis?: FlowAnalysis;
   revision: number; publishedNumber?: number; hasUnpublished: boolean; archived: boolean;
 };
 export type Issue = { level: "error" | "warning"; code: string; message: string; target: "form" | "fields" | "stages"; ref?: string };
@@ -77,7 +77,8 @@ export type CaseSummary = {
   id: number; no: string; title: string; formName: string; applicantName: string; status: CaseStatus; outcome?: string;
   currentStages: string[]; updatedAt: string; submittedAt?: string;
 };
-export type CasePage = { items: CaseSummary[]; total: number; page: number; pageSize: number; counts: Partial<Record<CaseStatus, number>> };
+export type CaseForm = { id: number; name: string; category: string; count: number };
+export type CasePage = { forms: CaseForm[]; items: CaseSummary[]; total: number; page: number; pageSize: number; counts: Partial<Record<CaseStatus, number>> };
 export type Todo = { caseId: number; no: string; title: string; formName: string; applicantName: string; nodeId: string; stageName: string; roleName: string; since: string };
 export type CaseNode = {
   nodeId: string; name: string; state: NodeState; roleId?: string; roleName?: string; assigneeId?: string; reason?: string; arrivedAt: string;
@@ -108,24 +109,30 @@ export type MyLeave = { hasEmployee: boolean; types: MyLeaveType[]; records: { i
 
 export type LeaveUnit = "day" | "halfDay" | "hour" | "halfHour";
 export type Shift = { id: string; name: string; start: number; end: number; breakStart?: number | null; breakEnd?: number | null; minutes?: number };
-export type LeaveType = { id: string; name: string; unit: LeaveUnit; usesQuota: boolean; needsProof: boolean; countHolidays: boolean; enabled: boolean; sort: number; note: string };
+export type GrantRule = "manual" | "anniversary" | "calendar";
+export type LeaveType = { id: string; name: string; unit: LeaveUnit; usesQuota: boolean; grant: GrantRule; extraDays: number; needsProof: boolean; countHolidays: boolean; enabled: boolean; sort: number; note: string };
 export type CompanySetting = { weeklyOff: string; defaultShiftId: string; utcOffsetMinutes: number };
 export type Company = { setting: CompanySetting; shifts: Shift[]; leaveTypes: LeaveType[]; employees: number };
 export type Employee = {
   id: string; userId: string; name: string; department: string; title: string; email: string; managerId?: string | null; managerName?: string;
-  delegateId?: string | null; delegateName?: string; delegateFrom?: string | null; delegateTo?: string | null; hireDate?: string | null; shiftId?: string | null; active: boolean; custom: Record<string, string>;
+  delegateId?: string | null; delegateName?: string; delegateFrom?: string | null; delegateTo?: string | null; hireDate?: string | null; seniorityDate?: string | null; shiftId?: string | null; active: boolean; custom: Record<string, string>;
 };
 export type CalendarDay = { date: string; isWorkday: boolean; name: string };
 export type RosterDay = { date: string; kind: DayPart["kind"]; name: string; shiftId?: string | null; scheduled: boolean };
-export type BalanceRow = { employeeId: string; name: string; department: string; leaveTypeId: string; typeName: string; leftDays: number; usedDays: number; heldDays: number };
+export type BalanceRow = { employeeId: string; name: string; department: string; leaveTypeId: string; typeName: string; leftDays: number; usedDays: number; heldDays: number; basis?: string; expiring?: string };
 export type Grants = {
   grants: { id: number; leaveTypeId: string; days: number; validFrom: string; validTo: string; note: string; createdAt: string; createdBy: string }[];
   records: { caseId: number; text: string; state: "held" | "approved" | "cancelled" }[];
 };
 export type ImportKind = "employees" | "calendar" | "roster" | "grants";
-export type ImportMapping = { columns: Record<string, string>; custom?: string[] };
+export type ImportMapping = {
+  columns: Record<string, string> | null; custom?: string[]; values?: Record<string, Record<string, string>>; sheet?: string;
+  dateOrder?: "monthFirst" | "dayFirst"; month?: string; hours?: boolean; skipBad?: boolean; blankRefs?: boolean;
+};
 export type ImportResult = {
-  headers: string[]; headerRow: number; fields: { key: string; name: string; required: boolean; example: string }[]; mapping: ImportMapping; remembered: boolean;
-  total: number; added: number; updated: number; same: number; errorCount: number; errors: { row: number; column?: string; message: string }[];
+  headers: string[]; headerRow: number; fields: { key: string; name: string; required: boolean; example: string }[]; mapping: ImportMapping & { columns: Record<string, string> }; remembered: boolean;
+  total: number; added: number; updated: number; same: number; skipped: number; errorCount: number; errors: { row: number; column?: string; message: string; count: number }[];
+  unknown: { field: string; name: string; values: { value: string; count: number; to?: string }[]; choices: { id: string; name: string }[] }[];
+  notes: string[]; sheets: string[]; askMonth: boolean; askDateOrder: boolean; missingRefs: number;
   previewColumns: string[]; preview: { row: number; action: "add" | "update" | "same"; cells: string[] }[]; committed: boolean;
 };

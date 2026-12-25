@@ -27,6 +27,7 @@
           <label class="f"><span>代理從</span><input v-model="form.delegateFrom" type="date" class="input input--sm" :disabled="!form.delegateId"></label>
           <label class="f"><span>代理到</span><input v-model="form.delegateTo" type="date" class="input input--sm" :disabled="!form.delegateId"></label>
           <label class="f"><span>到職日</span><input v-model="form.hireDate" type="date" class="input input--sm"></label>
+          <label class="f"><span>年資起算日（和到職日不同才填）</span><input v-model="form.seniorityDate" type="date" class="input input--sm"></label>
           <label class="f"><span>固定班別</span><select v-model="form.shiftId" class="input input--sm"><option :value="null">公司預設</option><option v-for="s in company.shifts" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
           <label class="f"><span>登入帳號</span><input v-model.trim="form.userId" class="input input--sm" placeholder="空白就用員工編號" maxlength="100"></label>
           <label class="f"><span>Email</span><input v-model.trim="form.email" class="input input--sm" maxlength="200"></label>
@@ -52,7 +53,7 @@ const open = ref(false);
 const isNew = ref(false);
 const busy = ref(false);
 const problem = ref("");
-const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, shiftId: null });
+const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, seniorityDate: null, shiftId: null });
 const form = ref<Employee>(blank());
 
 let ticket = 0;
@@ -76,7 +77,7 @@ async function save() {
   const f = form.value;
   const off = !f.delegateId;
   try {
-    await session.api(`/company/employees/${encodeURIComponent(f.id)}`, { method: "PUT", body: { ...f, delegateFrom: off ? null : f.delegateFrom || null, delegateTo: off ? null : f.delegateTo || null, hireDate: f.hireDate || null } });
+    await session.api(`/company/employees/${encodeURIComponent(f.id)}`, { method: "PUT", body: { ...f, delegateFrom: off ? null : f.delegateFrom || null, delegateTo: off ? null : f.delegateTo || null, hireDate: f.hireDate || null, seniorityDate: f.seniorityDate || null } });
     open.value = false;
     notice.ok("員工資料存好了");
     await load();

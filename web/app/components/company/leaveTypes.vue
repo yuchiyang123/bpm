@@ -12,16 +12,21 @@
       </button>
     </div>
 
-    <UModal v-model:open="open" :title="isNew ? '新增假別' : form.name" description="改了只影響之後送出的申請。">
+    <UModal v-model:open="open" :title="isNew ? '新增假別' : form.name" description="請假規則只影響之後送出的申請；額度怎麼來改了會馬上重算。">
       <template #body>
         <form id="leave-type" class="grid grid-cols-2 gap-4" @submit.prevent="save">
           <label class="f"><span>代號</span><input v-model.trim="form.id" class="input input--sm" :disabled="!isNew" required maxlength="20"></label>
           <label class="f"><span>名稱</span><input v-model.trim="form.name" class="input input--sm" required maxlength="50"></label>
           <label class="f"><span>最少請多久</span><select v-model="form.unit" class="input input--sm"><option v-for="(n, k) in LEAVE_UNITS" :key="k" :value="k">{{ n }}</option></select></label>
           <label class="f"><span>排列順序</span><input v-model.number="form.sort" type="number" class="input input--sm"></label>
+          <label class="f col-span-2"><span>額度怎麼來</span><select v-model="form.grant" class="input input--sm">
+            <option value="manual">人資發放或匯入</option><option value="anniversary">依年資，從到職日起算（週年制）</option><option value="calendar">依年資，每年 1/1 起算（曆年制）</option>
+          </select></label>
+          <label v-if="form.grant !== 'manual'" class="f col-span-2"><span>滿一年後，比法定多給幾天</span><input v-model.number="form.extraDays" type="number" min="0" max="60" step="0.5" class="input input--sm"></label>
+          <p v-if="form.grant !== 'manual'" class="note col-span-2">照勞基法第 38 條：半年 3 天、1 年 7 天、2 年 10 天、3 年 14 天、5 年 15 天，滿 10 年起每年加 1 天，最多 30 天。{{ form.grant === "calendar" ? "每年照比例分，除不盡的進位到半小時；離職結算仍要用到職日計算。" : "" }}</p>
           <div class="col-span-2 grid">
             <label class="ck"><input v-model="form.enabled" type="checkbox">啟用</label>
-            <label class="ck"><input v-model="form.usesQuota" type="checkbox">要有額度才能請</label>
+            <label class="ck"><input v-model="form.usesQuota" type="checkbox" :disabled="form.grant !== 'manual'">要有額度才能請</label>
             <label class="ck"><input v-model="form.needsProof" type="checkbox">一定要附證明</label>
             <label class="ck"><input v-model="form.countHolidays" type="checkbox">期間內的假日也算進去</label>
           </div>
@@ -43,13 +48,14 @@ const notice = useNotice();
 const open = ref(false);
 const isNew = ref(false);
 const problem = ref("");
-const blank = (): LeaveType => ({ id: "", name: "", unit: "hour", usesQuota: false, needsProof: false, countHolidays: false, enabled: true, sort: props.company.leaveTypes.length + 1, note: "" });
+const blank = (): LeaveType => ({ id: "", name: "", unit: "hour", usesQuota: false, grant: "manual", extraDays: 0, needsProof: false, countHolidays: false, enabled: true, sort: props.company.leaveTypes.length + 1, note: "" });
 const form = ref<LeaveType>(blank());
-const rules = (t: LeaveType) => [`最少${LEAVE_UNITS[t.unit]}`, t.usesQuota ? "要有額度" : "不限額度", t.needsProof && "要附證明", t.countHolidays && "假日也算"].filter(Boolean).join("、");
+const rules = (t: LeaveType) => [`最少${LEAVE_UNITS[t.unit]}`, t.grant !== "manual" ? `依年資給（${t.grant === "calendar" ? "曆年制" : "週年制"}）` : t.usesQuota ? "要有額度" : "不限額度", t.needsProof && "要附證明", t.countHolidays && "假日也算"].filter(Boolean).join("、");
+watch(() => form.value.grant, (g) => { if (g !== "manual") form.value.usesQuota = true; });
 function edit(t?: LeaveType) { isNew.value = !t; form.value = t ? { ...t } : blank(); problem.value = ""; open.value = true; }
 async function save() {
   try {
-    await session.api(`/company/leave-types/${encodeURIComponent(form.value.id)}`, { method: "PUT", body: { ...form.value, sort: Number(form.value.sort) || 0 } });
+    await session.api(`/company/leave-types/${encodeURIComponent(form.value.id)}`, { method: "PUT", body: { ...form.value, sort: Number(form.value.sort) || 0, extraDays: Number(form.value.extraDays) || 0 } });
     open.value = false;
     notice.ok("假別存好了");
     emit("changed");

@@ -19,11 +19,11 @@ public static class SheetReader
     /// <summary>第一張工作表。</summary>
     public static List<string[]> Read(string name, byte[] bytes) => ReadAll(name, bytes)[0].Rows;
 
-    public static List<Sheet> ReadAll(string name, byte[] bytes)
+    public static List<Sheet> ReadAll(string name, byte[] bytes, IReadOnlySet<string>? words = null)
     {
         var sheets = Path.GetExtension(name).ToLowerInvariant() switch
         {
-            ".csv" or ".txt" or ".tsv" => [new("", Csv(Decode(bytes)))],
+            ".csv" or ".txt" or ".tsv" => [new("", Csv(Decode(bytes, words)))],
             ".xlsx" or ".xls" => Excel(bytes),
             _ => throw AppException.Invalid("只能匯入 Excel（xlsx、xls）或 CSV。"),
         };
@@ -32,12 +32,17 @@ public static class SheetReader
         return sheets;
     }
 
-    /// <summary>台灣的系統常匯出 Big5；不是正確的 UTF-8 就當 Big5 讀。</summary>
-    private static string Decode(byte[] bytes)
+    /// <summary>不是 UTF-8 的，各國編碼都試一次，挑認得最多欄位名稱的；都一樣就當 Big5。</summary>
+    /// <param name="words">認得的欄位名稱。</param>
+    private static string Decode(byte[] bytes, IReadOnlySet<string>? words)
     {
         if (bytes is [0xFF, 0xFE, ..]) return Encoding.Unicode.GetString(bytes)[1..];
+        if (bytes is [0xFE, 0xFF, ..]) return Encoding.BigEndianUnicode.GetString(bytes)[1..];
         try { return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes).TrimStart('\uFEFF'); }
-        catch (DecoderFallbackException) { return Encoding.GetEncoding(950).GetString(bytes); }
+        catch (DecoderFallbackException) { }
+        int Score(string text) => words is null ? 0 : text.Split('\n', 11).Take(10).SelectMany(l => l.Split(',', '\t', ';')).Count(c => words.Contains(Cleaner.Header(c.Trim('"', '\r'))));
+        // Big5、GB18030、Shift-JIS、韓文、西歐
+        return new[] { 950, 54936, 932, 949, 1252 }.Select(page => Encoding.GetEncoding(page).GetString(bytes)).MaxBy(Score)!;
     }
 
     private static List<string[]> Csv(string text)

@@ -34,26 +34,27 @@ public sealed record ImportResult(List<string> Headers, int HeaderRow, List<Impo
 /// <summary>公司資料匯入：對應欄位 → 清洗 → 檢查 → 預覽 → 匯入。預設有任何錯誤就整批都不寫。</summary>
 public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser me, TimeProvider clock)
 {
-    private static readonly string[] EmployeeNames = ["員工編號", "工號", "員編", "員工代號", "員工工號", "編號", "員工號", "員工序號", "人員代號", "人員編號", "職工編號", "empid", "employeeid", "empno", "staffid", "employeenumber", "employeeno", "employeecode", "associateid"];
+    private static readonly string[] EmployeeNames = ["員工編號", "工號", "員編", "員工代號", "員工工號", "編號", "員工號", "員工序號", "人員代號", "人員編號", "職工編號", "empid", "employeeid", "empno", "staffid", "employeenumber", "employeeno", "employeecode", "associateid", "empcode", "社員番号", "社員no", "社員id", "従業員番号", "工号", "员工编号", "员工工号", "员工号", "员工id", "사번", "사원번호", "직원번호", "personalnummer", "personalnr", "mitarbeiternummer", "matricule", "numerodeempleado", "idempleado", "legajo"];
 
     public static readonly Dictionary<string, (string Name, List<ImportField> Fields)> Kinds = new()
     {
         ["employees"] = ("員工", [
             new("id", "員工編號", true, EmployeeNames, "A001"),
-            new("name", "姓名", true, ["員工姓名", "中文姓名", "名字", "name", "fullname", "employeename"], "王小明"),
-            new("department", "部門", false, ["單位", "所屬部門", "部門名稱", "所屬單位", "部門別", "部門全名", "department", "dept", "departmentname", "homedepartment"], "業務部"),
-            new("title", "職稱", false, ["職務", "職位", "職務名稱", "職稱名稱", "title", "position", "jobtitle"], "專員"),
-            new("manager", "直屬主管", false, ["主管", "主管編號", "主管工號", "主管姓名", "直屬主管編號", "直屬主管工號", "直屬主管姓名", "上級主管", "主管email", "manager", "managerid", "managername", "manageremail", "managernumber", "supervisor", "supervisorid", "reportsto"], "A000"),
+            new("name", "姓名", true, ["員工姓名", "中文姓名", "名字", "name", "fullname", "employeename", "empname", "氏名", "社員名", "员工姓名", "이름", "성명", "사원명", "직원명", "nomcomplet", "nombrecompleto"], "王小明"),
+            new("department", "部門", false, ["單位", "所屬部門", "部門名稱", "所屬單位", "部門別", "部門全名", "department", "dept", "departmentname", "homedepartment", "部署", "所属", "所属部署", "部署名", "部门", "所属部门", "部门名称", "부서", "부서명", "소속", "abteilung", "departement", "service", "departamento"], "業務部"),
+            new("title", "職稱", false, ["職務", "職位", "職務名稱", "職稱名稱", "title", "position", "jobtitle", "jobrole", "designation", "役職", "役割", "职位", "岗位", "职务", "岗位名称", "직급", "직위", "직책", "stelle", "funktion", "poste", "fonction", "cargo", "puesto"], "專員"),
+            new("manager", "直屬主管", false, ["主管", "主管編號", "主管工號", "主管姓名", "直屬主管編號", "直屬主管工號", "直屬主管姓名", "上級主管", "主管email", "manager", "managerid", "managername", "manageremail", "managernumber", "supervisor", "supervisorid", "reportsto", "supervisorname", "linemanager", "managerempid", "上長の社員番号", "上長", "上司", "直属leader", "直属上级", "直接上级", "上级", "汇报对象", "直属主管工号", "상사번호", "상사", "직속상사", "vorgesetzter", "managermatricule", "jefe", "jefedirecto"], "A000"),
             new("delegate", "簽核代理人", false, ["代理人", "代理人編號", "代理人工號", "職務代理人", "delegate"], ""),
-            new("hireDate", "到職日", false, ["到職日期", "入職日", "入職日期", "報到日", "報到日期", "受僱日", "任職日", "入廠日", "hiredate", "startdate", "dateofjoining", "joiningdate", "joindate", "datehired"], "113/3/1"),
-            new("email", "Email", false, ["電子郵件", "信箱", "公司信箱", "電子信箱", "mail", "workemail", "emailaddress"], "ming@example.com"),
-            new("userId", "登入帳號", false, ["帳號", "使用者帳號", "ad帳號", "account", "userid", "username"], ""),
+            new("hireDate", "到職日", false, ["到職日期", "入職日", "入職日期", "報到日", "報到日期", "受僱日", "任職日", "入廠日", "hiredate", "startdate", "dateofjoining", "joiningdate", "joindate", "datehired", "dateofhire", "doj", "入社日", "入社年月日", "入职日期", "入职时间", "入职日", "입사일", "입사일자", "eintrittsdatum", "eintritt", "dateembauche", "datedembauche", "fechadeingreso", "fechaingreso", "fechadecontratacion"], "113/3/1"),
+            new("email", "Email", false, ["電子郵件", "信箱", "公司信箱", "電子信箱", "mail", "workemail", "emailaddress", "emailid", "companyemail", "メールアドレス", "メール", "邮箱", "工作邮箱", "电子邮箱", "公司邮箱", "이메일", "emailprofessionnel", "correo", "correoelectronico"], "ming@example.com"),
+            new("userId", "登入帳號", false, ["帳號", "使用者帳號", "ad帳號", "account", "userid", "username", "login", "登录账号", "账号", "アカウント"], ""),
             new("shift", "固定班別", false, ["班別", "預設班別", "shift"], ""),
-            new("status", "在職狀態", false, ["狀態", "是否在職", "在職", "任職狀態", "員工狀態", "人員狀態", "status", "employeestatus", "employmentstatus"], "在職"),
-            new("endDate", "離職日", false, ["離職日期", "離職生效日", "enddate", "terminationdate", "leavingdate"], ""),
+            new("status", "在職狀態", false, ["狀態", "是否在職", "在職", "任職狀態", "員工狀態", "人員狀態", "status", "employeestatus", "employmentstatus", "在籍状況", "在籍区分", "状态", "在职状态", "员工状态", "재직상태", "재직여부", "statut", "estado"], "在職"),
+            new("endDate", "離職日", false, ["離職日期", "離職生效日", "enddate", "terminationdate", "leavingdate", "exitdate", "lastworkingday", "最後工作日", "退職日", "退社日", "离职日期", "离职时间", "퇴사일", "퇴직일", "austrittsdatum", "austritt", "datesortie", "datedesortie", "fechadebaja"], ""),
             new("seniorityDate", "年資起算日", false, ["年資計算日", "特休起算日", "年資起始日", "senioritydate"], ""),
-            new("lastName", "姓", false, ["姓氏", "lastname", "surname", "familyname"], ""),
-            new("firstName", "名", false, ["firstname", "givenname"], ""),
+            new("weeklyHours", "每週工時（部分工時才填）", false, ["每週工時", "週工時", "每周工时", "約定工時", "weeklyhours", "hoursperweek", "standardhours", "週所定労働時間", "소정근로시간", "wochenstunden", "wochenarbeitszeit"], ""),
+            new("lastName", "姓", false, ["姓氏", "lastname", "surname", "familyname", "lname", "last", "nachname", "nom", "apellido", "apellidos", "sei"], ""),
+            new("firstName", "名", false, ["firstname", "givenname", "fname", "first", "vorname", "prenom", "nombre", "nombres", "mei"], ""),
         ]),
         ["calendar"] = ("假日", [
             new("date", "日期", true, ["西元日期", "date"], "2027-01-01"),
@@ -125,7 +126,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
 
         // 多張工作表時，挑欄位對得到最多的那一張
         int Known(string[] row) => def.Fields.Count(f => row.Any(h => Matches(f, h)));
-        var sheets = SheetReader.ReadAll(fileName, bytes).Where(x => x.Rows.Count > 0).Select(x =>
+        var sheets = SheetReader.ReadAll(fileName, bytes, Known_(def.Fields)).Where(x => x.Rows.Count > 0).Select(x =>
         {
             var rows = x.Rows.Select((cells, i) => new SheetRow(i + 1, cells)).ToList();
             var grid = kind == "roster" ? RosterGrid.Read(rows, Path.GetFileNameWithoutExtension(fileName), x.Name, month, h => def.Fields.Any(f => Matches(f, h))) : null;
@@ -141,12 +142,14 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         var headers = Headers(sheet.Rows[sheet.At].Cells);
         _options = Complete(def.Fields, headers, given, saved, kind == "employees") with { Sheet = sheets.Count > 1 ? sheet.Name : null };
         var columns = _options.Columns!;
+        // 德文、法文的檔案常是「Name、Vorname」：Name 只有姓
+        if (given?.Columns is null && kind == "employees" && columns.ContainsKey("firstName") && !columns.ContainsKey("lastName") && columns.Remove("name", out var only)) columns["lastName"] = only;
         _mapped = [.. columns.Keys];
         if (sheet.Grid is { } g) _notes.Add($"看出是一人一列的班表{(g.Month is { } m0 ? $"，第一天在 {m0.Year} 年 {m0.Month} 月" : "")}，已經拆成每人每天一筆。");
 
         var index = headers.Select((h, i) => (h, i)).ToDictionary(x => x.h, x => x.i);
         var rows = sheet.Rows.Skip(sheet.At + 1).Where(x => x.Cells.Any(c => !string.IsNullOrWhiteSpace(c)))
-            .Select((x, i) => new Row(i + 1, x.Number, columns.ToDictionary(m => m.Key, m => Cell(x.Cells, index[m.Value]))
+            .Select((x, i) => new Row(i + 1, x.Number, columns.ToDictionary(m => m.Key, m => kind == "employees" ? Blank(Cell(x.Cells, index[m.Value])) : Cell(x.Cells, index[m.Value]))
                 .Concat(_options.Custom!.Select(h => KeyValuePair.Create($"custom:{h}", Cell(x.Cells, index[h])))).ToDictionary())).ToList();
         rows = DropRemarks(def.Fields, rows);
         if (kind == "employees" && !_mapped.Contains("name") && (_mapped.Contains("lastName") || _mapped.Contains("firstName")))
@@ -234,8 +237,8 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
     /// <summary>「林 大明」和「林大明」是同一個名字；英文名字的空白要留著。</summary>
     private static string NameKey(string s) => s.Any(c => c >= '\u2E80') ? s.Replace(" ", "") : s.ToLowerInvariant();
 
-    /// <summary>Excel 會把 0012 變成 12，比對時不管開頭的 0 和大小寫。</summary>
-    private static string IdKey(string s) => s.TrimStart('0').ToLowerInvariant();
+    /// <summary>Excel 會把 0012 變成 12，有些系統會把 48 匯出成 48.0，比對時不管這些和大小寫。</summary>
+    private static string IdKey(string s) => (s.EndsWith(".0") ? s[..^2] : s).TrimStart('0').ToLowerInvariant();
 
     /// <summary>用編號、Email 或姓名找人。</summary>
     private sealed class People(IReadOnlyCollection<Employee> all)
@@ -268,6 +271,12 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         public Employee? Twin(string id) => _ids.ContainsKey(id) ? null : _loose[IdKey(id)].FirstOrDefault();
     }
 
+    /// <summary>猜檔案編碼用：解對了，第一列才會是認得的欄位名稱。</summary>
+    private static HashSet<string> Known_(List<ImportField> fields) => [.. fields.SelectMany(f => f.Aliases.Append(f.Name)).Select(Cleaner.Header)];
+
+    /// <summary>很多系統用這些字代表沒有資料。</summary>
+    private static string Blank(string s) => s.ToLowerInvariant() is "-" or "--" or "n/a" or "#n/a" or "na" or "nan" or "null" or "none" or "nil" or "無" or "无" or "なし" or "없음" ? "" : s;
+
     private static string Cell(string[] row, int i) => i < row.Length ? Cleaner.Text(row[i]) : "";
     private static bool Matches(ImportField f, string header) => Cleaner.Header(header) is { Length: > 0 } h && f.Aliases.Append(f.Name).Any(a => Cleaner.Header(a) == h);
 
@@ -290,7 +299,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         var columns = (use?.Columns ?? []).Where(m => known.Contains(m.Value) && fields.Any(f => f.Key == m.Key)).ToDictionary();
         if (given?.Columns is null)
             foreach (var f in fields.Where(f => !columns.ContainsKey(f.Key)))
-                if (headers.FirstOrDefault(h => Matches(f, h) && !columns.ContainsValue(h)) is { } hit) columns[f.Key] = hit;
+                if (headers.Where(h => Matches(f, h) && !columns.ContainsValue(h)).OrderByDescending(h => f.Key is "manager" or "delegate" && ById().IsMatch(h)).FirstOrDefault() is { } hit) columns[f.Key] = hit;
         var extra = !custom ? [] : (use?.Custom ?? []).Where(h => known.Contains(h) && !columns.ContainsValue(h)).Distinct().ToList();
         // 換了欄位就重新看是天數還是時數
         if (given is null && saved is not null && saved.Columns?.GetValueOrDefault("days") != columns.GetValueOrDefault("days")) use = saved with { Hours = null };
@@ -320,6 +329,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         _choices["shift"] = [.. shifts.Select(x => new Choice(x.Id, x.Name)), new(Skip, "公司預設班")];
         _choices["status"] = [new(Active, "在職"), new(Inactive, "離職")];
         var touched = new List<(Row Row, Employee E, bool New)>();
+        var badMails = new List<int>();
         foreach (var r in rows.DistinctBy(r => r["id"]))
         {
             if (r["id"].Length > 50) { Fail(r, "員工編號", "太長"); continue; }
@@ -331,11 +341,16 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             Set("name", "姓名", 100, v => e!.Name = v);
             Set("department", "部門", 100, v => e!.Department = v);
             Set("title", "職稱", 100, v => e!.Title = v);
-            Set("email", "Email", 200, v => e!.Email = v);
+            // Email 不影響簽核，寫錯就先留空，不要擋住整個人
+            Set("email", "Email", 200, v => { if (CompanyEndpoints.IsEmail(v)) e!.Email = v; else badMails.Add(r.Number); });
             Set("userId", "登入帳號", 100, v => e!.UserId = v);
             void SetDate(string key, string name, Action<DateOnly> set) { if (!r.Has(key)) return; if (DateOf(r[key]) is { } d) set(d); else Fail(r, name, $"看不懂日期「{r[key]}」"); }
-            SetDate("hireDate", "到職日", d => e!.HireDate = d);
-            SetDate("seniorityDate", "年資起算日", d => e!.SeniorityDate = d);
+            SetDate("hireDate", "到職日", d => { if (CompanyEndpoints.Plausible(d, today)) e!.HireDate = d; else Fail(r, "到職日", $"「{r["hireDate"]}」不合理，請檢查年份"); });
+            SetDate("seniorityDate", "年資起算日", d => { if (CompanyEndpoints.Plausible(d, today)) e!.SeniorityDate = d; else Fail(r, "年資起算日", $"「{r["seniorityDate"]}」不合理，請檢查年份"); });
+            if (r.Has("weeklyHours"))
+            {
+                if (Cleaner.Amount(r["weeklyHours"], true) is { Days: 0, Hours: > 0 and <= 60 } w) e!.WeeklyHours = w.Hours; else Fail(r, "每週工時", $"「{r["weeklyHours"]}」要在 0 到 60 小時之間");
+            }
             if (r.Has("shift"))
             {
                 var code = Mapped("shift", r["shift"]) ?? r["shift"];
@@ -343,7 +358,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             }
             if (r.Has("status")) { if (IsActive(Mapped("status", r["status"]) ?? r["status"]) is { } on) e!.Active = on; else Unknown(r, "status", "在職狀態", r["status"]); }
             // 有離職日又已經過了，就是離職，不管狀態欄怎麼寫
-            SetDate("endDate", "離職日", d => { if (d < today) e!.Active = false; });
+            SetDate("endDate", "離職日", d => { e!.EndDate = d; if (d < e.HireDate) Fail(r, "離職日", "早於到職日"); if (d < today) e.Active = false; });
             if (custom.Count > 0)
             {
                 var extra = Json.Read<JsonObject>(e!.CustomJson);
@@ -352,6 +367,8 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             }
             touched.Add((r, e!, isNew));
         }
+
+        if (badMails.Count > 0) _notes.Add($"有 {badMails.Count} 個 Email 格式不對，先不匯入：第 {string.Join("、", badMails.Take(8))} 列{(badMails.Count > 8 ? "等" : "")}。");
 
         // 主管和代理人可能在後面的列才出現，所以等全部讀完再找
         var people = new People([.. all.Values]);
@@ -386,7 +403,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
                 {
                     "id" => e.Id, "name" => e.Name, "department" => e.Department, "title" => e.Title, "email" => e.Email, "userId" => e.UserId,
                     "manager" => e.ManagerId is { } m ? all[m].Name : "", "delegate" => e.DelegateId is { } d ? all[d].Name : "",
-                    "hireDate" => e.HireDate?.ToString("yyyy-MM-dd") ?? "", "shift" => e.ShiftId ?? "", "seniorityDate" => e.SeniorityDate?.ToString("yyyy-MM-dd") ?? "", "endDate" => r["endDate"], _ => e.Active ? "在職" : "離職",
+                    "hireDate" => e.HireDate?.ToString("yyyy-MM-dd") ?? "", "shift" => e.ShiftId ?? "", "seniorityDate" => e.SeniorityDate?.ToString("yyyy-MM-dd") ?? "", "endDate" => e.EndDate?.ToString("yyyy-MM-dd") ?? "", "weeklyHours" => e.WeeklyHours?.ToString("0.##") ?? "", _ => e.Active ? "在職" : "離職",
                 })]);
     }
 
@@ -515,11 +532,13 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
 
     private static bool? IsActive(string s) => s.ToLowerInvariant() switch
     {
-        Active or "在職" or "在職中" or "是" or "y" or "yes" or "1" or "true" or "正職" or "試用" or "試用期" or "留停" or "留職停薪" or "育嬰留停" or "on leave" or "loa" or "leave of absence" or "employed" => true,
-        Inactive or "離職" or "否" or "n" or "no" or "0" or "false" or "已離職" or "離退" or "退休" or "資遣" or "terminated" or "resigned" or "retired" or "left" => false,
+        Active or "在職" or "在職中" or "是" or "y" or "yes" or "1" or "true" or "正職" or "試用" or "試用期" or "留停" or "留職停薪" or "在籍" or "休職" or "休職中" or "在职" or "正式" or "试用" or "试用期" or "转正" or "재직" or "재직중" or "휴직" or "aktiv" or "actif" or "activo" or "current" or "probation" or "育嬰留停" or "on leave" or "loa" or "leave of absence" or "employed" => true,
+        Inactive or "離職" or "否" or "n" or "no" or "0" or "false" or "已離職" or "退職" or "退社" or "离职" or "已离职" or "퇴사" or "퇴직" or "inaktiv" or "ausgeschieden" or "inactif" or "sorti" or "inactivo" or "baja" or "former" or "deceased" or "離退" or "退休" or "資遣" or "terminated" or "resigned" or "retired" or "left" => false,
         _ => null,
     };
 
     [GeneratedRegex(@"(\d{2}):?(\d{2})\s*[-~～–至]\s*(\d{2}):?(\d{2})")] private static partial Regex Clock();
+    // 主管的編號和姓名都有時，用編號比較準
+    [GeneratedRegex("編號|工號|工号|番号|번호|number|matricule|[ _]?id$", RegexOptions.IgnoreCase)] private static partial Regex ById();
     [GeneratedRegex("時數|小時|hour|hrs", RegexOptions.IgnoreCase)] private static partial Regex HourHeader();
 }

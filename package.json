@@ -5,6 +5,8 @@
   "scripts": {
     "start": "node scripts/run.mjs start",
     "dev": "node scripts/run.mjs dev",
-    "test": "node scripts/run.mjs test"
+    "test": "node scripts/run.mjs test",
+    "real": "node scripts/real-data.mjs",
+    "load": "node --no-warnings scripts/load-test.mjs"
   }
 }

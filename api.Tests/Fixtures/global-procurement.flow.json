@@ -1,0 +1,1800 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "stageName": "開始",
+      "type": 0,
+      "positionX": 1000,
+      "positionY": 60,
+      "rules": []
+    },
+    {
+      "id": "intake",
+      "stageName": "申請受理",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 210,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "已收到申請"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "緊急案件",
+                "op": "=",
+                "value": "是"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "緊急案件，請優先處理"
+          }
+        }
+      ]
+    },
+    {
+      "id": "supplement",
+      "stageName": "補件作業",
+      "type": 1,
+      "positionX": 1520,
+      "positionY": 360,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "文件齊備",
+                "op": "=",
+                "value": "否"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "文件不齊，請於 3 日內補件"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancelled",
+      "stageName": "逾期取消",
+      "type": 1,
+      "positionX": 2040,
+      "positionY": 510,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "補件逾期，申請已取消"
+          }
+        }
+      ]
+    },
+    {
+      "id": "classify",
+      "stageName": "案件分類",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 510,
+      "rules": []
+    },
+    {
+      "id": "vendor",
+      "stageName": "供應商查核",
+      "type": 1,
+      "positionX": 740,
+      "positionY": 660,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "供應商狀態",
+                "op": "=",
+                "value": "新"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "建立新供應商檔案"
+          }
+        }
+      ]
+    },
+    {
+      "id": "travel",
+      "stageName": "差旅政策檢查",
+      "type": 1,
+      "positionX": 1520,
+      "positionY": 660,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "差旅政策",
+                "op": "=",
+                "value": "違反"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "行程違反差旅政策"
+          }
+        }
+      ]
+    },
+    {
+      "id": "travelEx",
+      "stageName": "差旅例外審核",
+      "type": 1,
+      "positionX": 1780,
+      "positionY": 810,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "請審核差旅例外"
+          }
+        }
+      ]
+    },
+    {
+      "id": "kyc",
+      "stageName": "供應商 KYC",
+      "type": 1,
+      "positionX": 480,
+      "positionY": 810,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "交易地區",
+                "op": "=",
+                "value": "高風險"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "高風險地區，請核對制裁名單"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "執行 KYC 查核"
+          }
+        }
+      ]
+    },
+    {
+      "id": "edd",
+      "stageName": "加強盡職調查",
+      "type": 1,
+      "positionX": 220,
+      "positionY": 960,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "執行加強盡職調查"
+          }
+        }
+      ]
+    },
+    {
+      "id": "risk",
+      "stageName": "供應商風險評級",
+      "type": 1,
+      "positionX": 740,
+      "positionY": 1110,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "OR",
+            "leaves": [
+              {
+                "field": "供應商風險",
+                "op": "=",
+                "value": "高"
+              }
+            ],
+            "groups": [
+              {
+                "operator": "AND",
+                "leaves": [
+                  {
+                    "field": "交易地區",
+                    "op": "=",
+                    "value": "高風險"
+                  },
+                  {
+                    "field": "供應商風險",
+                    "op": "=",
+                    "value": "中"
+                  }
+                ],
+                "groups": []
+              }
+            ]
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "供應商風險偏高"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "供應商風險",
+                "op": "=",
+                "value": "低"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "供應商風險可控"
+          }
+        }
+      ]
+    },
+    {
+      "id": "proc",
+      "stageName": "採購審查",
+      "type": 1,
+      "positionX": 480,
+      "positionY": 1260,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "申請金額",
+                "op": ">=",
+                "value": "100000"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "需附三家比價"
+          }
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "stageName": "法務審查",
+      "type": 1,
+      "positionX": 740,
+      "positionY": 1260,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "申請類型",
+                "op": "=",
+                "value": "合約"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "審閱合約條款"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "交易地區",
+                "op": "!=",
+                "value": "國內"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "確認準據法與管轄"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sec",
+      "stageName": "資安審查",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 1260,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "資料存取",
+                "op": "=",
+                "value": "個資"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "執行個資影響評估"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "資料存取",
+                "op": "=",
+                "value": "一般"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "跨境資料存取檢查"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "stageName": "審查彙整",
+      "type": 1,
+      "positionX": 740,
+      "positionY": 1410,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "OR",
+            "leaves": [
+              {
+                "field": "採購審查結果",
+                "op": "=",
+                "value": "退回"
+              },
+              {
+                "field": "法務審查結果",
+                "op": "=",
+                "value": "退回"
+              },
+              {
+                "field": "資安審查結果",
+                "op": "=",
+                "value": "退回"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "有審查單位退回"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "stageName": "預算檢查",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 1560,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "超出預算",
+                "op": "=",
+                "value": "是"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "已超出預算"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budgetAdd",
+      "stageName": "預算追加",
+      "type": 1,
+      "positionX": 1260,
+      "positionY": 1710,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "請審核預算追加"
+          }
+        }
+      ]
+    },
+    {
+      "id": "router",
+      "stageName": "簽核分級",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 1860,
+      "rules": []
+    },
+    {
+      "id": "auto",
+      "stageName": "快速核准",
+      "type": 1,
+      "positionX": 480,
+      "positionY": 2010,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "小額緊急，系統自動核准"
+          }
+        }
+      ]
+    },
+    {
+      "id": "manager",
+      "stageName": "主管簽核",
+      "type": 1,
+      "positionX": 740,
+      "positionY": 2010,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "請主管簽核"
+          }
+        }
+      ]
+    },
+    {
+      "id": "director",
+      "stageName": "處長簽核",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 2010,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "請處長簽核"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cfo",
+      "stageName": "財務長簽核",
+      "type": 1,
+      "positionX": 1260,
+      "positionY": 2010,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "請財務長簽核"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "超出預算",
+                "op": "=",
+                "value": "是"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "含預算追加，請留意"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ceo",
+      "stageName": "總經理簽核",
+      "type": 1,
+      "positionX": 1520,
+      "positionY": 2010,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "請總經理簽核"
+          }
+        }
+      ]
+    },
+    {
+      "id": "board",
+      "stageName": "董事會決議",
+      "type": 1,
+      "positionX": 1780,
+      "positionY": 2160,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "申請金額",
+                "op": ">=",
+                "value": "20000000"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "重大金額，排入董事會"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "交易地區",
+                "op": "=",
+                "value": "高風險"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "高風險地區，排入董事會"
+          }
+        }
+      ]
+    },
+    {
+      "id": "final",
+      "stageName": "用印與下單",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 2310,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "申請類型",
+                "op": "=",
+                "value": "合約"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "安排合約用印"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "申請類型",
+                "op": "!=",
+                "value": "合約"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "建立採購單"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fx",
+      "stageName": "匯率避險",
+      "type": 1,
+      "positionX": 1260,
+      "positionY": 2460,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "承作遠期外匯"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pay",
+      "stageName": "付款執行",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 2610,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "付款結果",
+                "op": "=",
+                "value": "成功"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "付款完成"
+          }
+        },
+        {
+          "sort": 1,
+          "condition": {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "付款結果",
+                "op": "=",
+                "value": "失敗"
+              }
+            ],
+            "groups": []
+          },
+          "action": {
+            "type": 2,
+            "targetUser": 2,
+            "message": "付款失敗"
+          }
+        }
+      ]
+    },
+    {
+      "id": "payFix",
+      "stageName": "付款異常處理",
+      "type": 1,
+      "positionX": 1260,
+      "positionY": 2760,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "人工確認帳戶並重新付款"
+          }
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "stageName": "內部稽核",
+      "type": 1,
+      "positionX": 740,
+      "positionY": 2760,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 3,
+            "targetUser": 2,
+            "message": "列入稽核抽查"
+          }
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "stageName": "歸檔",
+      "type": 1,
+      "positionX": 1000,
+      "positionY": 2910,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "案件已歸檔"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rejected",
+      "stageName": "駁回通知",
+      "type": 1,
+      "positionX": 2040,
+      "positionY": 2460,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 2,
+            "message": "申請已駁回"
+          }
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "stageName": "結束",
+      "type": -1,
+      "positionX": 1520,
+      "positionY": 3060,
+      "rules": []
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "start",
+      "targetNodeId": "intake",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "intake",
+      "targetNodeId": "classify",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "文件齊備",
+            "op": "=",
+            "value": "是"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "intake",
+      "targetNodeId": "supplement",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "文件齊備",
+            "op": "=",
+            "value": "否"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "supplement",
+      "targetNodeId": "classify",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "補件結果",
+            "op": "=",
+            "value": "已補齊"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "supplement",
+      "targetNodeId": "cancelled",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "補件結果",
+            "op": "=",
+            "value": "逾期"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "cancelled",
+      "targetNodeId": "end",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "classify",
+      "targetNodeId": "vendor",
+      "condition": {
+        "operator": "OR",
+        "leaves": [
+          {
+            "field": "申請類型",
+            "op": "=",
+            "value": "採購"
+          },
+          {
+            "field": "申請類型",
+            "op": "=",
+            "value": "合約"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "classify",
+      "targetNodeId": "travel",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "申請類型",
+            "op": "=",
+            "value": "差旅"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "travel",
+      "targetNodeId": "budget",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "差旅政策",
+            "op": "=",
+            "value": "符合"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "travel",
+      "targetNodeId": "travelEx",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "差旅政策",
+            "op": "=",
+            "value": "例外"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "travel",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "差旅政策",
+            "op": "=",
+            "value": "違反"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "travelEx",
+      "targetNodeId": "budget",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "差旅例外結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "travelEx",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "差旅例外結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "vendor",
+      "targetNodeId": "kyc",
+      "condition": {
+        "operator": "OR",
+        "leaves": [
+          {
+            "field": "供應商狀態",
+            "op": "=",
+            "value": "新"
+          },
+          {
+            "field": "交易地區",
+            "op": "=",
+            "value": "高風險"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "vendor",
+      "targetNodeId": "risk",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "供應商狀態",
+            "op": "=",
+            "value": "既有"
+          },
+          {
+            "field": "交易地區",
+            "op": "!=",
+            "value": "高風險"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "kyc",
+      "targetNodeId": "risk",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "KYC 結果",
+            "op": "=",
+            "value": "通過"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "kyc",
+      "targetNodeId": "edd",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "KYC 結果",
+            "op": "=",
+            "value": "存疑"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "kyc",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "KYC 結果",
+            "op": "=",
+            "value": "拒絕"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "edd",
+      "targetNodeId": "risk",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "盡職調查結果",
+            "op": "=",
+            "value": "通過"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "edd",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "盡職調查結果",
+            "op": "=",
+            "value": "拒絕"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "risk",
+      "targetNodeId": "proc",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "risk",
+      "targetNodeId": "legal",
+      "condition": {
+        "operator": "OR",
+        "leaves": [
+          {
+            "field": "申請類型",
+            "op": "=",
+            "value": "合約"
+          },
+          {
+            "field": "申請金額",
+            "op": ">=",
+            "value": "500000"
+          },
+          {
+            "field": "交易地區",
+            "op": "!=",
+            "value": "國內"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "risk",
+      "targetNodeId": "sec",
+      "condition": {
+        "operator": "OR",
+        "leaves": [
+          {
+            "field": "資料存取",
+            "op": "=",
+            "value": "個資"
+          }
+        ],
+        "groups": [
+          {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "資料存取",
+                "op": "=",
+                "value": "一般"
+              },
+              {
+                "field": "交易地區",
+                "op": "!=",
+                "value": "國內"
+              }
+            ],
+            "groups": []
+          }
+        ]
+      }
+    },
+    {
+      "sourceNodeId": "proc",
+      "targetNodeId": "hub",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "legal",
+      "targetNodeId": "hub",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "sec",
+      "targetNodeId": "hub",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "hub",
+      "targetNodeId": "budget",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "採購審查結果",
+            "op": "!=",
+            "value": "退回"
+          },
+          {
+            "field": "法務審查結果",
+            "op": "!=",
+            "value": "退回"
+          },
+          {
+            "field": "資安審查結果",
+            "op": "!=",
+            "value": "退回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "hub",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "OR",
+        "leaves": [
+          {
+            "field": "採購審查結果",
+            "op": "=",
+            "value": "退回"
+          },
+          {
+            "field": "法務審查結果",
+            "op": "=",
+            "value": "退回"
+          },
+          {
+            "field": "資安審查結果",
+            "op": "=",
+            "value": "退回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "budget",
+      "targetNodeId": "router",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "超出預算",
+            "op": "=",
+            "value": "否"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "budget",
+      "targetNodeId": "budgetAdd",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "超出預算",
+            "op": "=",
+            "value": "是"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "budgetAdd",
+      "targetNodeId": "router",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "預算追加結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "budgetAdd",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "預算追加結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "router",
+      "targetNodeId": "auto",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "申請金額",
+            "op": "<",
+            "value": "10000"
+          },
+          {
+            "field": "緊急案件",
+            "op": "=",
+            "value": "是"
+          },
+          {
+            "field": "申請類型",
+            "op": "!=",
+            "value": "合約"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "router",
+      "targetNodeId": "manager",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "申請金額",
+            "op": "<",
+            "value": "50000"
+          }
+        ],
+        "groups": [
+          {
+            "operator": "OR",
+            "leaves": [
+              {
+                "field": "申請金額",
+                "op": ">=",
+                "value": "10000"
+              },
+              {
+                "field": "緊急案件",
+                "op": "!=",
+                "value": "是"
+              },
+              {
+                "field": "申請類型",
+                "op": "=",
+                "value": "合約"
+              }
+            ],
+            "groups": []
+          }
+        ]
+      }
+    },
+    {
+      "sourceNodeId": "router",
+      "targetNodeId": "director",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "申請金額",
+            "op": ">=",
+            "value": "50000"
+          },
+          {
+            "field": "申請金額",
+            "op": "<",
+            "value": "500000"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "router",
+      "targetNodeId": "cfo",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "申請金額",
+            "op": ">=",
+            "value": "500000"
+          },
+          {
+            "field": "申請金額",
+            "op": "<",
+            "value": "5000000"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "router",
+      "targetNodeId": "ceo",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "申請金額",
+            "op": ">=",
+            "value": "5000000"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "auto",
+      "targetNodeId": "final",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "manager",
+      "targetNodeId": "final",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "manager",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "director",
+      "targetNodeId": "final",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "director",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "cfo",
+      "targetNodeId": "final",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "cfo",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "ceo",
+      "targetNodeId": "final",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": [
+          {
+            "operator": "AND",
+            "leaves": [
+              {
+                "field": "交易地區",
+                "op": "!=",
+                "value": "高風險"
+              },
+              {
+                "field": "申請金額",
+                "op": "<",
+                "value": "20000000"
+              }
+            ],
+            "groups": []
+          }
+        ]
+      }
+    },
+    {
+      "sourceNodeId": "ceo",
+      "targetNodeId": "board",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": [
+          {
+            "operator": "OR",
+            "leaves": [
+              {
+                "field": "申請金額",
+                "op": ">=",
+                "value": "20000000"
+              },
+              {
+                "field": "交易地區",
+                "op": "=",
+                "value": "高風險"
+              }
+            ],
+            "groups": []
+          }
+        ]
+      }
+    },
+    {
+      "sourceNodeId": "ceo",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "board",
+      "targetNodeId": "final",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "董事會結果",
+            "op": "=",
+            "value": "通過"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "board",
+      "targetNodeId": "rejected",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "董事會結果",
+            "op": "=",
+            "value": "否決"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "final",
+      "targetNodeId": "fx",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "幣別",
+            "op": "!=",
+            "value": "TWD"
+          },
+          {
+            "field": "申請金額",
+            "op": ">=",
+            "value": "1000000"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "final",
+      "targetNodeId": "pay",
+      "condition": {
+        "operator": "OR",
+        "leaves": [
+          {
+            "field": "幣別",
+            "op": "=",
+            "value": "TWD"
+          },
+          {
+            "field": "申請金額",
+            "op": "<",
+            "value": "1000000"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "fx",
+      "targetNodeId": "pay",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "pay",
+      "targetNodeId": "payFix",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "付款結果",
+            "op": "=",
+            "value": "失敗"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "pay",
+      "targetNodeId": "audit",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "付款結果",
+            "op": "=",
+            "value": "成功"
+          }
+        ],
+        "groups": [
+          {
+            "operator": "OR",
+            "leaves": [
+              {
+                "field": "申請金額",
+                "op": ">=",
+                "value": "5000000"
+              },
+              {
+                "field": "供應商風險",
+                "op": "=",
+                "value": "高"
+              }
+            ],
+            "groups": []
+          }
+        ]
+      }
+    },
+    {
+      "sourceNodeId": "pay",
+      "targetNodeId": "archive",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "付款結果",
+            "op": "=",
+            "value": "成功"
+          },
+          {
+            "field": "申請金額",
+            "op": "<",
+            "value": "5000000"
+          },
+          {
+            "field": "供應商風險",
+            "op": "!=",
+            "value": "高"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "payFix",
+      "targetNodeId": "archive",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "audit",
+      "targetNodeId": "archive",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "archive",
+      "targetNodeId": "end",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "rejected",
+      "targetNodeId": "end",
+      "condition": null
+    }
+  ]
+}

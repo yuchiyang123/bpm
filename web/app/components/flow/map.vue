@@ -14,7 +14,7 @@
       <button type="button" class="tool" aria-label="放大" @click="zoomIn({ duration: 200 })">＋</button>
       <button type="button" class="tool" aria-label="縮小" @click="zoomOut({ duration: 200 })">－</button>
       <button type="button" class="tool" @click="fitView({ duration: 400, padding: 0.08 })">全圖</button>
-      <button v-if="states" type="button" class="tool" @click="reset(400)">目前位置</button>
+      <button v-if="states" type="button" class="tool" @click="reset(400)">{{ route ? "這條路線" : "目前位置" }}</button>
     </div>
     <ul v-if="states" class="legend" aria-hidden="true">
       <li class="is-done">走過</li><li class="is-waiting">停在這裡</li><li class="is-joining">等其他分支</li><li class="is-stuck">卡住</li><li class="is-none">未走到</li>
@@ -30,7 +30,7 @@ import "@vue-flow/core/dist/style.css";
 import type { FlowSnapshot, NodeState } from "~/types/bpm";
 
 const props = defineProps<{
-  flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; embedded?: boolean;
+  flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; embedded?: boolean; route?: string[];
 }>();
 const emit = defineEmits<{ pick: [id: string] }>();
 const flowId = `map-${useId()}`;
@@ -63,13 +63,15 @@ const caption = computed(() => {
 /** 有進行中的關卡就對準它，不然看全圖。 */
 function reset(duration: number) {
   const here = Object.entries(props.states ?? {}).filter(([, s]) => s === "waiting" || s === "stuck").map(([id]) => id);
+  if (props.route) return void fit(props.route);
   fitView({ duration, padding: here.length ? 0.6 : 0.08, nodes: here.length ? here : undefined, maxZoom: 1 });
 }
 function center(id: string) {
   const n = props.flow.nodes.find((x) => x.id === id);
   if (n) setCenter(n.positionX + 80, n.positionY + 25, { zoom: 0.9, duration: 350 });
 }
-defineExpose({ center, reset });
+const fit = (ids: string[]) => fitView({ nodes: ids, duration: 350, padding: 0.12, maxZoom: 1 });
+defineExpose({ center, reset, fit });
 </script>
 
 <style>

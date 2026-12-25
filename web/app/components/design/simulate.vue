@@ -14,14 +14,14 @@
       <p v-if="!applicant.length && !staged.length" class="note mt-6">還沒有元件對應到流程欄位，先到「流程」頁對應。</p>
     </div>
     <div class="sim-out">
-      <div class="sim-map"><FlowMap ref="map" :flow="designer.flow!" :states="states" :taken="taken" :subs="subs" /></div>
+      <div class="sim-map"><FlowMap ref="map" :flow="designer.flow!" :states="states" :taken="taken" :subs="subs" :route="sim?.steps.map((s) => s.nodeId)" /></div>
       <div class="sim-bar">
         <p v-if="problem" class="error-text">{{ problem }}</p>
         <template v-else-if="sim">
           <div class="scrub">
-            <button type="button" class="tool" :disabled="at <= 1" aria-label="上一步" @click="at--">←</button>
-            <input v-model.number="at" type="range" min="1" :max="sim.steps.length" :aria-label="`第 ${at} 步，共 ${sim.steps.length} 步`">
-            <button type="button" class="tool" :disabled="at >= sim.steps.length" aria-label="下一步" @click="at++">→</button>
+            <button type="button" class="tool" :disabled="at <= 1" aria-label="上一步" @click="walk(at - 1)">←</button>
+            <input :key="sim.steps.length" v-model.number="at" type="range" min="1" :max="sim.steps.length" @input="walk(at)" :aria-label="`第 ${at} 步，共 ${sim.steps.length} 步`">
+            <button type="button" class="tool" :disabled="at >= sim.steps.length" aria-label="下一步" @click="walk(at + 1)">→</button>
             <span class="note t-num">{{ at }}/{{ sim.steps.length }}</span>
           </div>
           <p class="sim-now"><b>{{ step?.name }}</b><span class="note">{{ step?.roleName ? `${step.roleName}處理` : "自動通過" }}</span></p>
@@ -41,7 +41,7 @@ const values = ref<FormValues>(initialValues(designer.draft.schema));
 const sim = ref<Simulation | null>(null);
 const at = ref(1);
 const problem = ref("");
-const map = useTemplateRef<{ center: (id: string) => void }>("map");
+const map = useTemplateRef<{ center: (id: string) => void; fit: (ids: string[]) => void }>("map");
 
 // 影響路線的欄位，加上它們的顯示條件用到的欄位
 const relevant = computed(() => {
@@ -62,7 +62,7 @@ const shown = computed(() => sim.value?.steps.slice(0, at.value) ?? []);
 const states = computed<Record<string, NodeState>>(() => Object.fromEntries(shown.value.map((s) => [s.nodeId, s.state])));
 const taken = computed(() => { const on = new Set(shown.value.map((s) => s.nodeId)); return sim.value?.edges.filter((i) => { const e = designer.flow!.edges[i]!; return on.has(e.sourceNodeId) && on.has(e.targetNodeId); }); });
 const subs = computed(() => Object.fromEntries(sim.value?.steps.map((s) => [s.nodeId, s.roleName ?? ""]) ?? []));
-watch(at, () => { if (step.value) map.value?.center(step.value.nodeId); });
+function walk(to: number) { at.value = to; if (step.value) map.value?.center(step.value.nodeId); }
 
 let ticket = 0;
 async function run() {
@@ -75,6 +75,7 @@ async function run() {
     sim.value = s;
     problem.value = "";
     at.value = wasEnd ? s.steps.length : Math.min(at.value, s.steps.length);
+    map.value?.fit(s.steps.map((x) => x.nodeId)); // 重算後看整條路線
   } catch (e) { if (mine === ticket) problem.value = (e as Error).message; }
 }
 const runSoon = useDebounceFn(run, 200);
@@ -98,7 +99,7 @@ function randomize() {
 
 <style scoped>
 .sim { display: grid; grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr); height: 100%; }
-.sim-in { overflow-y: auto; padding: 1.75rem var(--gutter) 4rem; container-type: inline-size; }
+.sim-in { position: relative; overflow-y: auto; padding: 1.75rem var(--gutter) 4rem; container-type: inline-size; }
 .sim-out { display: grid; grid-template-rows: minmax(0, 1fr) auto; border-left: 1px solid var(--ui-border); min-height: 0; }
 .sim-map { min-height: 0; }
 .sim-bar { min-height: 8.5rem; padding: 0.9rem 1.25rem 1.1rem; border-top: 1px solid var(--ui-border); background: var(--ui-bg-elevated); }

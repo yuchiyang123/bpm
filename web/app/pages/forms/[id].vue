@@ -169,10 +169,10 @@ async function importFile(e: Event) {
 .save { margin-right: 0.5rem; white-space: nowrap; }
 .work > :nth-child(2) { flex: 1; min-height: 0; }
 .desk { position: relative; display: grid; grid-template-columns: 15rem minmax(0, 1fr) 20rem; overflow: hidden; }
-.side { overflow-y: auto; min-height: 0; background: var(--ui-bg); }
+.side { position: relative; overflow-y: auto; min-height: 0; background: var(--ui-bg); }
 .side--left { border-right: 1px solid var(--ui-border); }
 .side--right { border-left: 1px solid var(--ui-border); }
-.canvas { overflow-y: auto; min-height: 0; padding: 1.75rem 1.25rem 6rem; background: var(--ui-bg-muted); }
+.canvas { position: relative; overflow-y: auto; min-height: 0; padding: 1.75rem 1.25rem 6rem; background: var(--ui-bg-muted); }
 .paper { container: canvas / inline-size; max-width: 52rem; min-height: 60%; margin-inline: auto; padding: 1rem; border: 1px solid var(--ui-border); border-radius: var(--radius-card); background: var(--ui-bg); }
 .switch { display: none; }
 @media (hover: hover) { .name:hover { border-color: var(--ui-border); } }

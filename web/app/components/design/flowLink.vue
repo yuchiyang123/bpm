@@ -150,7 +150,7 @@ onMounted(async () => {
 
 <style scoped>
 .link { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); height: 100%; }
-.link-main { overflow-y: auto; padding: 1.75rem var(--gutter) 4rem; display: grid; align-content: start; gap: 2.75rem; container-type: inline-size; }
+.link-main { position: relative; overflow-y: auto; padding: 1.75rem var(--gutter) 4rem; display: grid; align-content: start; gap: 2.75rem; container-type: inline-size; }
 .link-map { border-left: 1px solid var(--ui-border); min-height: 0; }
 .pick { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .f { display: grid; gap: 0.3rem; flex: 1; max-width: 28rem; }

@@ -1,10 +1,11 @@
+import { tr } from "~/utils/tr";
 import { checkRange, type RangeValue, type Kit } from "../define";
 
 export default {
   type: "daterange",
-  name: "日期區間", group: "日期時間",
+  name: tr("日期區間"), group: tr("日期時間"),
   grouped: true,
-  limits: { type: "date", fields: [["minDate", "最早"], ["maxDate", "最晚"]] },
+  limits: { type: "date", fields: [["minDate", tr("最早")], ["maxDate", tr("最晚")]] },
   blank: () => ({ start: null, end: null }),
   empty: (v) => !(v as RangeValue).start && !(v as RangeValue).end,
   validate: checkRange,

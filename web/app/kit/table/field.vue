@@ -2,26 +2,26 @@
   <div class="wrap">
     <div class="scroll">
       <table>
-        <thead><tr><th v-for="col in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.label }}<span v-if="col.required" class="req">* 必填</span></th><th class="act"><span class="sr-only">操作</span></th></tr></thead>
+        <thead><tr><th v-for="col in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.label }}<span v-if="col.required" class="req">{{ tr("* 必填") }}</span></th><th class="act"><span class="sr-only">{{ tr("操作") }}</span></th></tr></thead>
         <tbody>
           <tr v-for="(r, i) in model" :key="i">
             <td v-for="col in c.columns" :key="col.key" :data-label="col.label">
-              <input v-if="col.type === 'checkbox'" type="checkbox" class="cell-check" :checked="r[col.key] === true" :aria-label="`第 ${i + 1} 列 ${col.label}`" @change="set(i, col.key, ($event.target as HTMLInputElement).checked)">
-              <select v-else-if="col.type === 'select'" class="input input--sm" :value="r[col.key] ?? ''" :aria-label="`第 ${i + 1} 列 ${col.label}`" @change="set(i, col.key, ($event.target as HTMLSelectElement).value || null)">
-                <option value="">請選擇</option><option v-for="o in col.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+              <input v-if="col.type === 'checkbox'" type="checkbox" class="cell-check" :checked="r[col.key] === true" :aria-label="tr('第 {0} 列 {1}', i + 1, col.label)" @change="set(i, col.key, ($event.target as HTMLInputElement).checked)">
+              <select v-else-if="col.type === 'select'" class="input input--sm" :value="r[col.key] ?? ''" :aria-label="tr('第 {0} 列 {1}', i + 1, col.label)" @change="set(i, col.key, ($event.target as HTMLSelectElement).value || null)">
+                <option value="">{{ tr("請選擇") }}</option><option v-for="o in col.options" :key="o.value" :value="o.value">{{ o.label }}</option>
               </select>
-              <input v-else class="input input--sm" :class="{ 'num t-num': isNumber(col.type) }" :type="col.type === 'date' ? 'date' : isNumber(col.type) ? 'number' : 'text'" step="any" :value="r[col.key] ?? ''" :aria-label="`第 ${i + 1} 列 ${col.label}`" @input="type(i, col, $event)">
+              <input v-else class="input input--sm" :class="{ 'num t-num': isNumber(col.type) }" :type="col.type === 'date' ? 'date' : isNumber(col.type) ? 'number' : 'text'" step="any" :value="r[col.key] ?? ''" :aria-label="tr('第 {0} 列 {1}', i + 1, col.label)" @input="type(i, col, $event)">
             </td>
-            <td class="act"><button type="button" class="tool" :aria-label="`刪除第 ${i + 1} 列`" @click="model = model.filter((_, x) => x !== i)">刪除</button></td>
+            <td class="act"><button type="button" class="tool" :aria-label="tr('刪除第 {0} 列', i + 1)" @click="model = model.filter((_, x) => x !== i)">{{ tr("刪除") }}</button></td>
           </tr>
-          <tr v-if="!model.length" class="none"><td :colspan="(c.columns?.length ?? 0) + 1" class="note empty">還沒有資料</td></tr>
+          <tr v-if="!model.length" class="none"><td :colspan="(c.columns?.length ?? 0) + 1" class="note empty">{{ tr("還沒有資料") }}</td></tr>
         </tbody>
         <tfoot v-if="c.columns?.some((x) => x.sum)">
-          <tr><td v-for="(col, i) in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.sum ? formatNumber(sumColumn(model, col.key)) : i === 0 ? "合計" : "" }}</td><td /></tr>
+          <tr><td v-for="(col, i) in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.sum ? formatNumber(sumColumn(model, col.key)) : i === 0 ? tr("合計") : "" }}</td><td /></tr>
         </tfoot>
       </table>
     </div>
-    <button type="button" class="tool" :disabled="model.length >= (c.rules?.maxItems ?? 500)" @click="model = [...model, {}]">新增一列</button>
+    <button type="button" class="tool" :disabled="model.length >= (c.rules?.maxItems ?? 500)" @click="model = [...model, {}]">{{ tr("新增一列") }}</button>
   </div>
 </template>
 

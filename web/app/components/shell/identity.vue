@@ -1,13 +1,13 @@
 <template>
   <UPopover v-model:open="open" :content="{ align: 'end', sideOffset: 8 }">
-    <button class="who" :aria-label="`目前身分：${session.me?.name}，${session.title}。切換身分`">
-      <span class="who-name">{{ session.me?.name || "選擇身分" }}</span>
+    <button class="who" :aria-label="tr('目前身分：{0}，{1}。切換身分', session.me?.name, session.title)">
+      <span class="who-name">{{ session.me?.name || tr("選擇身分") }}</span>
       <span class="who-title">{{ session.title }}</span>
       <span class="who-caret" aria-hidden="true" />
     </button>
     <template #content>
       <div class="who-panel">
-        <p class="who-note">測試用：選一個人，用他的身分操作。</p>
+        <p class="who-note">{{ tr("測試用：選一個人，用他的身分操作。") }}</p>
         <ul>
           <li v-for="u in session.users" :key="u.id">
             <button class="who-item" :aria-current="u.id === session.me?.id || undefined" @click="pick(u.id)">
@@ -38,4 +38,6 @@ const pick = async (id: string) => { open.value = false; await session.switchTo(
 .who-item[aria-current] { background: var(--ui-bg-accented); font-weight: 600; }
 .who-role { font-size: 0.8125rem; font-weight: 400; color: var(--ui-text-muted); }
 @media (hover: hover) { .who:hover { background: var(--ui-bg-accented); } .who-item:hover { background: var(--ui-bg-muted); } }
+/* 手機放不下：職稱在展開的清單裡看得到 */
+@media (max-width: 480px) { .who { padding: 0 0.5rem; } .who-title { display: none; } }
 </style>

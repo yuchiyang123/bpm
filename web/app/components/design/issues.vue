@@ -1,10 +1,10 @@
 <template>
   <div>
-    <p v-if="!issues" class="note">檢查中</p>
-    <p v-else-if="!issues.length" class="note">沒有發現問題，可以發布。</p>
+    <p v-if="!issues" class="note">{{ tr("檢查中") }}</p>
+    <p v-else-if="!issues.length" class="note">{{ tr("沒有發現問題，可以發布。") }}</p>
     <ul v-else class="list">
       <li v-for="i in sorted" :key="i.code + i.ref + i.message">
-        <button type="button" :class="`is-${i.level}`" @click="emit('go', i)"><b>{{ i.level === "error" ? "要修" : "留意" }}</b><span>{{ i.message }}</span></button>
+        <button type="button" :class="`is-${i.level}`" @click="emit('go', i)"><b>{{ i.level === "error" ? tr("要修") : tr("留意") }}</b><span>{{ i.message }}</span></button>
       </li>
     </ul>
   </div>

@@ -1,52 +1,52 @@
 <template>
   <div class="set grid gap-2">
-    <label class="f"><span>這個值怎麼來</span>
+    <label class="f"><span>{{ tr("這個值怎麼來") }}</span>
       <select class="input input--sm" :value="kind" @change="choose(val($event) as Choice)">
         <option v-for="o in choices" :key="o[0]" :value="o[0]">{{ o[1] }}</option>
       </select>
     </label>
 
-    <label v-if="kind === 'sum'" class="f"><span>哪一欄的合計</span>
+    <label v-if="kind === 'sum'" class="f"><span>{{ tr("哪一欄的合計") }}</span>
       <select v-model="p.sumFrom" class="input input--sm"><option v-for="s in sums" :key="s.id" :value="s.id">{{ s.label }}</option></select>
     </label>
 
     <template v-if="calc?.kind === 'duration'">
-      <label class="f"><span>哪一段期間</span><select v-model="calc.from" class="input input--sm"><option v-for="x in of('period', 'daterange')" :key="x.id" :value="x.key">{{ x.label }}</option></select></label>
-      <label class="f"><span>算什麼</span>
-        <select v-model="calc.measure" class="input input--sm"><option v-if="has('calendar')" value="workdays">工作天數（扣掉假日和休息）</option><option v-if="has('calendar')" value="workhours">工作時數（扣掉假日和休息）</option><option value="days">日曆天數（頭尾都算）</option></select>
+      <label class="f"><span>{{ tr("哪一段期間") }}</span><select v-model="calc.from" class="input input--sm"><option v-for="x in of('period', 'daterange')" :key="x.id" :value="x.key">{{ x.label }}</option></select></label>
+      <label class="f"><span>{{ tr("算什麼") }}</span>
+        <select v-model="calc.measure" class="input input--sm"><option v-if="has('calendar')" value="workdays">{{ tr("工作天數（扣掉假日和休息）") }}</option><option v-if="has('calendar')" value="workhours">{{ tr("工作時數（扣掉假日和休息）") }}</option><option value="days">{{ tr("日曆天數（頭尾都算）") }}</option></select>
       </label>
-      <label v-if="calc.measure !== 'days' && of('leavetype').length" class="f"><span>照哪個假別的規則</span>
-        <select class="input input--sm" :value="calc.typeKey ?? ''" @change="calc!.typeKey = val($event) || undefined"><option value="">不用</option><option v-for="x in of('leavetype')" :key="x.id" :value="x.key">{{ x.label }}</option></select>
+      <label v-if="calc.measure !== 'days' && of('leavetype').length" class="f"><span>{{ tr("照哪個假別的規則") }}</span>
+        <select class="input input--sm" :value="calc.typeKey ?? ''" @change="calc!.typeKey = val($event) || undefined"><option value="">{{ tr("不用") }}</option><option v-for="x in of('leavetype')" :key="x.id" :value="x.key">{{ x.label }}</option></select>
       </label>
     </template>
 
     <template v-else-if="calc?.kind === 'formula'">
-      <label class="f"><span>算式</span><textarea ref="expr" v-model="calc.expr" class="input input--sm t-num" rows="2" placeholder="單價 * 數量" /></label>
+      <label class="f"><span>{{ tr("算式") }}</span><textarea ref="expr" v-model="calc.expr" class="input input--sm t-num" rows="2" :placeholder="tr('單價 * 數量')" /></label>
       <div v-if="terms.length" class="terms"><button v-for="t in terms" :key="t" type="button" class="tool" @click="insert(t)">{{ t }}</button></div>
-      <p class="note">可以用 + - * / 和括號，還有 ROUND、MIN、MAX、SUM。</p>
+      <p class="note">{{ tr("可以用 + - * / 和括號，還有 ROUND、MIN、MAX、SUM。") }}</p>
     </template>
 
     <template v-else-if="calc?.kind === 'lookup'">
-      <label class="f"><span>誰的資料</span><select class="input input--sm" :value="calc.of ?? ''" @change="calc!.of = val($event) || undefined"><option value="">申請人</option><option v-for="x in of('employee')" :key="x.id" :value="x.key">{{ x.label }}選的人</option></select></label>
-      <label class="f"><span>帶出什麼</span>
+      <label class="f"><span>{{ tr("誰的資料") }}</span><select class="input input--sm" :value="calc.of ?? ''" @change="calc!.of = val($event) || undefined"><option value="">{{ tr("申請人") }}</option><option v-for="x in of('employee')" :key="x.id" :value="x.key">{{ tr("{0}選的人", x.label) }}</option></select></label>
+      <label class="f"><span>{{ tr("帶出什麼") }}</span>
         <select class="input input--sm" :value="custom ? 'custom' : calc.field" @change="calc!.field = val($event) === 'custom' ? 'custom:' : val($event)"><option v-for="x in LOOKUPS.filter((l) => l[0] !== 'manager' || !calc!.of)" :key="x[0]" :value="x[0]">{{ x[1] }}</option></select>
       </label>
-      <label v-if="custom" class="f"><span>自訂欄位的名稱</span><input class="input input--sm" :value="calc.field!.slice(7)" placeholder="匯入員工時保留的欄位" @change="calc!.field = `custom:${val($event).trim()}`"></label>
+      <label v-if="custom" class="f"><span>{{ tr("自訂欄位的名稱") }}</span><input class="input input--sm" :value="calc.field!.slice(7)" :placeholder="tr('匯入員工時保留的欄位')" @change="calc!.field = `custom:${val($event).trim()}`"></label>
     </template>
 
-    <label v-else-if="calc?.kind === 'balance'" class="f"><span>哪個假別</span><select v-model="calc.typeKey" class="input input--sm"><option v-for="x in of('leavetype')" :key="x.id" :value="x.key">{{ x.label }}</option></select></label>
+    <label v-else-if="calc?.kind === 'balance'" class="f"><span>{{ tr("哪個假別") }}</span><select v-model="calc.typeKey" class="input input--sm"><option v-for="x in of('leavetype')" :key="x.id" :value="x.key">{{ x.label }}</option></select></label>
 
     <template v-else-if="calc?.kind === 'when'">
       <div v-for="(x, i) in calc.cases" :key="i" class="card">
-        <DesignVisibility v-model="x.when" :self="c" add-text="加上條件" />
-        <label class="f"><span>成立時填</span><input v-model="x.value" class="input input--sm"></label>
-        <button type="button" class="tool justify-self-end" :disabled="calc.cases!.length < 2" @click="calc!.cases!.splice(i, 1)">刪除這一組</button>
+        <DesignVisibility v-model="x.when" :self="c" :add-text="tr('加上條件')" />
+        <label class="f"><span>{{ tr("成立時填") }}</span><input v-model="x.value" class="input input--sm"></label>
+        <button type="button" class="tool justify-self-end" :disabled="calc.cases!.length < 2" @click="calc!.cases!.splice(i, 1)">{{ tr("刪除這一組") }}</button>
       </div>
-      <button type="button" class="tool justify-self-start" @click="calc.cases!.push({ when: null, value: '' })">再加一組</button>
-      <label class="f"><span>都不成立時填</span><input v-model="calc.else" class="input input--sm"></label>
+      <button type="button" class="tool justify-self-start" @click="calc.cases!.push({ when: null, value: '' })">{{ tr("再加一組") }}</button>
+      <label class="f"><span>{{ tr("都不成立時填") }}</span><input v-model="calc.else" class="input input--sm"></label>
     </template>
 
-    <label v-if="calc" class="ck"><input v-model="target.required" type="checkbox">算不出來就不能送出</label>
+    <label v-if="calc" class="ck"><input v-model="target.required" type="checkbox">{{ tr("算不出來就不能送出") }}</label>
   </div>
 </template>
 
@@ -67,7 +67,7 @@ const custom = computed(() => calc.value?.field?.startsWith("custom:"));
 const val = (e: Event) => (e.target as HTMLInputElement).value;
 const has = (f: string) => session.me?.features.includes(f);
 
-const LOOKUPS = [["name", "姓名"], ["id", "員工編號"], ["department", "部門"], ["title", "職稱"], ["manager", "直屬主管"], ["email", "Email"], ["hireDate", "到職日"], ["custom", "自訂欄位"]] as const;
+const LOOKUPS = [["name", tr("姓名")], ["id", tr("員工編號")], ["department", tr("部門")], ["title", tr("職稱")], ["manager", tr("直屬主管")], ["email", "Email"], ["hireDate", tr("到職日")], ["custom", tr("自訂欄位")]] as const;
 const others = computed(() => inputsOf(designer.draft.schema).filter((x) => x.id !== props.c.id));
 const of = (...types: string[]) => others.value.filter((x) => types.includes(x.type));
 const sums = computed(() => of("table").flatMap((t) => (t.columns ?? []).filter((x) => isNumber(x.type)).map((x) => ({ id: `${t.key}.${x.key}`, label: `${t.label}／${x.label}` }))));
@@ -77,13 +77,13 @@ const terms = computed(() => [...others.value.filter((x) => isNumber(x.type)).ma
 const choices = computed(() => {
   const can = KIT[props.c.type].calc ?? [];
   const all: [Choice, string, boolean | undefined][] = [
-    ["", "填表的人自己填", true],
-    ["sum", "表格某一欄的合計", isNumber(props.c.type) && sums.value.length > 0],
-    ["duration", "從日期期間算天數或時數", has("calc") && of("period", "daterange").length > 0],
-    ["formula", "用算式算", has("calc")],
-    ["lookup", "從員工資料帶出", has("calc")],
-    ["balance", "假別的剩餘天數", has("leave") && of("leavetype").length > 0],
-    ["when", "依條件填入", has("calc")],
+    ["", tr("填表的人自己填"), true],
+    ["sum", tr("表格某一欄的合計"), isNumber(props.c.type) && sums.value.length > 0],
+    ["duration", tr("從日期期間算天數或時數"), has("calc") && of("period", "daterange").length > 0],
+    ["formula", tr("用算式算"), has("calc")],
+    ["lookup", tr("從員工資料帶出"), has("calc")],
+    ["balance", tr("假別的剩餘天數"), has("leave") && of("leavetype").length > 0],
+    ["when", tr("依條件填入"), has("calc")],
   ];
   return all.filter(([k, , ok]) => k === kind.value || (ok && (!k || k === "sum" || can.includes(k as CalcKind))));
 });

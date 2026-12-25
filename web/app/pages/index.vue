@@ -1,45 +1,45 @@
 <template>
   <div class="container-site page">
-    <h1 class="t-h1">{{ session.me?.name }}的工作台 <span class="t-em">Desk</span></h1>
+    <h1 class="t-h1">{{ tr("{0}的工作台", session.me?.name) }}<template v-if="lang !== 'en'"> <span class="t-em">Desk</span></template></h1>
 
     <section class="mt-12">
-      <h2 class="t-h2">待辦</h2>
-      <p v-if="!session.todos.length" class="note mt-3">{{ session.me?.roles.length ? "沒有等你處理的關卡。" : "這個身分不負責任何關卡，送出申請後可以切換成其他人來簽核。" }}</p>
+      <h2 class="t-h2">{{ tr("待辦") }}</h2>
+      <p v-if="!session.todos.length" class="note mt-3">{{ session.me?.roles.length ? tr("沒有等你處理的關卡。") : tr("這個身分不負責任何關卡，送出申請後可以切換成其他人來簽核。") }}</p>
       <div v-else class="rows mt-4">
         <NuxtLink v-for="t in session.todos" :key="`${t.caseId}-${t.nodeId}`" :to="`/cases/${t.caseId}`" class="row todo">
           <span class="todo-stage">{{ t.stageName }}</span>
           <span><span class="row-title">{{ t.title }}</span><span class="note block">{{ t.formName }}・{{ t.applicantName }}・<span class="t-num">{{ t.no }}</span></span></span>
-          <time class="note" :datetime="t.since">等了 {{ timeAgo(t.since).replace("前", "") }}</time>
+          <time class="note" :datetime="t.since">{{ tr("等了 {0}", timeAgo(t.since).replace(tr("前"), "")) }}</time>
         </NuxtLink>
       </div>
     </section>
 
     <section class="mt-14">
-      <h2 class="t-h2">提出申請</h2>
-      <p v-if="forms && !forms.length" class="note mt-3">還沒有發布的表單。切換成流程管理員就能設計並發布。</p>
+      <h2 class="t-h2">{{ tr("提出申請") }}</h2>
+      <p v-if="forms && !forms.length" class="note mt-3">{{ tr("還沒有發布的表單。切換成流程管理員就能設計並發布。") }}</p>
       <ul class="sheets mt-5">
         <li v-for="f in forms" :key="f.id">
           <NuxtLink :to="`/apply/${f.id}`" class="sheet">
             <span class="sheet-lines" aria-hidden="true"><i /><i /><i /></span>
             <span class="t-h3">{{ f.name }}</span>
             <span class="note sheet-desc">{{ f.description }}</span>
-            <span class="note">{{ f.flowName }}・第 {{ f.number }} 版</span>
+            <span class="note">{{ tr("{0}・第 {1} 版", f.flowName, f.number) }}</span>
           </NuxtLink>
         </li>
       </ul>
     </section>
 
     <section v-if="mine?.items.length" class="mt-14">
-      <h2 class="t-h2">我最近的案件</h2>
+      <h2 class="t-h2">{{ tr("我最近的案件") }}</h2>
       <CaseRows :items="mine.items.slice(0, 5)" class="mt-4" />
-      <NuxtLink to="/cases" class="link-ink mt-4">看全部案件</NuxtLink>
+      <NuxtLink to="/cases" class="link-ink mt-4">{{ tr("看全部案件") }}</NuxtLink>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { ApplyItem, CasePage } from "~/types/bpm";
-useHead({ title: "工作台" });
+useHead({ title: tr("工作台") });
 const session = useSession();
 const notice = useNotice();
 const forms = ref<ApplyItem[] | null>(null);

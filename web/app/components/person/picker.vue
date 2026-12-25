@@ -1,9 +1,9 @@
 <template>
   <div class="who">
-    <USelectMenu v-model="picked" v-model:search-term="q" v-model:open="open" :items="items" by="id" ignore-filter :placeholder="placeholder || '選一個人'" :search-input="{ placeholder: '找姓名、編號或部門' }" size="xl" class="w-full min-w-0 menu" v-bind="$attrs">
-      <template #empty>{{ problem || (busy ? "讀取中" : "沒有符合的人") }}</template>
+    <USelectMenu v-model="picked" v-model:search-term="q" v-model:open="open" :items="items" by="id" ignore-filter :placeholder="placeholder || tr('選一個人')" :search-input="{ placeholder: tr('找姓名、編號或部門') }" size="xl" class="w-full min-w-0 menu" v-bind="$attrs">
+      <template #empty>{{ problem || (busy ? tr("讀取中") : tr("沒有符合的人")) }}</template>
     </USelectMenu>
-    <button v-if="model" type="button" class="tool" @click="model = null">清除</button>
+    <button v-if="model" type="button" class="tool" @click="model = null">{{ tr("清除") }}</button>
   </div>
 </template>
 

@@ -1,6 +1,6 @@
 <template>
   <div class="set grid gap-3">
-    <div class="f"><span>欄數</span>
+    <div class="f"><span>{{ tr("欄數") }}</span>
       <div class="seg"><button v-for="n in [2, 3, 4]" :key="n" type="button" class="tool" :aria-pressed="c.slots!.length === n" @click="resize(n)">{{ n }}</button></div>
     </div>
   </div>

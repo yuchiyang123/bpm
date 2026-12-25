@@ -1,6 +1,6 @@
 <template>
   <div class="set grid gap-3">
-    <label class="f"><span>內容</span><textarea v-model="p.text" class="input input--sm" rows="5" /></label>
+    <label class="f"><span>{{ tr("內容") }}</span><textarea v-model="p.text" class="input input--sm" rows="5" /></label>
   </div>
 </template>
 

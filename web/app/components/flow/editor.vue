@@ -1,15 +1,15 @@
 <template>
   <div ref="root" class="ed" tabindex="-1" @keydown="keys">
     <header class="ed-bar">
-      <input v-model="state.name" class="ed-name" aria-label="流程名稱" maxlength="100">
+      <input v-model="state.name" class="ed-name" :aria-label="tr('流程名稱')" maxlength="100">
       <div class="ed-acts">
-        <button type="button" class="tool" @click="adding = { edge: null }; picked = null">加一關</button>
-        <button type="button" class="tool" @click="tidy">自動排列</button>
-        <button type="button" class="tool" :disabled="!canUndo" title="復原（Ctrl Z）" @click="undo">復原</button>
-        <button type="button" class="tool" :disabled="!canRedo" title="重做（Ctrl Shift Z）" @click="redo">重做</button>
-        <UiConfirm v-if="dirty" title="不要這次的修改？" description="關掉之後，這次改的內容不會留下來。" action="不要了" @confirm="leave"><button type="button" class="btn-ink btn-ink--ghost btn-ink--sm">取消</button></UiConfirm>
-        <button v-else type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="leave">取消</button>
-        <button type="button" class="btn-ink btn-ink--sm" :disabled="saving" @click="commit">儲存並套用</button>
+        <button type="button" class="tool" @click="adding = { edge: null }; picked = null">{{ tr("加一關") }}</button>
+        <button type="button" class="tool" @click="tidy">{{ tr("自動排列") }}</button>
+        <button type="button" class="tool" :disabled="!canUndo" :title="tr('復原（Ctrl Z）')" @click="undo">{{ tr("復原") }}</button>
+        <button type="button" class="tool" :disabled="!canRedo" :title="tr('重做（Ctrl Shift Z）')" @click="redo">{{ tr("重做") }}</button>
+        <UiConfirm v-if="dirty" :title="tr('不要這次的修改？')" :description="tr('關掉之後，這次改的內容不會留下來。')" :action="tr('不要了')" @confirm="leave"><button type="button" class="btn-ink btn-ink--ghost btn-ink--sm">{{ tr("取消") }}</button></UiConfirm>
+        <button v-else type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="leave">{{ tr("取消") }}</button>
+        <button type="button" class="btn-ink btn-ink--sm" :disabled="saving" @click="commit">{{ tr("儲存並套用") }}</button>
       </div>
     </header>
 
@@ -18,65 +18,65 @@
         <Background :gap="26" :size="1" />
         <template #node-stage="{ data }">
           <button type="button" class="node" :class="{ 'is-edge': data.type !== 1, 'is-picked': data.id === picked, 'is-bad': bad.has(data.id) }" :aria-pressed="data.id === picked" @click="pick(data.id)">
-            <Handle v-if="data.type !== 0" type="target" :position="Position.Top" /><Handle v-if="data.type !== -1" type="source" :position="Position.Bottom" title="拉到另一關，接一條線" />
-            <span class="node-name">{{ data.name || "還沒取名" }}</span><span v-if="data.sub" class="node-sub">{{ data.sub }}</span>
+            <Handle v-if="data.type !== 0" type="target" :position="Position.Top" /><Handle v-if="data.type !== -1" type="source" :position="Position.Bottom" :title="tr('拉到另一關，接一條線')" />
+            <span class="node-name">{{ data.name || tr("還沒取名") }}</span><span v-if="data.sub" class="node-sub">{{ data.sub }}</span>
           </button>
         </template>
       </VueFlow>
-      <div class="map-tools"><button type="button" class="tool" aria-label="放大" @click="zoomIn({ duration: 200 })">＋</button><button type="button" class="tool" aria-label="縮小" @click="zoomOut({ duration: 200 })">－</button><button type="button" class="tool" @click="fit(400)">全圖</button></div>
+      <div class="map-tools"><button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button><button type="button" class="tool" :aria-label="tr('縮小')" @click="zoomOut({ duration: 200 })">－</button><button type="button" class="tool" @click="fit(400)">{{ tr("全圖") }}</button></div>
     </div>
 
-    <aside ref="panel" class="ed-side" aria-label="設定">
+    <aside ref="panel" class="ed-side" :aria-label="tr('設定')">
       <form v-if="adding" class="grid gap-3" @submit.prevent="add">
-        <h2 class="t-h3">加一關</h2>
-        <p v-if="between" class="note">放在「{{ between[0] }}」和「{{ between[1] }}」中間。</p>
-        <p v-else class="note">先放在最下面，再從別關的下緣拉線過來。想直接插進流程裡，請點某一關，用出口裡的「在這中間加一關」。</p>
-        <div class="seg justify-self-start" role="radiogroup" aria-label="這一關做什麼"><button type="button" role="radio" class="tool" :aria-checked="sign" @click="sign = true">有人要簽核</button><button type="button" role="radio" class="tool" :aria-checked="!sign" @click="sign = false">只通知，不停</button></div>
-        <label class="f"><span>名稱</span><input ref="nameInput" v-model.trim="name" class="input input--sm" required maxlength="100" :placeholder="sign ? '例如：人資確認' : '例如：通知總務'"></label>
-        <label v-if="sign" class="f"><span>誰來簽</span><select v-model="role" class="input input--sm" required><option value="" disabled>選負責的人或角色</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <label v-if="others.length" class="ck"><input v-model="everyone" type="checkbox">從{{ others.map((s) => `「${s}」`).join("、") }}走到「{{ between![1] }}」的，也先經過這一關</label>
-        <p v-if="sign && between" class="note">核准就往下走，駁回會走到「{{ nameOf(rejectTarget(state)) }}」。加好之後都能再改。</p>
-        <div class="flex gap-2"><button type="submit" class="btn-ink btn-ink--sm">加進去</button><button type="button" class="tool" @click="adding = null">取消</button></div>
+        <h2 class="t-h3">{{ tr("加一關") }}</h2>
+        <p v-if="between" class="note">{{ tr("放在「{0}」和「{1}」中間。", between[0], between[1]) }}</p>
+        <p v-else class="note">{{ tr("先放在最下面，再從別關的下緣拉線過來。想直接插進流程裡，請點某一關，用出口裡的「在這中間加一關」。") }}</p>
+        <div class="seg justify-self-start" role="radiogroup" :aria-label="tr('這一關做什麼')"><button type="button" role="radio" class="tool" :aria-checked="sign" @click="sign = true">{{ tr("有人要簽核") }}</button><button type="button" role="radio" class="tool" :aria-checked="!sign" @click="sign = false">{{ tr("只通知，不停") }}</button></div>
+        <label class="f"><span>{{ tr("名稱") }}</span><input ref="nameInput" v-model.trim="name" class="input input--sm" required maxlength="100" :placeholder="sign ? tr('例如：人資確認') : tr('例如：通知總務')"></label>
+        <label v-if="sign" class="f"><span>{{ tr("誰來簽") }}</span><select v-model="role" class="input input--sm" required><option value="" disabled>{{ tr("選負責的人或角色") }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <label v-if="others.length" class="ck"><input v-model="everyone" type="checkbox">{{ tr("從{0}走到「{1}」的，也先經過這一關", others.map((s) => tr("「{0}」", s)).join(tr("、")), between![1]) }}</label>
+        <p v-if="sign && between" class="note">{{ tr("核准就往下走，駁回會走到「{0}」。加好之後都能再改。", nameOf(rejectTarget(state))) }}</p>
+        <div class="flex gap-2"><button type="submit" class="btn-ink btn-ink--sm">{{ tr("加進去") }}</button><button type="button" class="tool" @click="adding = null">{{ tr("取消") }}</button></div>
       </form>
 
       <div v-else-if="node" :key="node.id" class="grid gap-6">
         <section class="grid gap-3">
-          <label class="f"><span>{{ node.type === START ? "開始" : node.type === END ? "結束" : "關卡名稱" }}</span><input v-model="node.stageName" class="input input--sm" maxlength="100" @change="renamed"></label>
+          <label class="f"><span>{{ node.type === START ? tr("開始") : node.type === END ? tr("結束") : tr("關卡名稱") }}</span><input v-model="node.stageName" class="input input--sm" maxlength="100" @change="renamed"></label>
           <template v-if="node.type === STAGE">
-            <div class="seg justify-self-start" role="radiogroup" aria-label="這一關怎麼處理"><button v-for="m in MODES" :key="m[0]" type="button" role="radio" class="tool" :aria-checked="setting.mode === m[0]" @click="setMode({ mode: m[0] })">{{ m[1] }}</button></div>
-            <label v-if="setting.mode !== 'auto'" class="f"><span>誰來處理</span><select class="input input--sm" :value="setting.roleId ?? ''" @change="setMode({ roleId: ($event.target as HTMLSelectElement).value || null })"><option value="">還沒選</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+            <div class="seg justify-self-start" role="radiogroup" :aria-label="tr('這一關怎麼處理')"><button v-for="m in MODES" :key="m[0]" type="button" role="radio" class="tool" :aria-checked="setting.mode === m[0]" @click="setMode({ mode: m[0] })">{{ m[1] }}</button></div>
+            <label v-if="setting.mode !== 'auto'" class="f"><span>{{ tr("誰來處理") }}</span><select class="input input--sm" :value="setting.roleId ?? ''" @change="setMode({ roleId: ($event.target as HTMLSelectElement).value || null })"><option value="">{{ tr("還沒選") }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
           </template>
         </section>
 
         <section v-if="node.type !== END" class="grid gap-3">
-          <div><h2 class="t-h3">接下來去哪裡</h2><p class="note">條件成立的出口都會走。同時成立兩個以上，就會分頭進行。</p></div>
+          <div><h2 class="t-h3">{{ tr("接下來去哪裡") }}</h2><p class="note">{{ tr("條件成立的出口都會走。同時成立兩個以上，就會分頭進行。") }}</p></div>
           <div v-for="x in exits" :key="x.i" class="exit" :class="{ 'is-lit': x.i === lit }" :data-exit="x.i">
-            <label class="f"><span>到</span><select v-model="x.edge.targetNodeId" class="input input--sm"><option v-for="n in targets" :key="n.id" :value="n.id">{{ n.stageName }}</option></select></label>
-            <p v-if="!x.edge.condition" class="note">沒有條件，一定會走。</p>
+            <label class="f"><span>{{ tr("到") }}</span><select v-model="x.edge.targetNodeId" class="input input--sm"><option v-for="n in targets" :key="n.id" :value="n.id">{{ n.stageName }}</option></select></label>
+            <p v-if="!x.edge.condition" class="note">{{ tr("沒有條件，一定會走。") }}</p>
             <ConditionEditor v-model="x.edge.condition" :fields="allFields" allow-new />
-            <div class="flex flex-wrap justify-between"><button type="button" class="tool" @click="adding = { edge: x.i }">在這中間加一關</button><button type="button" class="tool" @click="state.edges.splice(x.i, 1)">刪除出口</button></div>
+            <div class="flex flex-wrap justify-between"><button type="button" class="tool" @click="adding = { edge: x.i }">{{ tr("在這中間加一關") }}</button><button type="button" class="tool" @click="state.edges.splice(x.i, 1)">{{ tr("刪除出口") }}</button></div>
           </div>
-          <button type="button" class="tool justify-self-start" :disabled="!targets.length" @click="addExit">加一條出口</button>
+          <button type="button" class="tool justify-self-start" :disabled="!targets.length" @click="addExit">{{ tr("加一條出口") }}</button>
         </section>
 
         <section v-if="node.type === STAGE" class="grid gap-3">
-          <div><h2 class="t-h3">通知與指派</h2><p class="note">走到這一關時觸發，會寫在案件的經過裡，目前不會寄信。</p></div>
+          <div><h2 class="t-h3">{{ tr("通知與指派") }}</h2><p class="note">{{ tr("走到這一關時觸發，會寫在案件的經過裡，目前不會寄信。") }}</p></div>
           <div v-for="(r, i) in node.rules" :key="i" class="exit">
-            <label class="f"><span>做什麼</span><select v-model="r.action!.type" class="input input--sm"><option :value="1">通知</option><option :value="2">傳訊息</option><option :value="3">指派（「有指派才停」會看這個）</option></select></label>
-            <label class="f"><span>內容</span><input v-model="r.action!.message" class="input input--sm" maxlength="500"></label>
-            <ConditionEditor v-model="r.condition" :fields="allFields" allow-new add-text="只在某些情況" />
-            <button type="button" class="tool justify-self-end" @click="node!.rules!.splice(i, 1)">刪除</button>
+            <label class="f"><span>{{ tr("做什麼") }}</span><select v-model="r.action!.type" class="input input--sm"><option :value="1">{{ tr("通知") }}</option><option :value="2">{{ tr("傳訊息") }}</option><option :value="3">{{ tr("指派（「有指派才停」會看這個）") }}</option></select></label>
+            <label class="f"><span>{{ tr("內容") }}</span><input v-model="r.action!.message" class="input input--sm" maxlength="500"></label>
+            <ConditionEditor v-model="r.condition" :fields="allFields" allow-new :add-text="tr('只在某些情況')" />
+            <button type="button" class="tool justify-self-end" @click="node!.rules!.splice(i, 1)">{{ tr("刪除") }}</button>
           </div>
-          <button type="button" class="tool justify-self-start" @click="(node!.rules ??= []).push({ sort: node!.rules.length, condition: null, action: { type: 1, targetUser: 0, message: '' } })">加一則</button>
+          <button type="button" class="tool justify-self-start" @click="(node!.rules ??= []).push({ sort: node!.rules.length, condition: null, action: { type: 1, targetUser: 0, message: '' } })">{{ tr("加一則") }}</button>
         </section>
-        <button v-if="node.type === STAGE || state.nodes.filter((n) => n.type === node!.type).length > 1" type="button" class="tool danger justify-self-start" @click="remove">刪除這一關</button>
+        <button v-if="node.type === STAGE || state.nodes.filter((n) => n.type === node!.type).length > 1" type="button" class="tool danger justify-self-start" @click="remove">{{ tr("刪除這一關") }}</button>
       </div>
 
       <div v-else class="grid gap-4">
-        <div v-if="notes?.length"><h2 class="t-h3 mb-2">匯入時改了這些</h2><ul class="grid gap-2 text-[0.9375rem]"><li v-for="n in notes" :key="n">{{ n }}</li></ul><p class="note mt-2">按「儲存並套用」才會存。</p></div>
-        <p class="note">點一關，改名稱、誰來簽和接下來去哪裡。從一關的下緣拉到另一關，就會接一條線。</p>
-        <div><h2 class="t-h3 mb-2">檢查</h2><DesignIssues v-if="issues?.length" :issues="issues" @go="$event.ref && show($event.ref)" /><p v-else class="note">{{ issues ? "流程圖沒有問題。欄位對應存檔後再檢查。" : "檢查中" }}</p></div>
-        <button v-if="!state.nodes.some((n) => n.type === END)" type="button" class="tool justify-self-start" @click="addEnd">加上結束</button>
+        <div v-if="notes?.length"><h2 class="t-h3 mb-2">{{ tr("匯入時改了這些") }}</h2><ul class="grid gap-2 text-[0.9375rem]"><li v-for="n in notes" :key="n">{{ n }}</li></ul><p class="note mt-2">{{ tr("按「儲存並套用」才會存。") }}</p></div>
+        <p class="note">{{ tr("點一關，改名稱、誰來簽和接下來去哪裡。從一關的下緣拉到另一關，就會接一條線。") }}</p>
+        <div><h2 class="t-h3 mb-2">{{ tr("檢查") }}</h2><DesignIssues v-if="issues?.length" :issues="issues" @go="$event.ref && show($event.ref)" /><p v-else class="note">{{ issues ? tr("流程圖沒有問題。欄位對應存檔後再檢查。") : tr("檢查中") }}</p></div>
+        <button v-if="!state.nodes.some((n) => n.type === END)" type="button" class="tool justify-self-start" @click="addEnd">{{ tr("加上結束") }}</button>
       </div>
     </aside>
     <p class="sr-only" aria-live="polite">{{ announce }}</p>
@@ -96,7 +96,7 @@ const notice = useNotice();
 const { state, issues, saving, save, flush, undo, redo, canUndo, canRedo, dirty } = useFlowEditor(props.flow, props.stages, props.versionId, props.revision);
 const flowId = `edit-${useId()}`;
 const { fitView, zoomIn, zoomOut } = useVueFlow(flowId);
-const MODES: [StageMode, string][] = [["manual", "要有人處理"], ["auto", "自動通過"], ["assigned", "有指派才停"]];
+const MODES: [StageMode, string][] = [["manual", tr("要有人處理")], ["auto", tr("自動通過")], ["assigned", tr("有指派才停")]];
 const picked = ref<string | null>(null);
 const lit = ref<number | null>(null);
 const hovered = ref<number | null>(null);
@@ -106,13 +106,13 @@ const root = useTemplateRef("root");
 onMounted(() => root.value?.focus()); // 焦點放在編輯器裡，Ctrl Z 才會是流程的復原
 
 const byId = computed(() => new Map(state.value.nodes.map((n) => [n.id, n])));
-const nameOf = (id?: string) => byId.value.get(id ?? "")?.stageName ?? "結束";
+const nameOf = (id?: string) => byId.value.get(id ?? "")?.stageName ?? tr("結束");
 const node = computed(() => byId.value.get(picked.value ?? "") ?? null);
 const bad = computed(() => new Set(issues.value?.filter((i) => i.level === "error").map((i) => i.ref)));
 const targets = computed(() => state.value.nodes.filter((n) => n.id !== picked.value && n.type !== START));
 const exits = computed(() => state.value.edges.flatMap((edge, i) => (edge.sourceNodeId === picked.value ? [{ edge, i }] : [])));
 
-const subOf = (id: string) => { const s = state.value.stages[id]; return !s || s.mode === "auto" ? "自動" : props.roles.find((r) => r.id === s.roleId)?.name ?? "還沒選誰處理"; };
+const subOf = (id: string) => { const s = state.value.stages[id]; return !s || s.mode === "auto" ? tr("自動") : props.roles.find((r) => r.id === s.roleId)?.name ?? tr("還沒選誰處理"); };
 const nodes = computed(() => state.value.nodes.map((n) => ({ id: n.id, type: "stage", position: { x: n.positionX, y: n.positionY }, data: { id: n.id, name: n.stageName, type: n.type, sub: n.type === STAGE ? subOf(n.id) : "" } })));
 const short = (s: string) => (s.length > 22 ? `${s.slice(0, 21)}…` : s);
 const edges = computed(() => state.value.edges.map((e, i) => {
@@ -120,7 +120,7 @@ const edges = computed(() => state.value.edges.map((e, i) => {
   return {
     id: String(i), source: e.sourceNodeId, target: e.targetNodeId, class: on ? "is-taken" : "", zIndex: on || hovered.value === i ? 1 : 0, label: e.condition && (on || hovered.value === i) ? short(describeCondition(e.condition)) : undefined,
     markerEnd: { type: MarkerType.ArrowClosed, color: on ? "var(--ui-text-highlighted)" : "var(--ui-border-accented)", width: 16, height: 16 },
-    ariaLabel: `${nameOf(e.sourceNodeId)}到${nameOf(e.targetNodeId)}：${describeCondition(e.condition)}`,
+    ariaLabel: tr("{0}到{1}：{2}", nameOf(e.sourceNodeId), nameOf(e.targetNodeId), describeCondition(e.condition)),
   };
 }));
 
@@ -183,7 +183,7 @@ async function add() {
   fresh.set(n.id, n.stageName);
   state.value.stages[n.id] = sign.value ? { mode: "manual", roleId: role.value } : { mode: "auto", roleId: null };
   pick(n.id);
-  announce.value = `已加入${n.stageName}`;
+  announce.value = tr("已加入{0}", n.stageName);
   await nextTick();
   setTimeout(() => fit(400), 60);
 }
@@ -193,7 +193,7 @@ function addExit() {
   state.value.edges.push({ sourceNodeId: picked.value!, targetNodeId: to.id, condition: null });
 }
 function addEnd() {
-  state.value.nodes.push({ id: newId(), stageName: "結束", type: END, positionX: 300, positionY: Math.max(0, ...state.value.nodes.map((n) => n.positionY)) + 160, rules: [] });
+  state.value.nodes.push({ id: newId(), stageName: tr("結束"), type: END, positionX: 300, positionY: Math.max(0, ...state.value.nodes.map((n) => n.positionY)) + 160, rules: [] });
 }
 function connect({ source, target }: { source: string; target: string }) {
   if (source === target || byId.value.get(target)?.type === START || byId.value.get(source)?.type === END) return;
@@ -210,8 +210,8 @@ function remove() {
   removeStage(state.value, n.id);
   Reflect.deleteProperty(state.value.stages, n.id);
   pick(null);
-  announce.value = `已刪除${n.stageName}`;
-  notice.ok(`刪掉「${n.stageName}」了`, "前後已經接起來，要找回來請按復原。");
+  announce.value = tr("已刪除{0}", n.stageName);
+  notice.ok(tr("刪掉「{0}」了", n.stageName), tr("前後已經接起來，要找回來請按復原。"));
 }
 function tidy() { flush(); arrange(state.value); setTimeout(() => fit(400), 60); }
 watch(byId, (m) => { if (picked.value && !m.has(picked.value)) picked.value = null; });
@@ -230,7 +230,7 @@ async function commit() {
   try { const f = await save(); leaving = true; emit("saved", f, JSON.parse(JSON.stringify(state.value.stages))); } catch (e) { notice.fail(e); }
 }
 useEventListener(window, "beforeunload", (e) => { if (dirty.value && !leaving) e.preventDefault(); });
-onBeforeRouteLeave(() => leaving || !dirty.value || window.confirm("流程還沒儲存，確定要離開嗎？"));
+onBeforeRouteLeave(() => leaving || !dirty.value || window.confirm(tr("流程還沒儲存，確定要離開嗎？")));
 </script>
 
 <style>

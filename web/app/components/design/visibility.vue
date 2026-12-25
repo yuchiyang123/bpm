@@ -2,7 +2,7 @@
 
 <script setup lang="ts">
 import type { ConditionGroup, FormComponent } from "~/types/bpm";
-const props = withDefaults(defineProps<{ self: FormComponent; addText?: string }>(), { addText: "加上顯示條件" });
+const props = withDefaults(defineProps<{ self: FormComponent; addText?: string }>(), { addText: tr("加上顯示條件") });
 const model = defineModel<ConditionGroup | null | undefined>();
 const designer = inject(designerKey)!;
 const inside = computed(() => new Set(flatten([props.self]).map((c) => c.id)));

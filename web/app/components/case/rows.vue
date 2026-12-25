@@ -5,7 +5,7 @@
       <span><span class="row-title">{{ c.title }}</span><span class="note block">{{ c.formName }}・{{ c.applicantName }}</span></span>
       <span>
         <UiStatusTag :status="c.status" />
-        <span class="note block">{{ c.currentStages.length ? c.currentStages.join("、") : c.outcome }}</span>
+        <span class="note block">{{ c.currentStages.length ? c.currentStages.join(tr("、")) : c.outcome }}</span>
       </span>
       <time class="note" :datetime="c.updatedAt">{{ timeAgo(c.updatedAt) }}</time>
     </NuxtLink>

@@ -1,11 +1,12 @@
+import { tr } from "~/utils/tr";
 import type { Kit } from "../define";
 import { checkNumber, numberText } from "../number/check";
 
 export default {
   type: "currency",
-  name: "金額", group: "文字與數字",
+  name: tr("金額"), group: tr("文字與數字"),
   mappable: true, number: true, placeholder: true, preset: true, calc: ["formula", "duration", "balance", "lookup", "when"],
-  limits: { type: "number", fields: [["min", "最小"], ["max", "最大"]] },
+  limits: { type: "number", fields: [["min", tr("最小")], ["max", tr("最大")]] },
   like: "number",
   create: { props: { decimals: 0 } },
   validate: (c, v) => checkNumber(c, v, 2),

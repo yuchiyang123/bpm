@@ -4,7 +4,7 @@
       <h3>{{ g.title }}</h3>
       <ul>
         <li v-for="i in g.items" :key="i.type">
-          <button type="button" class="tile" :title="`${i.name}：拖到畫布，或點一下加入`" @pointerdown="drag.begin($event, { type: i.type }, i.name)" @click="designer.add(createComponent(i.type, designer.keys())); emit('added')">
+          <button type="button" class="tile" :title="tr('{0}：拖到畫布，或點一下加入', i.name)" @pointerdown="drag.begin($event, { type: i.type }, i.name)" @click="designer.add(createComponent(i.type, designer.keys())); emit('added')">
             <DesignGlyph :type="i.type" /><span>{{ i.name }}</span>
           </button>
         </li>

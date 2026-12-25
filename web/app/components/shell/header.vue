@@ -1,10 +1,11 @@
 <template>
   <header class="head" :class="{ 'head--work': work }">
-    <NuxtLink to="/" class="head-name link-ink">表單流程</NuxtLink>
+    <NuxtLink to="/" class="head-name link-ink">{{ tr("表單流程") }}</NuxtLink>
     <ShellDock v-if="inline" inline class="head-dock" />
     <div class="head-tools">
       <ShellIdentity v-if="session.me?.devSwitch" />
       <span v-else-if="session.me?.isAuthenticated">{{ session.me.name }}</span>
+      <ShellLanguage />
       <UiThemeToggle />
     </div>
   </header>

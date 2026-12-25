@@ -9,7 +9,7 @@
         </p>
         <p v-if="e.type === 'stuck'" class="tl-reason">{{ e.message }}</p>
         <details v-if="e.filled.length" :open="e.type === 'completed'">
-          <summary>填了 {{ e.filled.length }} 項</summary>
+          <summary>{{ tr("填了 {0} 項", e.filled.length) }}</summary>
           <dl><template v-for="f in e.filled" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.text }}</dd></template></dl>
         </details>
       </div>
@@ -24,19 +24,19 @@ const emit = defineEmits<{ focus: [nodeId: string | null] }>();
 
 const inputs = computed(() => inputsOf(props.schema));
 // 角色名稱已經是這個人（或他代理的人）時不重複寫
-const as = (e: CaseEvent) => (!e.roleName || e.actorName?.includes(e.roleName.split("（")[0]!) ? " " : `（${e.roleName}）`);
+const as = (e: CaseEvent) => (!e.roleName || e.actorName?.includes(e.roleName.split(/（| \(/)[0]!) ? " " : tr("（{0}）", e.roleName));
 const describe = (e: CaseEvent) => {
   switch (e.type) {
-    case "submitted": return `${e.actorName} 送出申請`;
-    case "waiting": return `「${e.nodeName}」等${e.roleName}處理`;
-    case "completed": return `${e.actorName}${as(e)}完成「${e.nodeName}」`;
-    case "autoPassed": return `「${e.nodeName}」自動通過`;
-    case "joining": return `「${e.nodeName}」等其他分支完成`;
-    case "notice": return `${ACTION_NAMES[e.actionType ?? 1] ?? "通知"}：${e.message}（${e.nodeName}）`;
-    case "stuck": return `流程卡在「${e.nodeName}」`;
-    case "finished": return "流程結束，案件結案";
-    case "withdrawn": return `${e.actorName} 撤回案件`;
-    case "reopened": return `${e.actorName} 重新處理「${e.nodeName}」`;
+    case "submitted": return tr("{0} 送出申請", e.actorName);
+    case "waiting": return tr("「{0}」等{1}處理", e.nodeName, e.roleName);
+    case "completed": return tr("{0}{1}完成「{2}」", e.actorName, as(e), e.nodeName);
+    case "autoPassed": return tr("「{0}」自動通過", e.nodeName);
+    case "joining": return tr("「{0}」等其他分支完成", e.nodeName);
+    case "notice": return tr("{0}：{1}（{2}）", ACTION_NAMES[e.actionType ?? 1] ?? tr("通知"), e.message, e.nodeName);
+    case "stuck": return tr("流程卡在「{0}」", e.nodeName);
+    case "finished": return tr("流程結束，案件結案");
+    case "withdrawn": return tr("{0} 撤回案件", e.actorName);
+    case "reopened": return tr("{0} 重新處理「{1}」", e.actorName, e.nodeName);
   }
 };
 const rows = computed(() => props.events.map((e) => ({

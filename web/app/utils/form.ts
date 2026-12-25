@@ -1,3 +1,4 @@
+import { tr } from "~/utils/tr";
 import type { ComponentType, FlowBinding, FormComponent, FormSchema, FormValues, InputType } from "~/types/bpm";
 import { KIT, KITS } from "~/kit";
 import { formatNumber, options } from "~/kit/define";
@@ -32,7 +33,7 @@ export const filledBy = (c: FormComponent, nodeId: string | null) => (nodeId ===
 export const newId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 export function uniqueKey(base: string, taken: Set<string>) {
-  const clean = base.replace(/[^\p{L}\p{N}_]/gu, "").replace(/^(?=\p{N})/u, "_") || "欄位";
+  const clean = base.replace(/[^\p{L}\p{N}_]/gu, "").replace(/^(?=\p{N})/u, "_") || tr("欄位");
   if (!taken.has(clean)) return clean;
   let i = 2;
   while (taken.has(`${clean}${i}`)) i++;
@@ -100,7 +101,7 @@ export function hiddenIds(schema: FormSchema, values: FormValues): Set<string> {
 export function validateValue(c: FormComponent, v: unknown): string | null {
   if (isCalculated(c)) return null;
   const kit = KIT[c.type];
-  if (v == null || v === "" || (Array.isArray(v) && !v.length) || kit.empty?.(v)) return c.required ? kit.emptyMessage ?? "必填" : null;
+  if (v == null || v === "" || (Array.isArray(v) && !v.length) || kit.empty?.(v)) return c.required ? kit.emptyMessage ?? tr("必填") : null;
   return kit.validate?.(c, v) ?? null;
 }
 
@@ -148,10 +149,10 @@ export function renameRefs({ schema, binding }: { schema: FormSchema; binding: F
 export function parseSchema(text: string): FormSchema {
   const raw = JSON.parse(text);
   const schema = (raw?.schema ?? raw) as FormSchema;
-  if (!Array.isArray(schema?.components)) throw new Error("找不到 components，這不是表單的 JSON。");
+  if (!Array.isArray(schema?.components)) throw new Error(tr("找不到 components，這不是表單的 JSON。"));
   const walk = (list: unknown[]): FormComponent[] => list.map((x) => {
     const c = x as FormComponent;
-    if (!c || !(c.type in COMPONENT_NAMES)) throw new Error(`不認得的元件類型「${String(c?.type)}」。`);
+    if (!c || !(c.type in COMPONENT_NAMES)) throw new Error(tr("不認得的元件類型「{0}」。", String(c?.type)));
     const width = Math.min(12, Math.max(1, Math.round(Number(c.width)) || 12));
     const out: FormComponent = { ...c, id: newId(), key: String(c.key ?? ""), label: String(c.label ?? ""), width, props: c.props ?? {}, rules: c.rules ?? {} };
     if (isContainer(out)) out.slots = (Array.isArray(c.slots) && c.slots.length ? c.slots : [[]]).map((s) => walk(Array.isArray(s) ? s : []));

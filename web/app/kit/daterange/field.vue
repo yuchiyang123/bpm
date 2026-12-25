@@ -1,8 +1,8 @@
 <template>
   <div class="range">
-    <input :value="range.start ?? ''" class="input" type="date" aria-label="開始日期" :max="range.end ?? c.rules?.maxDate" :min="c.rules?.minDate" v-bind="aria" @input="set('start', $event)">
-    <span aria-hidden="true">到</span>
-    <input :value="range.end ?? ''" class="input" type="date" aria-label="結束日期" :min="range.start ?? c.rules?.minDate" :max="c.rules?.maxDate" v-bind="aria" @input="set('end', $event)">
+    <input :value="range.start ?? ''" class="input" type="date" :aria-label="tr('開始日期')" :max="range.end ?? c.rules?.maxDate" :min="c.rules?.minDate" v-bind="aria" @input="set('start', $event)">
+    <span aria-hidden="true">{{ tr("到") }}</span>
+    <input :value="range.end ?? ''" class="input" type="date" :aria-label="tr('結束日期')" :min="range.start ?? c.rules?.minDate" :max="c.rules?.maxDate" v-bind="aria" @input="set('end', $event)">
   </div>
 </template>
 

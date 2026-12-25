@@ -1,6 +1,6 @@
 <template>
-  <div class="many"><USelectMenu :id="uid" v-model="list" multiple :items="c.options ?? []" value-key="value" :placeholder="c.placeholder || '可以選多個'" :search-input="{ placeholder: '搜尋選項' }" size="xl" class="w-full menu" v-bind="aria">
-    <template #empty>沒有符合的選項</template>
+  <div class="many"><USelectMenu :id="uid" v-model="list" multiple :items="c.options ?? []" value-key="value" :placeholder="c.placeholder || tr('可以選多個')" :search-input="{ placeholder: tr('搜尋選項') }" size="xl" class="w-full menu" v-bind="aria">
+    <template #empty>{{ tr("沒有符合的選項") }}</template>
   </USelectMenu></div>
 </template>
 

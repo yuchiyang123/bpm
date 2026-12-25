@@ -1,14 +1,14 @@
 <template>
-  <TransitionGroup tag="div" name="flip" class="slot" :class="{ 'is-empty': !list.length }" :data-slot="slot" :data-parent="parentId ?? ''" :data-hint="parentId ? '拖元件進來' : '從左邊把元件拖進來，或點一下加入'">
-    <div v-for="c in list" :key="c.id" class="item" :class="{ 'is-selected': designer.selectedId === c.id, 'is-container': isContainer(c), 'is-moving': drag.state.id === c.id, 'has-issue': issueIds.has(c.id) }" :style="{ '--w': c.width }" :data-item="c.id" tabindex="0" role="group" :aria-label="`${COMPONENT_NAMES[c.type]}：${designer.nameOf(c)}`" @pointerdown.stop="grab($event, c)" @click.stop="pick(c, $event)" @focus="designer.selectedId = c.id" @keydown="key($event, c)">
+  <TransitionGroup tag="div" name="flip" class="slot" :class="{ 'is-empty': !list.length }" :data-slot="slot" :data-parent="parentId ?? ''" :data-hint="parentId ? tr('拖元件進來') : tr('從左邊把元件拖進來，或點一下加入')">
+    <div v-for="c in list" :key="c.id" class="item" :class="{ 'is-selected': designer.selectedId === c.id, 'is-container': isContainer(c), 'is-moving': drag.state.id === c.id, 'has-issue': issueIds.has(c.id) }" :style="{ '--w': c.width }" :data-item="c.id" tabindex="0" role="group" :aria-label="tr('{0}：{1}', COMPONENT_NAMES[c.type], designer.nameOf(c))" @pointerdown.stop="grab($event, c)" @click.stop="pick(c, $event)" @focus="designer.selectedId = c.id" @keydown="key($event, c)">
       <div class="tag">
-        <button type="button" class="grip" tabindex="-1" :aria-label="`拖曳${designer.nameOf(c)}`" @pointerdown.stop="designer.selectedId = c.id; drag.begin($event, { id: c.id }, designer.nameOf(c), { immediate: true })"><i /><i /><i /><i /><i /><i /></button>
+        <button type="button" class="grip" tabindex="-1" :aria-label="tr('拖曳{0}', designer.nameOf(c))" @pointerdown.stop="designer.selectedId = c.id; drag.begin($event, { id: c.id }, designer.nameOf(c), { immediate: true })"><i /><i /><i /><i /><i /><i /></button>
         <span class="tag-name">{{ COMPONENT_NAMES[c.type] }}</span>
-        <button type="button" class="tag-do" tabindex="-1" @click.stop="designer.duplicate(c.id)">複製</button>
-        <button type="button" class="tag-do" tabindex="-1" @click.stop="designer.remove(c.id)">刪除</button>
+        <button type="button" class="tag-do" tabindex="-1" @click.stop="designer.duplicate(c.id)">{{ tr("複製") }}</button>
+        <button type="button" class="tag-do" tabindex="-1" @click.stop="designer.remove(c.id)">{{ tr("刪除") }}</button>
       </div>
       <template v-if="c.type === 'section'">
-        <p class="t-h3 box-title">{{ c.label || "（沒有標題的區塊）" }}<DesignMarks :c="c" /></p>
+        <p class="t-h3 box-title">{{ c.label || tr("（沒有標題的區塊）") }}<DesignMarks :c="c" /></p>
         <DesignSlot :list="c.slots![0]!" :parent-id="c.id" :slot="0" />
       </template>
       <div v-else-if="c.type === 'columns'" class="cols" :style="{ '--n': c.slots!.length }">

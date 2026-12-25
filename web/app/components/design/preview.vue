@@ -1,16 +1,16 @@
 <template>
   <div class="pre">
     <div class="pre-bar">
-      <label class="flex items-center gap-2"><span class="note">以誰的角度看</span>
-        <select v-model="stage" class="input input--sm" style="width: auto"><option value="">申請人</option><option v-for="s in stages" :key="s.id" :value="s.id">{{ s.stageName }}</option></select>
+      <label class="flex items-center gap-2"><span class="note">{{ tr("以誰的角度看") }}</span>
+        <select v-model="stage" class="input input--sm" style="width: auto"><option value="">{{ tr("申請人") }}</option><option v-for="s in stages" :key="s.id" :value="s.id">{{ s.stageName }}</option></select>
       </label>
       <div class="seg"><button v-for="w in WIDTHS" :key="w[0]" type="button" class="tool" :aria-pressed="width === w[0]" @click="width = w[0]">{{ w[1] }}</button></div>
     </div>
     <div class="pre-sheet" :style="{ maxWidth: `${width}px` }">
       <h1 class="t-h2">{{ designer.draft.name }}</h1>
       <p class="note mt-1 mb-8">{{ designer.draft.description }}</p>
-      <FormRenderer :key="stage" :schema="designer.draft.schema" :values="values" :view="stage ? 'stage' : 'fill'" :stage="stage || null" preview :calc="{ draftId: designer.id }" :before-calc="designer.save" @submit="notice.ok('檢查通過', '這是預覽，沒有真的送出。')" @draft="notice.ok('這是預覽，不會存草稿')" @reset="reset">
-        <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" @click="submit">{{ stage ? "完成這一關" : "送出申請" }}</button></template>
+      <FormRenderer :key="stage" :schema="designer.draft.schema" :values="values" :view="stage ? 'stage' : 'fill'" :stage="stage || null" preview :calc="{ draftId: designer.id }" :before-calc="designer.save" @submit="notice.ok(tr('檢查通過'), tr('這是預覽，沒有真的送出。'))" @draft="notice.ok(tr('這是預覽，不會存草稿'))" @reset="reset">
+        <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" @click="submit">{{ stage ? tr("完成這一關") : tr("送出申請") }}</button></template>
       </FormRenderer>
     </div>
   </div>
@@ -20,7 +20,7 @@
 import type { FormValues } from "~/types/bpm";
 const designer = inject(designerKey)!;
 const notice = useNotice();
-const WIDTHS = [[832, "電腦"], [375, "手機"]] as const;
+const WIDTHS = [[832, tr("電腦")], [375, tr("手機")]] as const;
 const width = ref<number>(832);
 const stage = ref("");
 const values = ref<FormValues>({});

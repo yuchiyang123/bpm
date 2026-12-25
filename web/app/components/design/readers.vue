@@ -1,19 +1,19 @@
 <template>
   <div>
-    <div class="seg" role="radiogroup" aria-label="誰看得到內容">
-      <button type="button" role="radio" class="tool" :aria-checked="!model" @click="model = undefined">看得到案件的人</button>
-      <button type="button" role="radio" class="tool" :aria-checked="!!model" @click="model ??= { applicant: false, stages: [], roles: [] }">指定的人</button>
+    <div class="seg" role="radiogroup" :aria-label="tr('誰看得到內容')">
+      <button type="button" role="radio" class="tool" :aria-checked="!model" @click="model = undefined">{{ tr("看得到案件的人") }}</button>
+      <button type="button" role="radio" class="tool" :aria-checked="!!model" @click="model ??= { applicant: false, stages: [], roles: [] }">{{ tr("指定的人") }}</button>
     </div>
     <template v-if="model">
       <div class="list mt-2">
-        <label><input v-model="model.applicant" type="checkbox">申請人</label>
-        <label v-for="s in stages" :key="s.id"><input type="checkbox" :checked="model.stages.includes(s.id)" @change="toggle('stages', s.id)">處理「{{ s.stageName }}」的人</label>
-        <label v-for="r in roles" :key="r.id"><input type="checkbox" :checked="model.roles.includes(r.id)" @change="toggle('roles', r.id)">{{ r.name }}（角色）</label>
+        <label><input v-model="model.applicant" type="checkbox">{{ tr("申請人") }}</label>
+        <label v-for="s in stages" :key="s.id"><input type="checkbox" :checked="model.stages.includes(s.id)" @change="toggle('stages', s.id)">{{ tr("處理「{0}」的人", s.stageName) }}</label>
+        <label v-for="r in roles" :key="r.id"><input type="checkbox" :checked="model.roles.includes(r.id)" @change="toggle('roles', r.id)">{{ tr("{0}（角色）", r.name) }}</label>
       </div>
-      <p v-if="gone.length" class="error-text mt-1">有 {{ gone.length }} 個關卡已經不在流程裡。<button type="button" class="link-ink" @click="model.stages = model.stages.filter((s) => !gone.includes(s))">清掉</button></p>
-      <p class="note mt-1">填的人自己一定看得到。沒勾到申請人，申請人就看不到，就算他剛好是上面的角色。其他人連有這一欄都不會知道。這裡只管內容，原本看不到案件的人不會因此看得到。</p>
+      <p v-if="gone.length" class="error-text mt-1">{{ tr("有 {0} 個關卡已經不在流程裡。", gone.length) }}<button type="button" class="link-ink" @click="model.stages = model.stages.filter((s) => !gone.includes(s))">{{ tr("清掉") }}</button></p>
+      <p class="note mt-1">{{ tr("填的人自己一定看得到。沒勾到申請人，申請人就看不到，就算他剛好是上面的角色。其他人連有這一欄都不會知道。這裡只管內容，原本看不到案件的人不會因此看得到。") }}</p>
     </template>
-    <p v-else-if="parent" class="note mt-1">放在「{{ parent.label || COMPONENT_NAMES[parent.type] }}」裡，會先照它的設定。</p>
+    <p v-else-if="parent" class="note mt-1">{{ tr("放在「{0}」裡，會先照它的設定。", parent.label || COMPONENT_NAMES[parent.type]) }}</p>
   </div>
 </template>
 

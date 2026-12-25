@@ -1,6 +1,6 @@
 <template>
   <select :id="uid" v-model="text" class="input" v-bind="aria">
-    <option value="">{{ c.placeholder || "請選擇" }}</option>
+    <option value="">{{ c.placeholder || tr("請選擇") }}</option>
     <option v-for="o in c.options" :key="o.value" :value="o.value">{{ o.label }}</option>
   </select>
 </template>

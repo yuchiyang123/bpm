@@ -29,7 +29,7 @@ export function useCalc(options: { schema: () => FormSchema; values: () => FormV
     } catch (e) {
       if (turn !== ticket) return;
       parts.value = {};
-      notes.value = Object.fromEntries([...keys.value].map((k) => [k, `暫時算不出來：${(e as Error).message}`]));
+      notes.value = Object.fromEntries([...keys.value].map((k) => [k, tr("暫時算不出來：{0}", (e as Error).message)]));
     }
   }
   const soon = useDebounceFn(run, 200);

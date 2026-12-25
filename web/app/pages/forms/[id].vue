@@ -3,32 +3,33 @@
     <p v-if="problem" class="t-lead p-8">{{ problem }}</p>
     <template v-else-if="designer">
       <div class="bar">
-        <input v-model="designer.draft.name" class="name" aria-label="表單名稱" maxlength="100">
-        <div class="tabs" role="tablist" aria-label="設計步驟" @keydown="tabKey">
+        <input v-model="designer.draft.name" class="name" :aria-label="tr('表單名稱')" maxlength="100">
+        <div class="tabs" role="tablist" :aria-label="tr('設計步驟')" @keydown="tabKey">
           <button v-for="t in TABS" :key="t.id" role="tab" class="tool" :aria-selected="tab === t.id" :tabindex="tab === t.id ? 0 : -1" :disabled="t.id === 'try' && !designer.flow" @click="tab = t.id">{{ t.name }}</button>
         </div>
         <div class="acts">
           <span class="note save" role="status">{{ SAVE[designer.saveState] }}</span>
-          <button class="tool" :disabled="!designer.canUndo" title="復原（Ctrl Z）" @click="designer.undo()">復原</button>
-          <button class="tool" :disabled="!designer.canRedo" title="重做（Ctrl Shift Z）" @click="designer.redo()">重做</button>
-          <UDropdownMenu :items="more" :content="{ align: 'end' }"><button class="tool">更多</button></UDropdownMenu>
-          <button class="btn-ink btn-ink--sm" @click="openPublish">發布</button>
+          <button class="tool" :disabled="!designer.canUndo" :title="tr('復原（Ctrl Z）')" @click="designer.undo()">{{ tr("復原") }}</button>
+          <button class="tool" :disabled="!designer.canRedo" :title="tr('重做（Ctrl Shift Z）')" @click="designer.redo()">{{ tr("重做") }}</button>
+          <UDropdownMenu :items="more" :content="{ align: 'end' }"><button class="tool">{{ tr("更多") }}</button></UDropdownMenu>
+          <button class="btn-ink btn-ink--sm" @click="openPublish">{{ tr("發布") }}</button>
         </div>
       </div>
 
       <div v-if="tab === 'design'" class="desk" :data-panel="panel">
-        <aside class="side side--left" aria-label="元件庫"><DesignLibrary @added="panel = 'none'" /></aside>
+        <aside class="side side--left" :aria-label="tr('元件庫')"><DesignLibrary @added="panel = 'none'" /></aside>
         <div class="canvas" data-canvas-scroll @click="designer.selectedId = null">
           <div class="paper"><DesignSlot :list="designer.draft.schema.components" :parent-id="null" :slot="0" /></div>
         </div>
-        <aside class="side side--right" aria-label="屬性"><DesignProps /></aside>
+        <aside class="side side--right" :aria-label="tr('屬性')"><DesignProps /></aside>
         <div class="switch">
-          <button class="btn-ink btn-ink--sm" @click="panel = panel === 'library' ? 'none' : 'library'">{{ panel === "library" ? "收起" : "加元件" }}</button>
-          <button class="btn-ink btn-ink--ghost btn-ink--sm switch-props" @click="panel = panel === 'props' ? 'none' : 'props'">{{ panel === "props" ? "收起" : designer.selected ? `設定「${designer.nameOf(designer.selected)}」` : "表單設定" }}</button>
+          <button class="btn-ink btn-ink--sm" @click="panel = panel === 'library' ? 'none' : 'library'">{{ panel === "library" ? tr("收起") : tr("加元件") }}</button>
+          <button class="btn-ink btn-ink--ghost btn-ink--sm switch-props" @click="panel = panel === 'props' ? 'none' : 'props'">{{ panel === "props" ? tr("收起") : designer.selected ? tr("設定「{0}」", designer.nameOf(designer.selected)) : tr("表單設定") }}</button>
         </div>
       </div>
       <DesignFlowLink v-else-if="tab === 'flow'" ref="link" @edit="edit" @go="go" />
       <DesignSimulate v-else-if="tab === 'try'" />
+      <DesignWords v-else-if="tab === 'words'" />
       <DesignPreview v-else />
 
       <!-- 拖曳中：跟著手的標籤、放置位置的線 -->
@@ -41,12 +42,12 @@
       </Teleport>
       <p class="sr-only" aria-live="polite">{{ designer.announce }}</p>
 
-      <UModal v-model:open="publishing" title="發布這份表單" :description="designer.publishedNumber ? `目前線上是第 ${designer.publishedNumber} 版。發布後新的申請會用新版，進行中的案件照舊版走完。` : '發布後大家就能在工作台看到並申請。'">
+      <UModal v-model:open="publishing" :title="tr('發布這份表單')" :description="designer.publishedNumber ? tr('目前線上是第 {0} 版。發布後新的申請會用新版，進行中的案件照舊版走完。', designer.publishedNumber) : tr('發布後大家就能在工作台看到並申請。')">
         <template #body><DesignIssues :issues="designer.issues" @go="publishing = false; go($event)" /></template>
         <template #footer>
           <div class="flex w-full justify-end gap-2">
-            <button class="btn-ink btn-ink--ghost btn-ink--sm" @click="publishing = false">先不要</button>
-            <button class="btn-ink btn-ink--sm" :disabled="busy || !designer.issues || errors > 0" @click="publish">{{ errors ? `還有 ${errors} 個要修` : "發布" }}</button>
+            <button class="btn-ink btn-ink--ghost btn-ink--sm" @click="publishing = false">{{ tr("先不要") }}</button>
+            <button class="btn-ink btn-ink--sm" :disabled="busy || !designer.issues || errors > 0" @click="publish">{{ errors ? tr("還有 {0} 個要修", errors) : tr("發布") }}</button>
           </div>
         </template>
       </UModal>
@@ -69,13 +70,13 @@ const publishing = ref(false);
 const panel = ref<"none" | "library" | "props">("none");
 const file = useTemplateRef("file");
 const link = useTemplateRef<{ scrollTo: (ref: string) => void }>("link");
-useHead({ title: () => designer.value?.draft.name ?? "表單設計" });
+useHead({ title: () => designer.value?.draft.name ?? tr("表單設計") });
 
-const TABS = [{ id: "design", name: "設計" }, { id: "flow", name: "流程" }, { id: "try", name: "試跑" }, { id: "preview", name: "預覽" }] as const;
+const TABS = [{ id: "design", name: tr("設計") }, { id: "flow", name: tr("流程") }, { id: "try", name: tr("試跑") }, { id: "preview", name: tr("預覽") }, { id: "words", name: tr("翻譯") }] as const;
 type Tab = (typeof TABS)[number]["id"];
 const tab = ref<Tab>(TABS.some((t) => t.id === route.query.tab) ? (route.query.tab as Tab) : "design");
 watch(tab, (t) => { panel.value = "none"; window.history.replaceState(window.history.state, "", `${route.path}${t === "design" ? "" : `?tab=${t}`}`); });
-const SAVE = { saved: "已儲存", dirty: "還沒儲存", saving: "儲存中", error: "儲存失敗" };
+const SAVE = { saved: tr("已儲存"), dirty: tr("還沒儲存"), saving: tr("儲存中"), error: tr("儲存失敗") };
 const errors = computed(() => designer.value?.issues?.filter((i) => i.level === "error").length ?? 0);
 
 // 子元件用 inject 拿；資料要等載入，所以先放代理，內容載入後才會有人讀
@@ -134,8 +135,8 @@ async function publish() {
 }
 
 const more = computed(() => [[
-  { label: "匯出 JSON", onSelect: exportFile },
-  { label: "匯入 JSON", onSelect: () => file.value?.click() },
+  { label: tr("匯出 JSON"), onSelect: exportFile },
+  { label: tr("匯入 JSON"), onSelect: () => file.value?.click() },
 ]]);
 function exportFile() {
   const d = designer.value!.draft;
@@ -154,8 +155,8 @@ async function importFile(e: Event) {
     designer.value!.flush();
     designer.value!.draft.schema = schema;
     designer.value!.selectedId = null;
-    notice.ok(`匯入了 ${flatten(schema.components).length} 個元件`, "原本的內容被取代了，可以按復原找回來。");
-  } catch (err) { notice.fail(err instanceof SyntaxError ? new Error("這個檔案不是正確的 JSON。") : err); }
+    notice.ok(tr("匯入了 {0} 個元件", flatten(schema.components).length), tr("原本的內容被取代了，可以按復原找回來。"));
+  } catch (err) { notice.fail(err instanceof SyntaxError ? new Error(tr("這個檔案不是正確的 JSON。")) : err); }
 }
 </script>
 

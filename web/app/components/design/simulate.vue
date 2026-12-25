@@ -2,16 +2,16 @@
   <div class="sim">
     <div class="sim-in">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="t-h2">試跑</h2>
-        <button type="button" class="tool" @click="randomize">隨機填一組</button>
+        <h2 class="t-h2">{{ tr("試跑") }}</h2>
+        <button type="button" class="tool" @click="randomize">{{ tr("隨機填一組") }}</button>
       </div>
-      <p class="note mt-1">改任何一個值，右邊的路線馬上重算。不會送出案件。</p>
+      <p class="note mt-1">{{ tr("改任何一個值，右邊的路線馬上重算。不會送出案件。") }}</p>
       <div class="mt-6 grid gap-5"><FormField v-for="c in applicant" :key="c.id" v-model="values[c.key]" :c="{ ...c, required: false }" :note="calc.notes.value[c.key]" :days="calc.days.value[c.key]" preview /></div>
       <template v-if="staged.length">
-        <h3 class="t-h3 mt-9">各關會填的值</h3>
+        <h3 class="t-h3 mt-9">{{ tr("各關會填的值") }}</h3>
         <div class="mt-4 grid gap-5"><FormField v-for="c in staged" :key="c.id" v-model="values[c.key]" :c="{ ...c, required: false, help: who(c) }" preview /></div>
       </template>
-      <p v-if="!applicant.length && !staged.length" class="note mt-6">還沒有元件對應到流程欄位，先到「流程」頁對應。</p>
+      <p v-if="!applicant.length && !staged.length" class="note mt-6">{{ tr("還沒有元件對應到流程欄位，先到「流程」頁對應。") }}</p>
     </div>
     <div class="sim-out">
       <div class="sim-map"><FlowMap ref="map" :flow="designer.flow!" :states="states" :taken="taken" :subs="subs" :route="sim?.steps.map((s) => s.nodeId)" /></div>
@@ -19,13 +19,13 @@
         <p v-if="problem" class="error-text">{{ problem }}</p>
         <template v-else-if="sim">
           <div class="scrub">
-            <button type="button" class="tool" :disabled="at <= 1" aria-label="上一步" @click="walk(at - 1)">←</button>
-            <input :key="sim.steps.length" v-model.number="at" type="range" min="1" :max="sim.steps.length" @input="walk(at)" :aria-label="`第 ${at} 步，共 ${sim.steps.length} 步`">
-            <button type="button" class="tool" :disabled="at >= sim.steps.length" aria-label="下一步" @click="walk(at + 1)">→</button>
+            <button type="button" class="tool" :disabled="at <= 1" :aria-label="tr('上一步')" @click="walk(at - 1)">←</button>
+            <input :key="sim.steps.length" v-model.number="at" type="range" min="1" :max="sim.steps.length" @input="walk(at)" :aria-label="tr('第 {0} 步，共 {1} 步', at, sim.steps.length)">
+            <button type="button" class="tool" :disabled="at >= sim.steps.length" :aria-label="tr('下一步')" @click="walk(at + 1)">→</button>
             <span class="note t-num">{{ at }}/{{ sim.steps.length }}</span>
           </div>
-          <p class="sim-now"><b>{{ step?.name }}</b><span class="note">{{ step?.roleName ? `${step.roleName}處理` : "自動通過" }}</span></p>
-          <p v-for="r in step?.rules" :key="r.message" class="note">{{ ACTION_NAMES[r.actionType ?? 1] }}：{{ r.message }}</p>
+          <p class="sim-now"><b>{{ step?.name }}</b><span class="note">{{ step?.roleName ? tr("{0}處理", step.roleName) : tr("自動通過") }}</span></p>
+          <p v-for="r in step?.rules" :key="r.message" class="note">{{ tr("{0}：{1}", ACTION_NAMES[r.actionType ?? 1], r.message) }}</p>
           <p v-if="sim.status === 'stuck' && at === sim.steps.length" class="error-text sim-stuck" role="status">{{ sim.stuckReason }}</p>
         </template>
       </div>
@@ -57,7 +57,7 @@ const relevant = computed(() => {
 const applicant = computed(() => relevant.value.filter((c) => filledBy(c, null)));
 const staged = computed(() => relevant.value.filter((c) => !filledBy(c, null)));
 const stageName = (id: string) => designer.flow!.nodes.find((n) => n.id === id)?.stageName;
-const who = (c: FormComponent) => c.stages!.map(stageName).join("、");
+const who = (c: FormComponent) => c.stages!.map(stageName).join(tr("、"));
 
 const step = computed(() => sim.value?.steps[at.value - 1]);
 const shown = computed(() => sim.value?.steps.slice(0, at.value) ?? []);

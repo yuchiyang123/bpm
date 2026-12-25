@@ -4,6 +4,7 @@
 //   settings.vue  設計器右邊專屬的設定（可省略）
 //   readonly.vue  只看不填時的樣子（可省略，預設顯示 text() 的文字）
 // 新增或客製一種元件：加一個資料夾，在 kit/index.ts 登記，後端在 api/Components 加同名的類別。
+import { lang, tr } from "~/utils/tr";
 import type { CalcKind, ComponentType, FormComponent, FormOption, FormRules } from "~/types/bpm";
 
 export type FeatureId = "calc" | "calendar" | "leave" | "import";
@@ -47,22 +48,22 @@ export type Kit = {
 };
 
 export const options = (...values: string[]): FormOption[] => values.map((v) => ({ value: v, label: v }));
-const numberFormat = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 6 });
+const numberFormat = new Intl.NumberFormat(lang, { maximumFractionDigits: 6 });
 export const formatNumber = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? "" : numberFormat.format(Number(v)));
 
 export const optionLabel = (c: FormComponent, v: unknown) => c.options?.find((o) => o.value === v)?.label ?? String(v);
 export const checkCount = (c: FormComponent, n: number, unit: string) => {
   const r = c.rules ?? {};
-  return r.minItems != null && n < r.minItems ? `至少 ${r.minItems} ${unit}` : r.maxItems != null && n > r.maxItems ? `最多 ${r.maxItems} ${unit}` : null;
+  return r.minItems != null && n < r.minItems ? tr("至少 {0} {1}", r.minItems, unit) : r.maxItems != null && n > r.maxItems ? tr("最多 {0} {1}", r.maxItems, unit) : null;
 };
 export const checkDate = (c: FormComponent, d: string) => {
   const r = c.rules ?? {};
-  return r.minDate && d < r.minDate ? `不能早於 ${r.minDate}` : r.maxDate && d > r.maxDate ? `不能晚於 ${r.maxDate}` : null;
+  return r.minDate && d < r.minDate ? tr("不能早於 {0}", r.minDate) : r.maxDate && d > r.maxDate ? tr("不能晚於 {0}", r.maxDate) : null;
 };
 export type RangeValue = { start?: string | null; end?: string | null; startTime?: string | null; endTime?: string | null };
 export const checkRange = (c: FormComponent, v: unknown) => {
   const { start, end } = v as RangeValue;
-  if (!start || !end) return "起訖日期都要填";
-  return start > end ? "結束日期不能早於開始日期" : checkDate(c, start) ?? checkDate(c, end);
+  if (!start || !end) return tr("起訖日期都要填");
+  return start > end ? tr("結束日期不能早於開始日期") : checkDate(c, start) ?? checkDate(c, end);
 };
 export type RefValue = { id: string; name: string };

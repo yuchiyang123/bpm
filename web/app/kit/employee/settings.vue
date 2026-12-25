@@ -1,7 +1,7 @@
 <template>
   <div class="set grid gap-3">
-    <label class="f"><span>提醒這段時間也請假的人</span>
-      <select class="input input--sm" :value="p.busyDuring ?? ''" @change="p.busyDuring = val($event) || undefined"><option value="">不提醒</option><option v-for="x in periods" :key="x.id" :value="x.key">{{ x.label }}</option></select>
+    <label class="f"><span>{{ tr("提醒這段時間也請假的人") }}</span>
+      <select class="input input--sm" :value="p.busyDuring ?? ''" @change="p.busyDuring = val($event) || undefined"><option value="">{{ tr("不提醒") }}</option><option v-for="x in periods" :key="x.id" :value="x.key">{{ x.label }}</option></select>
     </label>
   </div>
 </template>

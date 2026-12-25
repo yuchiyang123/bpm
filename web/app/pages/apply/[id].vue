@@ -6,9 +6,9 @@
       <FormRenderer :schema="form.schema" :values="values" :server-errors="serverErrors" :calc="draftId ? { caseId: draftId } : { formId: form.formId }" class="mt-10" @submit="save(true)" @draft="save(false)" @reset="reset">
         <template #default="{ submit, hasSubmit }">
           <div class="mt-8 flex flex-wrap gap-2">
-            <button v-if="!hasSubmit" type="button" class="btn-ink" :disabled="busy" @click="submit">送出申請</button>
-            <button v-if="!hasSubmit" type="button" class="btn-ink btn-ink--ghost" :disabled="busy" @click="save(false)">存草稿</button>
-            <UiConfirm v-if="draftId" title="刪除這份草稿？" description="刪掉之後不能復原。" action="刪除草稿" @confirm="remove"><button type="button" class="tool">刪除草稿</button></UiConfirm>
+            <button v-if="!hasSubmit" type="button" class="btn-ink" :disabled="busy" @click="submit">{{ tr("送出申請") }}</button>
+            <button v-if="!hasSubmit" type="button" class="btn-ink btn-ink--ghost" :disabled="busy" @click="save(false)">{{ tr("存草稿") }}</button>
+            <UiConfirm v-if="draftId" :title="tr('刪除這份草稿？')" :description="tr('刪掉之後不能復原。')" :action="tr('刪除草稿')" @confirm="remove"><button type="button" class="tool">{{ tr("刪除草稿") }}</button></UiConfirm>
           </div>
         </template>
       </FormRenderer>
@@ -29,7 +29,7 @@ const serverErrors = ref<Record<string, string>>({});
 const draftId = ref<number | null>(null);
 const busy = ref(false);
 const problem = ref("");
-useHead({ title: () => form.value?.name ?? "申請" });
+useHead({ title: () => form.value?.name ?? tr("申請") });
 
 const reset = () => (values.value = initialValues(form.value!.schema));
 onMounted(async () => {
@@ -61,7 +61,7 @@ async function save(submit: boolean) {
     const { id } = draftId.value
       ? await session.api<{ id: number }>(`/cases/${draftId.value}/draft`, { method: "PUT", body: { values: values.value, submit } })
       : await session.api<{ id: number }>("/cases", { method: "POST", body: { formId: form.value!.formId, values: values.value, submit } });
-    notice.ok(submit ? "已送出申請" : "草稿存好了");
+    notice.ok(submit ? tr("已送出申請") : tr("草稿存好了"));
     if (submit) await navigateTo(`/cases/${id}`);
     else { draftId.value = id; window.history.replaceState(window.history.state, "", `/apply/draft?id=${id}`); }
   } catch (e) {
@@ -70,7 +70,7 @@ async function save(submit: boolean) {
   } finally { busy.value = false; }
 }
 async function remove() {
-  try { await session.api(`/cases/${draftId.value}/draft`, { method: "DELETE" }); notice.ok("草稿刪掉了"); await navigateTo("/"); } catch (e) { notice.fail(e); }
+  try { await session.api(`/cases/${draftId.value}/draft`, { method: "DELETE" }); notice.ok(tr("草稿刪掉了")); await navigateTo("/"); } catch (e) { notice.fail(e); }
 }
 </script>
 

@@ -3,12 +3,12 @@
     type="button"
     class="theme-toggle"
     :class="{ 'is-dark': isDark }"
-    :aria-label="isDark ? '切換成淺色模式' : '切換成深色模式'"
-    :title="isDark ? '淺色模式' : '深色模式'"
+    :aria-label="isDark ? tr('切換成淺色模式') : tr('切換成深色模式')"
+    :title="isDark ? tr('淺色模式') : tr('深色模式')"
     @click="toggle($event)"
   >
     <span class="theme-toggle-glyph" aria-hidden="true" />
-    <span v-if="label" class="theme-toggle-label">{{ isDark ? "深色" : "淺色" }}</span>
+    <span v-if="label" class="theme-toggle-label">{{ isDark ? tr("深色") : tr("淺色") }}</span>
   </button>
 </template>
 

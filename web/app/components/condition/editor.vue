@@ -1,29 +1,29 @@
 <template>
   <div class="grid gap-2">
-    <div v-if="leaves.length + groups.length > 1" class="seg justify-self-start" role="radiogroup" aria-label="條件之間的關係">
-      <button v-for="o in ([['AND', '全部成立'], ['OR', '任一成立']] as const)" :key="o[0]" type="button" role="radio" class="tool" :aria-checked="model!.operator === o[0]" @click="model = { ...model!, operator: o[0] }">{{ o[1] }}</button>
+    <div v-if="leaves.length + groups.length > 1" class="seg justify-self-start" role="radiogroup" :aria-label="tr('條件之間的關係')">
+      <button v-for="o in ([['AND', tr('全部成立')], ['OR', tr('任一成立')]] as const)" :key="o[0]" type="button" role="radio" class="tool" :aria-checked="model!.operator === o[0]" @click="model = { ...model!, operator: o[0] }">{{ o[1] }}</button>
     </div>
     <div v-for="(l, i) in leaves" :key="i" class="leaf">
-      <input v-if="typing === i" v-focus class="input input--sm" :value="l.field" placeholder="新欄位的名稱" aria-label="新欄位的名稱" @change="set(i, { field: val($event).trim(), value: '' })" @blur="typing = null" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()">
-      <select v-else class="input input--sm" :value="l.field" aria-label="欄位" @change="pick(i, $event)">
-        <option value="" disabled>選欄位</option><option v-if="l.field && !known(l.field)" :value="l.field">{{ l.field }}</option>
-        <option v-for="f in fields" :key="f.key" :value="f.key">{{ f.label }}</option><option v-if="allowNew" :value="NEW">新欄位…</option>
+      <input v-if="typing === i" v-focus class="input input--sm" :value="l.field" :placeholder="tr('新欄位的名稱')" :aria-label="tr('新欄位的名稱')" @change="set(i, { field: val($event).trim(), value: '' })" @blur="typing = null" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()">
+      <select v-else class="input input--sm" :value="l.field" :aria-label="tr('欄位')" @change="pick(i, $event)">
+        <option value="" disabled>{{ tr("選欄位") }}</option><option v-if="l.field && !known(l.field)" :value="l.field">{{ l.field }}</option>
+        <option v-for="f in fields" :key="f.key" :value="f.key">{{ f.label }}</option><option v-if="allowNew" :value="NEW">{{ tr("新欄位…") }}</option>
       </select>
-      <select class="input input--sm" :value="l.op" aria-label="比較方式" @change="set(i, { op: val($event) })">
+      <select class="input input--sm" :value="l.op" :aria-label="tr('比較方式')" @change="set(i, { op: val($event) })">
         <option v-for="o in OPS" :key="o[0]" :value="o[0]">{{ o[1] }}</option>
       </select>
-      <select v-if="choices(l)" class="input input--sm" :value="l.value" aria-label="值" @change="set(i, { value: val($event) })">
-        <option value="">（空白）</option><option v-if="l.value && !choices(l)!.includes(l.value)" :value="l.value">{{ l.value }}</option><option v-for="v in choices(l)" :key="v" :value="v">{{ v }}</option>
+      <select v-if="choices(l)" class="input input--sm" :value="l.value" :aria-label="tr('值')" @change="set(i, { value: val($event) })">
+        <option value="">{{ tr("（空白）") }}</option><option v-if="l.value && !choices(l)!.includes(l.value)" :value="l.value">{{ l.value }}</option><option v-for="v in choices(l)" :key="v" :value="v">{{ v }}</option>
       </select>
-      <input v-else class="input input--sm" :value="l.value" placeholder="值" aria-label="值" :inputmode="/[<>]/.test(l.op) ? 'decimal' : undefined" @change="set(i, { value: val($event).trim() })">
-      <button type="button" class="tool" aria-label="刪除這個條件" @click="write(leaves.filter((_, x) => x !== i), groups)">刪除</button>
+      <input v-else class="input input--sm" :value="l.value" :placeholder="tr('值')" :aria-label="tr('值')" :inputmode="/[<>]/.test(l.op) ? 'decimal' : undefined" @change="set(i, { value: val($event).trim() })">
+      <button type="button" class="tool" :aria-label="tr('刪除這個條件')" @click="write(leaves.filter((_, x) => x !== i), groups)">{{ tr("刪除") }}</button>
     </div>
     <div v-for="(g, i) in groups" :key="`g${i}`" class="card">
       <ConditionEditor :model-value="g" :fields="fields" :allow-new="allowNew" :depth="depth + 1" @update:model-value="setGroup(i, $event)" />
     </div>
     <div class="flex flex-wrap">
-      <button type="button" class="tool" :disabled="!fields.length && !allowNew" @click="add">{{ leaves.length + groups.length ? "再加一個條件" : addText }}</button>
-      <button v-if="leaves.length && depth < 2" type="button" class="tool" title="例如：A 成立，而且（B 或 C 成立）" @click="addGroup">加一組括號</button>
+      <button type="button" class="tool" :disabled="!fields.length && !allowNew" @click="add">{{ leaves.length + groups.length ? tr("再加一個條件") : addText }}</button>
+      <button v-if="leaves.length && depth < 2" type="button" class="tool" :title="tr('例如：A 成立，而且（B 或 C 成立）')" @click="addGroup">{{ tr("加一組括號") }}</button>
     </div>
   </div>
 </template>
@@ -32,10 +32,10 @@
 // 條件編輯：表單的條件顯示、依條件填入、流程的連線與通知都用這一個。括號裡再放自己。
 import type { ConditionField, ConditionGroup, ConditionLeaf } from "~/types/bpm";
 defineOptions({ name: "ConditionEditor" });
-const props = withDefaults(defineProps<{ fields: ConditionField[]; addText?: string; allowNew?: boolean; depth?: number }>(), { addText: "加上條件", depth: 0 });
+const props = withDefaults(defineProps<{ fields: ConditionField[]; addText?: string; allowNew?: boolean; depth?: number }>(), { addText: tr("加上條件"), depth: 0 });
 const model = defineModel<ConditionGroup | null | undefined>();
 const NEW = "\u0000new";
-const OPS = [["=", "是"], ["!=", "不是"], [">", "大於"], [">=", "大於等於"], ["<", "小於"], ["<=", "小於等於"]] as const;
+const OPS = [["=", tr("等於")], ["!=", tr("不等於")], [">", tr("大於")], [">=", tr("大於等於")], ["<", tr("小於")], ["<=", tr("小於等於")]] as const;
 const typing = ref<number | null>(null);
 const vFocus = { mounted: (el: HTMLElement) => el.focus() };
 const leaves = computed(() => model.value?.leaves ?? []);

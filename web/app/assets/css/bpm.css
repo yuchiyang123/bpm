@@ -97,3 +97,8 @@ select.input--sm { padding-right: 1.75rem; }
 .ck { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; font-size: 0.9375rem; cursor: pointer; }
 .ck input { width: 1.1rem; height: 1.1rem; accent-color: var(--ui-text-highlighted); }
 .card { display: grid; gap: 0.35rem; padding: 0.5rem; border: 1px solid var(--ui-border); border-radius: 8px; }
+
+/* 日文和簡體的漢字寫法不同，換成當地的字型；越南文的重音字母 Bricolage 不完整，用系統字 */
+:lang(ja) { --font-sans: "Bricolage Grotesque", "Bricolage Fallback", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif; --font-serif: var(--font-sans); }
+:lang(zh-Hans) { --font-sans: "Bricolage Grotesque", "Bricolage Fallback", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; --font-serif: var(--font-sans); }
+:lang(vi) { --font-sans: "Segoe UI", "Helvetica Neue", Roboto, "Noto Sans", "PingFang TC", "Microsoft JhengHei", sans-serif; --font-serif: var(--font-sans); }

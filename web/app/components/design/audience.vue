@@ -2,17 +2,17 @@
   <div>
     <div class="seg" role="radiogroup" :aria-label="label">
       <button type="button" role="radio" class="tool" :aria-checked="!model" @click="model = null">{{ none }}</button>
-      <button type="button" role="radio" class="tool" :aria-checked="!!model" @click="model ??= { roles: [], departments: [], people: [] }">指定的人</button>
+      <button type="button" role="radio" class="tool" :aria-checked="!!model" @click="model ??= { roles: [], departments: [], people: [] }">{{ tr("指定的人") }}</button>
     </div>
     <div v-if="model" class="box">
-      <p class="note">符合任何一項就算。</p>
-      <div v-if="departments.length" class="group"><p class="cap">部門</p><label v-for="d in departments" :key="d" class="ck"><input type="checkbox" :checked="model.departments.includes(d)" @change="toggle('departments', d)">{{ d }}</label></div>
-      <div class="group"><p class="cap">角色</p><label v-for="r in roles" :key="r.id" class="ck"><input type="checkbox" :checked="model.roles.includes(r.id)" @change="toggle('roles', r.id)">{{ r.name }}</label></div>
-      <div class="group"><p class="cap">個別的人</p>
-        <span v-for="p in model.people" :key="p.id" class="person">{{ p.name }}<button type="button" class="tool" :aria-label="`移除${p.name}`" @click="model.people = model.people.filter((x) => x.id !== p.id)">移除</button></span>
-        <PersonPicker :key="model.people.length" :model-value="null" placeholder="加一個人" class="w-full" @update:model-value="add" />
+      <p class="note">{{ tr("符合任何一項就算。") }}</p>
+      <div v-if="departments.length" class="group"><p class="cap">{{ tr("部門") }}</p><label v-for="d in departments" :key="d" class="ck"><input type="checkbox" :checked="model.departments.includes(d)" @change="toggle('departments', d)">{{ d }}</label></div>
+      <div class="group"><p class="cap">{{ tr("角色") }}</p><label v-for="r in roles" :key="r.id" class="ck"><input type="checkbox" :checked="model.roles.includes(r.id)" @change="toggle('roles', r.id)">{{ r.name }}</label></div>
+      <div class="group"><p class="cap">{{ tr("個別的人") }}</p>
+        <span v-for="p in model.people" :key="p.id" class="person">{{ p.name }}<button type="button" class="tool" :aria-label="tr('移除{0}', p.name)" @click="model.people = model.people.filter((x) => x.id !== p.id)">{{ tr("移除") }}</button></span>
+        <PersonPicker :key="model.people.length" :model-value="null" :placeholder="tr('加一個人')" class="w-full" @update:model-value="add" />
       </div>
-      <p v-if="!model.roles.length && !model.departments.length && !model.people.length" class="error-text">還沒選，現在{{ empty }}。</p>
+      <p v-if="!model.roles.length && !model.departments.length && !model.people.length" class="error-text">{{ tr("還沒選，現在{0}。", empty) }}</p>
     </div>
   </div>
 </template>

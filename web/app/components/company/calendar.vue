@@ -2,38 +2,38 @@
   <div>
     <div class="top">
       <div class="flex items-center gap-2">
-        <button type="button" class="tool" aria-label="前一年" @click="year--">←</button>
+        <button type="button" class="tool" :aria-label="tr('前一年')" @click="year--">←</button>
         <h2 class="t-h2 t-num">{{ year }}</h2>
-        <button type="button" class="tool" aria-label="後一年" @click="year++">→</button>
+        <button type="button" class="tool" :aria-label="tr('後一年')" @click="year++">→</button>
       </div>
-      <fieldset class="week"><legend class="sr-only">每週固定休假</legend><span class="note">每週固定休</span>
+      <fieldset class="week"><legend class="sr-only">{{ tr("每週固定休假") }}</legend><span class="note">{{ tr("每週固定休") }}</span>
         <label v-for="(d, i) in WEEK" :key="d" class="ck"><input type="checkbox" :checked="off.has(i)" @change="toggle(i)">{{ d }}</label>
       </fieldset>
     </div>
-    <p v-if="ready && !days.size" class="note mt-3">這一年還沒有假日資料，現在只會扣掉每週固定休假。可以到「匯入」放入人事行政總處的辦公日曆。</p>
-    <p class="note mt-3">深色是放假，有框線的是補班。點一天就能修改。已經送出的案件不會重算。</p>
+    <p v-if="ready && !days.size" class="note mt-3">{{ tr("這一年還沒有假日資料，現在只會扣掉每週固定休假。可以到「匯入」放入人事行政總處的辦公日曆。") }}</p>
+    <p class="note mt-3">{{ tr("深色是放假，有框線的是補班。點一天就能修改。已經送出的案件不會重算。") }}</p>
 
     <div class="year mt-6">
       <section v-for="m in 12" :key="m">
-        <h3 class="t-num">{{ m }} 月</h3>
+        <h3 class="t-num">{{ tr("{0} 月", m) }}</h3>
         <div class="month">
           <span v-for="d in WEEK" :key="d" class="wd" aria-hidden="true">{{ d }}</span>
-          <button v-for="d in monthDays(m)" :key="d.date" type="button" :style="d.day === 1 ? { gridColumnStart: d.week + 1 } : undefined" class="t-num" :class="{ 'is-off': !d.work, 'is-makeup': d.work && off.has(d.week), 'is-named': d.name }" :aria-label="`${m} 月 ${d.day} 日，${d.work ? '上班' : '放假'}${d.name ? `，${d.name}` : ''}`" :title="d.name || undefined" @click="pick(d)">{{ d.day }}</button>
+          <button v-for="d in monthDays(m)" :key="d.date" type="button" :style="d.day === 1 ? { gridColumnStart: d.week + 1 } : undefined" class="t-num" :class="{ 'is-off': !d.work, 'is-makeup': d.work && off.has(d.week), 'is-named': d.name }" :aria-label="tr('{0} 月 {1} 日，{2}{3}', m, d.day, d.work ? tr('上班') : tr('放假'), d.name ? tr('，{0}', d.name) : '')" :title="d.name || undefined" @click="pick(d)">{{ d.day }}</button>
         </div>
       </section>
     </div>
 
-    <UModal v-model:open="open" :title="chosen?.date ?? ''" description="改了只影響之後送出的申請。">
+    <UModal v-model:open="open" :title="chosen?.date ?? ''" :description="tr('改了只影響之後送出的申請。')">
       <template #body>
         <form id="day" class="grid gap-4" @submit.prevent="save">
-          <div class="seg justify-self-start" role="radiogroup" aria-label="這一天"><button type="button" role="radio" class="tool" :aria-checked="!work" @click="work = false">放假</button><button type="button" role="radio" class="tool" :aria-checked="work" @click="work = true">上班</button></div>
-          <label class="f"><span>名稱</span><input v-model.trim="name" class="input" maxlength="100" placeholder="例如：公司旅遊"></label>
+          <div class="seg justify-self-start" role="radiogroup" :aria-label="tr('這一天')"><button type="button" role="radio" class="tool" :aria-checked="!work" @click="work = false">{{ tr("放假") }}</button><button type="button" role="radio" class="tool" :aria-checked="work" @click="work = true">{{ tr("上班") }}</button></div>
+          <label class="f"><span>{{ tr("名稱") }}</span><input v-model.trim="name" class="input" maxlength="100" :placeholder="tr('例如：公司旅遊')"></label>
         </form>
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <button v-if="chosen && days.has(chosen.date)" type="button" class="tool mr-auto" @click="clear">恢復成一般日子</button>
-          <button type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="open = false">取消</button><button type="submit" form="day" class="btn-ink btn-ink--sm">儲存</button>
+          <button v-if="chosen && days.has(chosen.date)" type="button" class="tool mr-auto" @click="clear">{{ tr("恢復成一般日子") }}</button>
+          <button type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="open = false">{{ tr("取消") }}</button><button type="submit" form="day" class="btn-ink btn-ink--sm">{{ tr("儲存") }}</button>
         </div>
       </template>
     </UModal>
@@ -46,7 +46,6 @@ const props = defineProps<{ company: Company }>();
 const emit = defineEmits<{ changed: [] }>();
 const session = useSession();
 const notice = useNotice();
-const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
 const year = ref(new Date().getFullYear());
 const days = ref(new Map<string, CalendarDay>());
 const ready = ref(false);
@@ -74,8 +73,8 @@ function pick(d: Day) { chosen.value = d; work.value = d.work; name.value = d.na
 async function act(run: () => Promise<unknown>, done: string) {
   try { await run(); open.value = false; notice.ok(done); await load(); } catch (e) { notice.fail(e); }
 }
-const save = () => act(() => session.api("/company/calendar", { method: "PUT", body: { date: chosen.value!.date, isWorkday: work.value, name: name.value } }), "日曆改好了");
-const clear = () => act(() => session.api(`/company/calendar/${chosen.value!.date}`, { method: "DELETE" }), "恢復了");
+const save = () => act(() => session.api("/company/calendar", { method: "PUT", body: { date: chosen.value!.date, isWorkday: work.value, name: name.value } }), tr("日曆改好了"));
+const clear = () => act(() => session.api(`/company/calendar/${chosen.value!.date}`, { method: "DELETE" }), tr("恢復了"));
 async function toggle(i: number) {
   const next = new Set(off.value);
   if (!next.delete(i)) next.add(i);

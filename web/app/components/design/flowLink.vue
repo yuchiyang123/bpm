@@ -3,78 +3,78 @@
     <div class="link-main">
       <section>
         <div class="choose-flow">
-          <label class="f"><span>流程</span>
+          <label class="f"><span>{{ tr("流程") }}</span>
             <select class="input" :value="designer.flow?.versionId ?? ''" :disabled="busy" @change="choose(Number(($event.target as HTMLSelectElement).value))">
-              <option value="" disabled>{{ flows ? "選一個流程" : "讀取流程中" }}</option>
+              <option value="" disabled>{{ flows ? tr("選一個流程") : tr("讀取流程中") }}</option>
               <option v-if="designer.flow && !known" :value="designer.flow.versionId">{{ designer.flow.flowName }} {{ designer.flow.flowVersion }}</option>
-              <optgroup v-for="f in flows?.items" :key="f.id" :label="f.flowName"><option v-for="v in f.flowVersionList" :key="v.versionId" :value="v.versionId">{{ f.flowName }} {{ v.flowVersion }}{{ v.isActive ? "" : "（未啟用）" }}</option></optgroup>
+              <optgroup v-for="f in flows?.items" :key="f.id" :label="f.flowName"><option v-for="v in f.flowVersionList" :key="v.versionId" :value="v.versionId">{{ f.flowName }} {{ v.flowVersion }}{{ v.isActive ? "" : tr("（未啟用）") }}</option></optgroup>
             </select>
           </label>
-          <button v-if="designer.flow" type="button" class="tool" :disabled="busy" @click="choose(designer.flow.versionId, true)">重新讀取流程圖</button>
+          <button v-if="designer.flow" type="button" class="tool" :disabled="busy" @click="choose(designer.flow.versionId, true)">{{ tr("重新讀取流程圖") }}</button>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <button v-if="own" type="button" class="btn-ink btn-ink--sm" :disabled="busy" @click="edit">編輯流程</button>
-          <button v-if="designer.flow" type="button" :class="own ? 'tool' : 'btn-ink btn-ink--sm'" :disabled="busy" @click="copy">{{ own ? "複製成另一張" : "複製一份來改" }}</button>
-          <button type="button" class="tool" :disabled="busy" @click="blank">畫新的流程</button>
-          <label class="tool cursor-pointer" :class="{ 'opacity-50': busy }">匯入 BPMN<input type="file" accept=".bpmn,.xml" class="sr-only" :disabled="busy" @change="bpmn"></label>
+          <button v-if="own" type="button" class="btn-ink btn-ink--sm" :disabled="busy" @click="edit">{{ tr("編輯流程") }}</button>
+          <button v-if="designer.flow" type="button" :class="own ? 'tool' : 'btn-ink btn-ink--sm'" :disabled="busy" @click="copy">{{ own ? tr("複製成另一張") : tr("複製一份來改") }}</button>
+          <button type="button" class="tool" :disabled="busy" @click="blank">{{ tr("畫新的流程") }}</button>
+          <label class="tool cursor-pointer" :class="{ 'opacity-50': busy }">{{ tr("匯入 BPMN") }}<input type="file" accept=".bpmn,.xml" class="sr-only" :disabled="busy" @change="bpmn"></label>
         </div>
-        <p v-if="designer.flow && !own" class="note mt-2">這張是{{ designer.flow.versionId < 0 ? "內建" : "主站" }}的流程，不能直接改。複製一份之後就能加關卡、改條件，原本的不受影響。</p>
-        <p v-if="newer" class="note mt-2">這張流程已經改到{{ newer }}，這份表單還是{{ designer.flow!.flowVersion }}。按「重新讀取流程圖」才會套用。</p>
-        <p v-if="flows?.stale" class="note mt-2">{{ flows.fetchedAt ? `連不到主站，這是 ${formatTime(flows.fetchedAt)} 讀到的清單。` : "連不到主站，只列出這個系統裡的流程。" }}</p>
+        <p v-if="designer.flow && !own" class="note mt-2">{{ tr("這張是{0}的流程，不能直接改。複製一份之後就能加關卡、改條件，原本的不受影響。", designer.flow.versionId < 0 ? tr("內建") : tr("主站")) }}</p>
+        <p v-if="newer" class="note mt-2">{{ tr("這張流程已經改到{0}，這份表單還是{1}。按「重新讀取流程圖」才會套用。", newer, designer.flow!.flowVersion) }}</p>
+        <p v-if="flows?.stale" class="note mt-2">{{ flows.fetchedAt ? tr("連不到主站，這是 {0} 讀到的清單。", formatTime(flows.fetchedAt)) : tr("連不到主站，只列出這個系統裡的流程。") }}</p>
         <p v-if="problem" class="error-text mt-2">{{ problem }}</p>
       </section>
 
       <section v-if="orphans.length" class="card">
-        <p>{{ orphans.map((c) => `「${c.label}」`).join("、") }}原本是給已經刪掉的關卡填的，現在沒有人會填。</p>
-        <button type="button" class="btn-ink btn-ink--ghost btn-ink--sm justify-self-start" @click="dropOrphans">刪除這 {{ orphans.length }} 個欄位</button>
+        <p>{{ tr("{0}原本是給已經刪掉的關卡填的，現在沒有人會填。", orphans.map((c) => tr("「{0}」", c.label)).join(tr("、"))) }}</p>
+        <button type="button" class="btn-ink btn-ink--ghost btn-ink--sm justify-self-start" @click="dropOrphans">{{ tr("刪除這 {0} 個欄位", orphans.length) }}</button>
       </section>
 
       <template v-if="designer.flow && designer.analysis">
         <section>
           <div class="head">
-            <div><h2 class="t-h2">流程欄位</h2><p class="note">流程的條件用到這些欄位。每一個都要對應到表單上的元件。</p></div>
-            <button v-if="unmapped.length" type="button" class="btn-ink btn-ink--sm" @click="generate(unmapped)">產生缺少的 {{ unmapped.length }} 個元件</button>
+            <div><h2 class="t-h2">{{ tr("流程欄位") }}</h2><p class="note">{{ tr("流程的條件用到這些欄位。每一個都要對應到表單上的元件。") }}</p></div>
+            <button v-if="unmapped.length" type="button" class="btn-ink btn-ink--sm" @click="generate(unmapped)">{{ tr("產生缺少的 {0} 個元件", unmapped.length) }}</button>
           </div>
           <ul class="lines">
             <li v-for="f in designer.analysis.fields" :key="f.name" :data-ref="f.name" :class="{ 'is-bad': bad.has(f.name), 'is-lit': lit === f.name }" @pointerenter="show(f.name, f.usedAt)" @focusin="show(f.name, f.usedAt)" @pointerleave="show(null)">
-              <div><p class="row-title">{{ f.name }}</p><p class="note">{{ f.numeric ? "比大小：" : "" }}{{ f.values.join("、") }}</p></div>
-              <label><span class="sr-only">{{ f.name }}對應的元件</span>
+              <div><p class="row-title">{{ f.name }}</p><p class="note">{{ f.numeric ? tr("比大小：") : "" }}{{ f.values.join(tr("、")) }}</p></div>
+              <label><span class="sr-only">{{ tr("{0}對應的元件", f.name) }}</span>
                 <select class="input input--sm" :value="map[f.name] ?? ''" @change="setMap(f.name, ($event.target as HTMLSelectElement).value)">
-                  <option value="">還沒對應</option><option v-for="x in mappable" :key="x.id" :value="x.key">{{ x.label || x.key }}</option>
+                  <option value="">{{ tr("還沒對應") }}</option><option v-for="x in mappable" :key="x.id" :value="x.key">{{ x.label || x.key }}</option>
                 </select>
               </label>
               <p class="owner">
                 <template v-if="component(f.name)"><button type="button" class="link-ink" @click="emit('edit', component(f.name)!.id)">{{ ownerText(component(f.name)!) }}</button></template>
-                <span v-else class="note">建議：{{ f.suggestedStages.length ? stageNames(f.suggestedStages) : "申請人" }}</span>
+                <span v-else class="note">{{ tr("建議：{0}", f.suggestedStages.length ? stageNames(f.suggestedStages) : tr("申請人")) }}</span>
               </p>
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 class="t-h2">關卡</h2>
-          <p class="note">「有指派才停」：這一關觸發了指派規則才等人處理，否則自動通過。</p>
+          <h2 class="t-h2">{{ tr("關卡") }}</h2>
+          <p class="note">{{ tr("「有指派才停」：這一關觸發了指派規則才等人處理，否則自動通過。") }}</p>
           <ul class="lines">
             <li v-for="s in stages" :key="s.id" :data-ref="s.id" :class="{ 'is-bad': bad.has(s.id), 'is-lit': lit === s.id }" @pointerenter="show(s.id, [s.id])" @focusin="show(s.id, [s.id])" @pointerleave="show(null)">
-              <div><p class="row-title">{{ s.name }}</p><p class="note">{{ fieldsOf(s.id) || s.messages.join("、") || "沒有要填的欄位" }}</p></div>
-              <div class="seg" role="radiogroup" :aria-label="`${s.name}怎麼處理`">
+              <div><p class="row-title">{{ s.name }}</p><p class="note">{{ fieldsOf(s.id) || s.messages.join(tr("、")) || tr("沒有要填的欄位") }}</p></div>
+              <div class="seg" role="radiogroup" :aria-label="tr('{0}怎麼處理', s.name)">
                 <button v-for="m in MODES" :key="m[0]" type="button" role="radio" class="tool" :aria-checked="setting(s.id).mode === m[0]" @click="setting(s.id).mode = m[0]">{{ m[1] }}</button>
               </div>
-              <label><span class="sr-only">{{ s.name }}的負責角色</span>
+              <label><span class="sr-only">{{ tr("{0}的負責角色", s.name) }}</span>
                 <select class="input input--sm" :value="setting(s.id).roleId ?? ''" :disabled="setting(s.id).mode === 'auto'" @change="setting(s.id).roleId = ($event.target as HTMLSelectElement).value || null">
-                  <option value="">{{ setting(s.id).mode === "auto" ? "不需要" : "選負責角色" }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
+                  <option value="">{{ setting(s.id).mode === "auto" ? tr("不需要") : tr("選負責角色") }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
                 </select>
               </label>
             </li>
           </ul>
         </section>
         <DesignLeave />
-        <section><h2 class="t-h2 mb-3">發布前檢查</h2><DesignIssues :issues="designer.issues" @go="emit('go', $event)" /></section>
+        <section><h2 class="t-h2 mb-3">{{ tr("發布前檢查") }}</h2><DesignIssues :issues="designer.issues" @go="emit('go', $event)" /></section>
       </template>
-      <p v-else class="note">選了流程之後，這裡會列出條件用到的欄位和每一關，讓你對應元件、指定負責角色。</p>
+      <p v-else class="note">{{ tr("選了流程之後，這裡會列出條件用到的欄位和每一關，讓你對應元件、指定負責角色。") }}</p>
     </div>
     <div v-if="designer.flow" class="link-map"><FlowMap :key="designer.flow.versionId" :flow="designer.flow" :focus="focus" :subs="subs" @pick="scrollTo" /></div>
-    <UModal :open="!!editing" fullscreen :dismissible="false" :transition="false" :content="{ onOpenAutoFocus: (e: Event) => e.preventDefault() }" title="編輯流程" description="加關卡、改條件、決定誰來簽">
+    <UModal :open="!!editing" fullscreen :dismissible="false" :transition="false" :content="{ onOpenAutoFocus: (e: Event) => e.preventDefault() }" :title="tr('編輯流程')" :description="tr('加關卡、改條件、決定誰來簽')">
       <template #content><FlowEditor v-if="editing" v-bind="editing" :roles="roles" :fields="fields" @close="editing = null" @saved="saved" /></template>
     </UModal>
   </div>
@@ -93,7 +93,7 @@ const busy = ref(false);
 const problem = ref("");
 const focus = ref<string[]>();
 const lit = ref<string | null>(null);
-const MODES: [StageMode, string][] = [["auto", "自動通過"], ["assigned", "有指派才停"], ["manual", "一定要處理"]];
+const MODES: [StageMode, string][] = [["auto", tr("自動通過")], ["assigned", tr("有指派才停")], ["manual", tr("一定要處理")]];
 
 const map = computed(() => designer.draft.binding.fieldMap);
 const known = computed(() => flows.value?.items.some((f) => f.flowVersionList.some((v) => v.versionId === designer.flow?.versionId)));
@@ -106,21 +106,21 @@ const stages = computed(() => {
   return designer.analysis!.stages.filter((s) => s.type === 1).toSorted((a, b) => y.get(a.id)! - y.get(b.id)!);
 });
 const setting = (id: string) => (designer.draft.binding.stages[id] ??= { mode: "auto" });
-const stageName = (id: string) => designer.flow!.nodes.find((n) => n.id === id)?.stageName ?? "已不存在的關卡";
-const stageNames = (ids: string[]) => (ids.length > 2 ? `${stageName(ids[0]!)}等 ${ids.length} 關` : ids.map(stageName).join("、"));
-const ownerText = (c: FormComponent) => (c.stages?.length ? stageNames(c.stages) : "申請人") + "填";
-const fieldsOf = (id: string) => inputs.value.filter((c) => c.stages?.includes(id)).map((c) => c.label).join("、");
+const stageName = (id: string) => designer.flow!.nodes.find((n) => n.id === id)?.stageName ?? tr("已不存在的關卡");
+const stageNames = (ids: string[]) => (ids.length > 2 ? tr("{0}等 {1} 關", stageName(ids[0]!), ids.length) : ids.map(stageName).join(tr("、")));
+const ownerText = (c: FormComponent) => tr("{0}填", c.stages?.length ? stageNames(c.stages) : tr("申請人"));
+const fieldsOf = (id: string) => inputs.value.filter((c) => c.stages?.includes(id)).map((c) => c.label).join(tr("、"));
 const bad = computed(() => new Set(designer.issues?.filter((i) => i.level === "error").map((i) => i.ref)));
 const subs = computed(() => Object.fromEntries(designer.flow!.nodes.map((n) => {
   const s = designer.draft.binding.stages[n.id];
-  return [n.id, n.type !== 1 ? "" : !s || s.mode === "auto" ? "自動" : roles.value.find((r) => r.id === s.roleId)?.name ?? "沒有負責人"];
+  return [n.id, n.type !== 1 ? "" : !s || s.mode === "auto" ? tr("自動") : roles.value.find((r) => r.id === s.roleId)?.name ?? tr("沒有負責人")];
 })));
 
 function show(id: string | null, nodes?: string[]) { lit.value = id; focus.value = nodes; }
 function setMap(field: string, key: string) {
   if (key) map.value[field] = key; else Reflect.deleteProperty(map.value, field);
 }
-async function choose(id: number, refresh = false, done = "流程圖是最新的了") {
+async function choose(id: number, refresh = false, done = tr("流程圖是最新的了")) {
   busy.value = true;
   problem.value = "";
   try { await designer.linkFlow(id, refresh); adopt(); if (refresh) notice.ok(done); }
@@ -141,9 +141,9 @@ const fields = computed<ConditionField[]>(() => {
   return mappable.value.map((c) => ({ key: names.get(c.key) ?? c.key, label: names.get(c.key) ?? (c.label || c.key), choices: choicesOf(c) }));
 });
 const open = (flow: FlowDraft, versionId: number | null, stages: StageSettings, revision?: number | null) => (editing.value = { flow, versionId, stages, revision });
-const draftOf = (f: FlowSnapshot, name = f.flowName ?? "流程"): FlowDraft => ({ name, nodes: f.nodes, edges: f.edges });
+const draftOf = (f: FlowSnapshot, name = f.flowName ?? tr("流程")): FlowDraft => ({ name, nodes: f.nodes, edges: f.edges });
 const blank = () => { const f = newFlow(); open(f, null, { [f.nodes[1]!.id]: { mode: "manual", roleId: "@manager" } }); };
-const copy = () => open(draftOf(designer.flow!, `${(designer.flow!.flowName ?? "流程").slice(0, 94)}（自訂）`), null, designer.draft.binding.stages);
+const copy = () => open(draftOf(designer.flow!, tr("{0}（自訂）", (designer.flow!.flowName ?? tr("流程")).slice(0, 94))), null, designer.draft.binding.stages);
 /** 別的軟體畫的流程：後端轉成草稿，在編輯器裡確認過才會存。 */
 async function bpmn(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -168,7 +168,7 @@ async function edit() {
 async function saved(f: FlowSnapshot, stages: StageSettings) {
   editing.value = null;
   designer.draft.binding.stages = Object.fromEntries(f.nodes.filter((n) => n.type === 1).map((n) => [n.id, stages[n.id] ?? { mode: "auto" }]));
-  await choose(f.versionId, true, "流程存好了，也套用到這份表單了");
+  await choose(f.versionId, true, tr("流程存好了，也套用到這份表單了"));
   // 新關卡的簽核結果沒有欄位可填就走不下去，直接補上
   const missing = unmapped.value.filter((x) => x.suggestedStages.length);
   if (!problem.value && missing.length) generate(missing);
@@ -192,7 +192,7 @@ function dropOrphans() {
   const gone = orphans.value.map((c) => c.id);
   for (const id of gone) designer.remove(id);
   designer.selectedId = null;
-  notice.ok(`刪掉 ${gone.length} 個欄位了`, "要找回來請按上面的復原。");
+  notice.ok(tr("刪掉 {0} 個欄位了", gone.length), tr("要找回來請按上面的復原。"));
 }
 
 /** 依流程欄位產生元件：比大小的給金額或數字，有固定選項的給單選或下拉。申請人的放一區，各關的放另一區。 */
@@ -218,16 +218,16 @@ function generate(list: FlowField[]) {
   const at = beside && designer.locate(beside.id);
   if (at && made.every((c) => c.stages)) {
     at.list.push(...made);
-    return notice.ok(`加了「${made.map((c) => c.label).join("、")}」`, "給新的關卡填，可以到設計頁調整位置和選項。");
+    return notice.ok(tr("加了「{0}」", made.map((c) => c.label).join(tr("、"))), tr("給新的關卡填，可以到設計頁調整位置和選項。"));
   }
-  for (const [title, list] of [["申請內容", made.filter((c) => !c.stages)], ["各關填寫", made.filter((c) => c.stages)]] as const) {
+  for (const [title, list] of [[tr("申請內容"), made.filter((c) => !c.stages)], [tr("各關填寫"), made.filter((c) => c.stages)]] as const) {
     if (!list.length) continue;
     const box = createComponent("section", taken);
     box.label = title;
     box.slots = [[...list]];
     designer.draft.schema.components.push(box);
   }
-  notice.ok(`產生了 ${made.length} 個元件`, "選項和由誰填是推測的，可以回到設計頁調整。");
+  notice.ok(tr("產生了 {0} 個元件", made.length), tr("選項和由誰填是推測的，可以回到設計頁調整。"));
 }
 const scrollTo = (ref: string) => { document.querySelector(`[data-ref="${CSS.escape(ref)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }); lit.value = ref; };
 defineExpose({ scrollTo });

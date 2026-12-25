@@ -1,33 +1,33 @@
 <template>
   <div class="container-site page">
-    <h1 class="t-h1">案件 <span class="t-em">Cases</span></h1>
+    <h1 class="t-h1">{{ tr("案件") }}<template v-if="lang !== 'en'"> <span class="t-em">Cases</span></template></h1>
     <div class="bar">
-      <input v-model="q" type="search" class="input bar-search" placeholder="找標題、編號、申請人或表單" aria-label="搜尋案件">
-      <select v-if="data?.forms.length || kind" v-model="kind" class="input bar-kind" aria-label="單據分類">
-        <option value="">所有單據</option>
-        <optgroup v-for="g in groups" :key="g.name" :label="g.name || '未分類'">
-          <option v-if="g.name && g.forms.length > 1" :value="`c:${g.name}`">{{ g.name }}全部（{{ g.count }}）</option>
-          <option v-for="f in g.forms" :key="f.id" :value="`f:${f.id}`">{{ f.name }}（{{ f.count }}）</option>
+      <input v-model="q" type="search" class="input bar-search" :placeholder="tr('找標題、編號、申請人或表單')" :aria-label="tr('搜尋案件')">
+      <select v-if="data?.forms.length || kind" v-model="kind" class="input bar-kind" :aria-label="tr('單據分類')">
+        <option value="">{{ tr("所有單據") }}</option>
+        <optgroup v-for="g in groups" :key="g.name" :label="g.label || tr('未分類')">
+          <option v-if="g.name && g.forms.length > 1" :value="`c:${g.name}`">{{ tr("{0}全部（{1}）", g.label, g.count) }}</option>
+          <option v-for="f in g.forms" :key="f.id" :value="`f:${f.id}`">{{ tr("{0}（{1}）", f.name, f.count) }}</option>
         </optgroup>
       </select>
-      <div class="seg" role="group" aria-label="狀態">
+      <div class="seg" role="group" :aria-label="tr('狀態')">
         <button v-for="s in statuses" :key="s.id" class="tool" :aria-pressed="status === s.id" @click="status = s.id">{{ s.name }}<span class="t-num">{{ s.count }}</span></button>
       </div>
-      <label class="bar-mine"><input v-model="mine" type="checkbox"> 只看我申請的</label>
+      <label class="bar-mine"><input v-model="mine" type="checkbox"> {{ tr("只看我申請的") }}</label>
     </div>
-    <p v-if="data && !data.items.length" class="note mt-8">{{ q || status || mine || kind ? "沒有符合的案件。" : "還沒有案件。" }}</p>
+    <p v-if="data && !data.items.length" class="note mt-8">{{ q || status || mine || kind ? tr("沒有符合的案件。") : tr("還沒有案件。") }}</p>
     <CaseRows v-else-if="data" :items="data.items" class="mt-6" :class="{ 'is-loading': loading }" />
     <div v-if="data && data.total > data.pageSize" class="pager">
-      <button class="tool" :disabled="page <= 1" @click="page--">上一頁</button>
+      <button class="tool" :disabled="page <= 1" @click="page--">{{ tr("上一頁") }}</button>
       <span class="note t-num">{{ page }} / {{ Math.ceil(data.total / data.pageSize) }}</span>
-      <button class="tool" :disabled="page * data.pageSize >= data.total" @click="page++">下一頁</button>
+      <button class="tool" :disabled="page * data.pageSize >= data.total" @click="page++">{{ tr("下一頁") }}</button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { CasePage, CaseStatus } from "~/types/bpm";
-useHead({ title: "案件" });
+useHead({ title: tr("案件") });
 const session = useSession();
 const notice = useNotice();
 const route = useRoute();
@@ -42,12 +42,12 @@ const loading = ref(false);
 
 const groups = computed(() => {
   const forms = data.value?.forms ?? [];
-  return [...new Set(forms.map((f) => f.category))].map((name) => { const own = forms.filter((f) => f.category === name); return { name, forms: own, count: own.reduce((n, f) => n + f.count, 0) }; });
+  return [...new Set(forms.map((f) => f.category))].map((name) => { const own = forms.filter((f) => f.category === name); return { name, label: own[0]?.categoryName ?? "", forms: own, count: own.reduce((n, f) => n + f.count, 0) }; });
 });
 const statuses = computed(() => {
   const counts = data.value?.counts ?? {};
   return [
-    { id: "" as const, name: "全部", count: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) },
+    { id: "" as const, name: tr("全部"), count: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) },
     ...(Object.keys(STATUS_NAMES) as CaseStatus[]).map((id) => ({ id, name: STATUS_NAMES[id], count: counts[id] ?? 0 })),
   ];
 });

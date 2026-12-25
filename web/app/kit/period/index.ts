@@ -1,15 +1,16 @@
+import { tr } from "~/utils/tr";
 import { checkRange, type RangeValue, type Kit } from "../define";
 
 export default {
   type: "period",
-  name: "起訖時間", group: "日期時間",
+  name: tr("起訖時間"), group: tr("日期時間"),
   grouped: true, feature: "calendar",
-  limits: { type: "date", fields: [["minDate", "最早"], ["maxDate", "最晚"]] },
+  limits: { type: "date", fields: [["minDate", tr("最早")], ["maxDate", tr("最晚")]] },
   blank: () => ({ start: null, startTime: null, end: null, endTime: null }),
   empty: (v) => !(v as RangeValue).start && !(v as RangeValue).end,
   validate: (c, v) => {
     const p = v as RangeValue;
-    return checkRange(c, v) ?? (p.start === p.end && p.startTime && p.endTime && p.startTime >= p.endTime ? "結束時間要晚於開始時間" : null);
+    return checkRange(c, v) ?? (p.start === p.end && p.startTime && p.endTime && p.startTime >= p.endTime ? tr("結束時間要晚於開始時間") : null);
   },
   text: (_, v) => {
     const p = v as RangeValue;

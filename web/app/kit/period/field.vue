@@ -1,22 +1,22 @@
 <template>
   <div class="period" :class="{ 'is-timed': timed }">
-    <div class="seg" role="radiogroup" aria-label="整天或部分時間">
-      <button type="button" role="radio" class="tool" :aria-checked="!timed" @click="whole">整天</button>
-      <button type="button" role="radio" class="tool" :aria-checked="timed" @click="timed = true">指定時間</button>
+    <div class="seg" role="radiogroup" :aria-label="tr('整天或部分時間')">
+      <button type="button" role="radio" class="tool" :aria-checked="!timed" @click="whole">{{ tr("整天") }}</button>
+      <button type="button" role="radio" class="tool" :aria-checked="timed" @click="timed = true">{{ tr("指定時間") }}</button>
     </div>
     <div class="ends">
       <div class="end">
-        <span class="note">從</span>
-        <input :value="p.start ?? ''" class="input" type="date" aria-label="開始日期" :min="c.rules?.minDate" :max="c.rules?.maxDate" v-bind="aria" @change="start">
-        <input v-if="timed" :value="p.startTime ?? ''" class="input" type="time" step="1800" aria-label="開始時間" @change="set({ startTime: val($event) })">
+        <span class="note">{{ tr("從") }}</span>
+        <input :value="p.start ?? ''" class="input" type="date" :aria-label="tr('開始日期')" :min="c.rules?.minDate" :max="c.rules?.maxDate" v-bind="aria" @change="start">
+        <input v-if="timed" :value="p.startTime ?? ''" class="input" type="time" step="1800" :aria-label="tr('開始時間')" @change="set({ startTime: val($event) })">
       </div>
       <div class="end">
-        <span class="note">到</span>
-        <input :value="p.end ?? ''" class="input" type="date" aria-label="結束日期" :min="p.start ?? c.rules?.minDate" :max="c.rules?.maxDate" v-bind="aria" @change="set({ end: val($event) })">
-        <input v-if="timed" :value="p.endTime ?? ''" class="input" type="time" step="1800" aria-label="結束時間" @change="set({ endTime: val($event) })">
+        <span class="note">{{ tr("到") }}</span>
+        <input :value="p.end ?? ''" class="input" type="date" :aria-label="tr('結束日期')" :min="p.start ?? c.rules?.minDate" :max="c.rules?.maxDate" v-bind="aria" @change="set({ end: val($event) })">
+        <input v-if="timed" :value="p.endTime ?? ''" class="input" type="time" step="1800" :aria-label="tr('結束時間')" @change="set({ endTime: val($event) })">
       </div>
     </div>
-    <p v-if="timed" class="note">時間沒填的那一端，就算到上班或下班。</p>
+    <p v-if="timed" class="note">{{ tr("時間沒填的那一端，就算到上班或下班。") }}</p>
   </div>
 </template>
 

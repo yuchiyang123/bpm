@@ -88,7 +88,7 @@ provide(formContextKey, {
     if (p.action === "reset") return emit("reset");
     if (p.action === "custom") {
       const target = inputsOf(props.schema).find((x) => x.key === p.setField);
-      if (target && !isCalculated(target)) props.values[target.key] = isNumber(target.type) ? Number(p.setValue) : KIT[target.type].single ? p.setValue === (target.props?.trueValue || "是") : p.setValue ?? "";
+      if (target && !isCalculated(target)) props.values[target.key] = isNumber(target.type) ? Number(p.setValue) : KIT[target.type].single ? p.setValue === (target.props?.trueValue || tr("是")) : p.setValue ?? "";
       if (!p.thenSubmit) return;
     }
     submit();

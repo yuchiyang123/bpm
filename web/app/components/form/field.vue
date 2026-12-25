@@ -1,11 +1,11 @@
 <template>
   <component :is="kit.grouped && !calculated ? 'fieldset' : 'div'" class="field" :data-error="error ? '' : undefined">
     <component :is="kit.grouped && !calculated ? 'legend' : 'label'" v-if="!kit.single" :for="kit.grouped ? undefined : uid" class="field-label">
-      {{ c.label || "（沒有標籤）" }}<span v-if="c.required && !calculated" class="req">* 必填</span>
+      {{ c.label || tr("（沒有標籤）") }}<span v-if="c.required && !calculated" class="req">{{ tr("* 必填") }}</span>
     </component>
     <p v-if="c.help && !kit.single" :id="`${uid}-help`" class="note field-help">{{ c.help }}</p>
 
-    <output v-if="calculated" :id="uid" class="calc" :class="{ 'is-none': !shownText }" v-bind="aria">{{ shownText || "自動帶出" }}</output>
+    <output v-if="calculated" :id="uid" class="calc" :class="{ 'is-none': !shownText }" v-bind="aria">{{ shownText || tr("自動帶出") }}</output>
     <component :is="fieldView(c.type)" v-else v-model="model" :c="c" :uid="uid" :aria="aria" v-bind="c.type === 'file' ? { preview } : {}" />
 
     <FormDays v-if="days?.length" :parts="days" />

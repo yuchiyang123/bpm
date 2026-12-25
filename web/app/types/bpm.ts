@@ -81,7 +81,7 @@ export type CaseSummary = {
   id: number; no: string; title: string; formName: string; applicantName: string; status: CaseStatus; outcome?: string;
   currentStages: string[]; updatedAt: string; submittedAt?: string;
 };
-export type CaseForm = { id: number; name: string; category: string; count: number };
+export type CaseForm = { id: number; name: string; category: string; categoryName: string; count: number };
 export type CasePage = { forms: CaseForm[]; items: CaseSummary[]; total: number; page: number; pageSize: number; counts: Partial<Record<CaseStatus, number>> };
 export type Todo = { caseId: number; no: string; title: string; formName: string; applicantName: string; nodeId: string; stageName: string; roleName: string; since: string };
 export type CaseNode = {

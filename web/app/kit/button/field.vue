@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="btn-ink w-full" :class="{ 'btn-ink--ghost': c.props?.variant === 'outline' }" @click="$emit('press')">{{ c.label || "按鈕" }}</button>
+  <button type="button" class="btn-ink w-full" :class="{ 'btn-ink--ghost': c.props?.variant === 'outline' }" @click="$emit('press')">{{ c.label || tr("按鈕") }}</button>
 </template>
 
 <script setup lang="ts">

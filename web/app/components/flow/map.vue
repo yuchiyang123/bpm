@@ -11,13 +11,13 @@
       </template>
     </VueFlow>
     <div class="map-tools">
-      <button type="button" class="tool" aria-label="放大" @click="zoomIn({ duration: 200 })">＋</button>
-      <button type="button" class="tool" aria-label="縮小" @click="zoomOut({ duration: 200 })">－</button>
-      <button type="button" class="tool" @click="fitView({ duration: 400, padding: 0.08 })">全圖</button>
-      <button v-if="states" type="button" class="tool" @click="reset(400)">{{ route ? "這條路線" : "目前位置" }}</button>
+      <button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button>
+      <button type="button" class="tool" :aria-label="tr('縮小')" @click="zoomOut({ duration: 200 })">－</button>
+      <button type="button" class="tool" @click="fitView({ duration: 400, padding: 0.08 })">{{ tr("全圖") }}</button>
+      <button v-if="states" type="button" class="tool" @click="reset(400)">{{ route ? tr("這條路線") : tr("目前位置") }}</button>
     </div>
     <ul v-if="states" class="legend" aria-hidden="true">
-      <li class="is-done">走過</li><li class="is-waiting">停在這裡</li><li class="is-joining">等其他分支</li><li class="is-stuck">卡住</li><li class="is-none">未走到</li>
+      <li class="is-done">{{ tr("走過") }}</li><li class="is-waiting">{{ tr("停在這裡") }}</li><li class="is-joining">{{ tr("等其他分支") }}</li><li class="is-stuck">{{ tr("卡住") }}</li><li class="is-none">{{ tr("未走到") }}</li>
     </ul>
     <p v-if="caption" class="map-caption" role="status">{{ caption }}</p>
   </div>
@@ -50,14 +50,14 @@ const edges = computed(() => {
     return {
       id: String(i), source: e.sourceNodeId, target: e.targetNodeId, class: on ? "is-taken" : "", zIndex: on ? 1 : 0,
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
-      ariaLabel: `${name(e.sourceNodeId)}到${name(e.targetNodeId)}：${describeCondition(e.condition)}`,
+      ariaLabel: tr("{0}到{1}：{2}", name(e.sourceNodeId), name(e.targetNodeId), describeCondition(e.condition)),
     };
   });
 });
 const name = (id: string) => props.flow.nodes.find((n) => n.id === id)?.stageName ?? id;
 const caption = computed(() => {
   const e = props.flow.edges[hovered.value ?? pinned.value ?? -1];
-  return e ? `${name(e.sourceNodeId)} → ${name(e.targetNodeId)}：${describeCondition(e.condition)}` : "";
+  return e ? tr("{0}：{1}", `${name(e.sourceNodeId)} → ${name(e.targetNodeId)}`, describeCondition(e.condition)) : "";
 });
 
 /** 有進行中的關卡就對準它，不然看全圖。 */
@@ -75,7 +75,8 @@ defineExpose({ center, reset, fit });
 </script>
 
 <style>
-.map { position: relative; width: 100%; height: 100%; min-height: 20rem; overflow: hidden; background: var(--ui-bg); }
+.map { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 20rem; overflow: hidden; background: var(--ui-bg); }
+.map .vue-flow { flex: 1; min-height: 0; }
 .map .vue-flow__background circle { fill: var(--ui-border); }
 .map .vue-flow__edge-path { stroke: var(--ui-border-accented); stroke-width: 1.5; transition: stroke var(--duration-hover) ease; }
 .map .vue-flow__edge.is-taken .vue-flow__edge-path { stroke: var(--ui-text-highlighted); stroke-width: 2.25; }
@@ -96,7 +97,7 @@ defineExpose({ center, reset, fit });
 .dark .map .node.is-stuck { color: #0e0e0c; }
 .map .node.is-stuck .node-sub { color: inherit; }
 .map-tools { position: absolute; top: 0.6rem; right: 0.6rem; display: flex; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); }
-.map .legend { position: absolute; left: 0.75rem; top: 0.75rem; display: grid; gap: 0.2rem; font-size: 0.75rem; color: var(--ui-text-muted); pointer-events: none; }
+.map .legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; padding: 0.5rem 0.75rem; border-top: 1px solid var(--ui-border); font-size: 0.75rem; color: var(--ui-text-muted); }
 .map .legend li { display: flex; align-items: center; gap: 0.4rem; }
 .map .legend li::before { content: ""; width: 0.9rem; height: 0.6rem; border: 1px solid var(--ui-border-accented); border-radius: 2px; background: var(--ui-bg-elevated); }
 .map .legend .is-done::before { background: var(--ui-text-highlighted); border-color: var(--ui-text-highlighted); }
@@ -105,6 +106,7 @@ defineExpose({ center, reset, fit });
 .map .legend .is-stuck::before { background: var(--ui-primary); border-color: var(--ui-primary); }
 .map .legend .is-none::before { border-style: dashed; background: none; }
 .map-caption { position: absolute; inset: auto 0.6rem 0.6rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); font-size: 0.875rem; line-height: 1.5; pointer-events: none; }
-@media (max-width: 640px) { .map .legend { top: auto; bottom: 0.75rem; } .map-caption { bottom: 6.75rem; } }
+.map.is-run .map-caption { bottom: 2.75rem; }
+@media (max-width: 640px) { .map.is-run .map-caption { bottom: 4rem; } }
 @media (prefers-reduced-motion: reduce) { .map .node { transition: none; } }
 </style>

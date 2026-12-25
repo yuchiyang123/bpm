@@ -1,3 +1,4 @@
+import { tr } from "~/utils/tr";
 import type { ConditionGroup, ConditionLeaf } from "~/types/bpm";
 
 // 只用在表單的「條件顯示」與畫面說明；流程往哪走一律由後端引擎決定。規則和後端 Conditions.cs 相同。
@@ -23,10 +24,10 @@ export function evaluateCondition(group: ConditionGroup | null | undefined, get:
 const symbols: Record<string, string> = { "!=": "≠", ">=": "≥", "<=": "≤" };
 
 export function describeCondition(group?: ConditionGroup | null): string {
-  if (!group) return "無條件";
+  if (!group) return tr("無條件");
   const parts = [
-    ...(group.leaves ?? []).map((l) => `${l.field} ${symbols[l.op] ?? l.op} ${l.value || "（空白）"}`),
-    ...(group.groups ?? []).map((g) => ((g.leaves?.length ?? 0) + (g.groups?.length ?? 0) > 1 ? `（${describeCondition(g)}）` : describeCondition(g))),
+    ...(group.leaves ?? []).map((l) => `${l.field} ${symbols[l.op] ?? l.op} ${l.value || tr("（空白）")}`),
+    ...(group.groups ?? []).map((g) => ((g.leaves?.length ?? 0) + (g.groups?.length ?? 0) > 1 ? tr("（{0}）", describeCondition(g)) : describeCondition(g))),
   ];
-  return parts.length ? parts.join(group.operator === "AND" ? " 且 " : " 或 ") : "無條件";
+  return parts.length ? parts.join(group.operator === "AND" ? tr(" 且 ") : tr(" 或 ")) : tr("無條件");
 }

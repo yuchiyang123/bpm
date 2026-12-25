@@ -8,10 +8,10 @@ import type { FormComponent } from "~/types/bpm";
 const props = defineProps<{ c: FormComponent }>();
 const designer = inject(designerKey)!;
 const marks = computed(() => {
-  const stages = props.c.stages?.map((id) => designer.flow?.nodes.find((n) => n.id === id)?.stageName ?? "已不存在的關卡") ?? [];
+  const stages = props.c.stages?.map((id) => designer.flow?.nodes.find((n) => n.id === id)?.stageName ?? tr("已不存在的關卡")) ?? [];
   return [
-    ...(stages.length ? [`${stages[0]}${stages.length > 1 ? `等 ${stages.length} 關` : ""}填寫`] : []),
-    ...(props.c.visibleWhen ? [`${describeCondition(props.c.visibleWhen)} 時顯示`] : []),
+    ...(stages.length ? [tr("{0}{1}填寫", stages[0], stages.length > 1 ? tr("等 {0} 關", stages.length) : "")] : []),
+    ...(props.c.visibleWhen ? [tr("{0} 時顯示", describeCondition(props.c.visibleWhen))] : []),
   ];
 });
 </script>

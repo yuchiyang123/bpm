@@ -71,7 +71,7 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     }
     place(c, t);
     selectedId.value = c.id;
-    announce.value = `已加入${nameOf(c)}`;
+    announce.value = tr("已加入{0}", nameOf(c));
   }
   function move(id: string, t: DropTarget) {
     const from = locate(id);
@@ -81,7 +81,7 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     flush();
     const [c] = from.list.splice(from.index, 1);
     place(c!, { ...t, index: same && t.index > from.index ? t.index - 1 : t.index });
-    announce.value = `${nameOf(c!)}已移動`;
+    announce.value = tr("{0}已移動", nameOf(c!));
   }
   /** 鍵盤移動：到頭了就離開容器，旁邊是容器就走進去。 */
   function nudge(id: string, step: -1 | 1) {
@@ -107,7 +107,7 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     const copy = cloneComponent(at.list[at.index]!, keys());
     at.list.splice(at.index + 1, 0, copy);
     selectedId.value = copy.id;
-    announce.value = `已複製${nameOf(copy)}`;
+    announce.value = tr("已複製{0}", nameOf(copy));
   }
   function remove(id: string) {
     const at = locate(id);
@@ -116,7 +116,7 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     const [c] = at.list.splice(at.index, 1);
     const next = at.list[at.index] ?? at.list[at.index - 1];
     selectedId.value = next?.id ?? at.parentId;
-    announce.value = `已刪除${nameOf(c!)}`;
+    announce.value = tr("已刪除{0}", nameOf(c!));
   }
   /** 改欄位代號時，用到它的條件、對應、合計一起改。 */
   function renameKey(c: FormComponent, next: string) {
@@ -150,8 +150,8 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     draft.value = JSON.parse(target);
     if (selectedId.value && !find(selectedId.value)) selectedId.value = null;
   }
-  const undo = () => { travel(undoStack, redoStack); announce.value = "已復原"; };
-  const redo = () => { travel(redoStack, undoStack); announce.value = "已重做"; };
+  const undo = () => { travel(undoStack, redoStack); announce.value = tr("已復原"); };
+  const redo = () => { travel(redoStack, undoStack); announce.value = tr("已重做"); };
 
   // ── 自動儲存：一次只送一個，送的途中又改了就再送一次 ──
   const saveState = ref<"saved" | "dirty" | "saving" | "error">("saved");
@@ -212,7 +212,7 @@ export function createDesigner(detail: FormDetail, session: ReturnType<typeof us
     const r = await session.api<{ number: number }>(`/forms/${detail.id}/publish`, { method: "POST" });
     publishedNumber.value = r.number;
     hasUnpublished.value = false;
-    notice.ok(`第 ${r.number} 版已發布`, "新的申請會用這一版，進行中的案件不受影響。");
+    notice.ok(tr("第 {0} 版已發布", r.number), tr("新的申請會用這一版，進行中的案件不受影響。"));
   }
 
   return reactive({

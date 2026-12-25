@@ -3,7 +3,7 @@
     <p class="sum">{{ summary }}</p>
     <ol v-if="list.length <= 45" class="strip" aria-hidden="true">
       <li v-for="d in list" :key="d.date" :class="[d.minutes ? 'is-on' : 'is-off', { 'is-part': d.minutes && d.minutes < d.full }]" :title="d.name || undefined">
-        <span>{{ week(d.date) }}</span><b class="t-num">{{ short(d.date) }}</b><small>{{ d.minutes ? (d.minutes < d.full ? hours(d.minutes) : "") : d.name || "休" }}</small>
+        <span>{{ week(d.date) }}</span><b class="t-num">{{ short(d.date) }}</b><small>{{ d.minutes ? (d.minutes < d.full ? hours(d.minutes) : "") : d.name || tr("休") }}</small>
       </li>
     </ol>
   </div>
@@ -13,17 +13,17 @@
 import type { DayPart } from "~/types/bpm";
 const props = defineProps<{ parts: DayPart[] }>();
 const list = computed(() => props.parts);
-const week = (d: string) => "日一二三四五六"[new Date(`${d}T00:00:00`).getDay()];
+const week = (d: string) => WEEK[new Date(`${d}T00:00:00`).getDay()];
 const short = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
-const hours = (m: number) => `${formatNumber(Math.round((m / 60) * 100) / 100)} 時`;
+const hours = (m: number) => tr("{0} 時", formatNumber(Math.round((m / 60) * 100) / 100));
 const summary = computed(() => {
   const on = list.value.filter((d) => d.minutes);
   const named = list.value.filter((d) => !d.minutes && d.kind === "holiday");
   const off = list.value.filter((d) => !d.minutes && d.kind !== "holiday").length;
   const makeup = on.filter((d) => d.kind === "makeup");
-  const out = [named.length && `${named.length} 天假日（${named.map((d) => `${short(d.date)} ${d.name}`).join("、")}）`, off && `${off} 天休息日`].filter(Boolean);
-  if (!on.length) return "這段時間都不用上班。";
-  return `算 ${on.length} 個上班日，共 ${hours(on.reduce((n, d) => n + d.minutes, 0))}${out.length ? `。不算：${out.join("、")}` : ""}${makeup.length ? `。${makeup.map((d) => short(d.date)).join("、")} 是補班日，要算` : ""}。`;
+  const out = [named.length && tr("{0} 天假日（{1}）", named.length, named.map((d) => `${short(d.date)} ${d.name}`).join(tr("、"))), off && tr("{0} 天休息日", off)].filter(Boolean);
+  if (!on.length) return tr("這段時間都不用上班。");
+  return tr("算 {0} 個上班日，共 {1}{2}{3}。", on.length, hours(on.reduce((n, d) => n + d.minutes, 0)), out.length ? tr("。不算：{0}", out.join(tr("、"))) : "", makeup.length ? tr("。{0} 是補班日，要算", makeup.map((d) => short(d.date)).join(tr("、"))) : "");
 });
 </script>
 

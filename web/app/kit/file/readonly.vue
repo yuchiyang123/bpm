@@ -9,7 +9,7 @@ import type { FileValue, FormComponent } from "~/types/bpm";
 defineProps<{ c: FormComponent; value: unknown }>();
 const session = useSession();
 const notice = useNotice();
-const get = (f: FileValue) => session.download(`/files/${f.id}`, f.name).catch(() => notice.fail(new Error("檔案下載失敗")));
+const get = (f: FileValue) => session.download(`/files/${f.id}`, f.name).catch(() => notice.fail(new Error(tr("檔案下載失敗"))));
 </script>
 
 <style scoped>

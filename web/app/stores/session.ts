@@ -16,14 +16,14 @@ export const useSession = defineStore("session", () => {
   // 每個分頁各自記身分，兩個分頁可以同時扮演不同的人
   const userId = ref(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? "applicant");
 
-  const headers = () => ({ "X-Dev-User": userId.value });
+  const headers = () => ({ "X-Dev-User": userId.value, "X-Lang": lang });
 
   async function api<T>(url: string, options: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; query?: Record<string, unknown> } = {}): Promise<T> {
     try {
       return (await $fetch(`/api${url}`, { ...options, body: options.body as BodyInit, headers: headers(), retry: 0 })) as T;
     } catch (e) {
       const res = e instanceof FetchError ? e.response : undefined;
-      throw new ApiError(res?._data?.message ?? (res ? `伺服器發生錯誤（${res.status}）` : "連不到伺服器"), res?.status ?? 0, res?._data?.errors ?? undefined);
+      throw new ApiError(res?._data?.message ?? (res ? tr("伺服器發生錯誤（{0}）", res.status) : tr("連不到伺服器")), res?.status ?? 0, res?._data?.errors ?? undefined);
     }
   }
 

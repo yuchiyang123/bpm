@@ -2,7 +2,7 @@
   <div class="link">
     <div class="link-main">
       <section>
-        <div class="pick">
+        <div class="choose-flow">
           <label class="f"><span>流程</span>
             <select class="input" :value="designer.flow?.versionId ?? ''" :disabled="busy" @change="choose(Number(($event.target as HTMLSelectElement).value))">
               <option value="" disabled>{{ flows ? "選一個流程" : "讀取流程中" }}</option>
@@ -22,7 +22,7 @@
             <div><h2 class="t-h2">流程欄位</h2><p class="note">流程的條件用到這些欄位。每一個都要對應到表單上的元件。</p></div>
             <button v-if="unmapped.length" type="button" class="btn-ink btn-ink--sm" @click="generate">產生缺少的 {{ unmapped.length }} 個元件</button>
           </div>
-          <ul class="table">
+          <ul class="lines">
             <li v-for="f in designer.analysis.fields" :key="f.name" :data-ref="f.name" :class="{ 'is-bad': bad.has(f.name), 'is-lit': lit === f.name }" @pointerenter="show(f.name, f.usedAt)" @focusin="show(f.name, f.usedAt)" @pointerleave="show(null)">
               <div><p class="row-title">{{ f.name }}</p><p class="note">{{ f.numeric ? "比大小：" : "" }}{{ f.values.join("、") }}</p></div>
               <label><span class="sr-only">{{ f.name }}對應的元件</span>
@@ -41,7 +41,7 @@
         <section>
           <h2 class="t-h2">關卡</h2>
           <p class="note">「有指派才停」：這一關觸發了指派規則才等人處理，否則自動通過。</p>
-          <ul class="table">
+          <ul class="lines">
             <li v-for="s in stages" :key="s.id" :data-ref="s.id" :class="{ 'is-bad': bad.has(s.id), 'is-lit': lit === s.id }" @pointerenter="show(s.id, [s.id])" @focusin="show(s.id, [s.id])" @pointerleave="show(null)">
               <div><p class="row-title">{{ s.name }}</p><p class="note">{{ fieldsOf(s.id) || s.messages.join("、") || "沒有要填的欄位" }}</p></div>
               <div class="seg" role="radiogroup" :aria-label="`${s.name}怎麼處理`">
@@ -153,17 +153,17 @@ onMounted(async () => {
 .link { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); height: 100%; }
 .link-main { position: relative; overflow-y: auto; padding: 1.75rem var(--gutter) 4rem; display: grid; align-content: start; gap: 2.75rem; container-type: inline-size; }
 .link-map { border-left: 1px solid var(--ui-border); min-height: 0; }
-.pick { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+.choose-flow { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .f { display: grid; gap: 0.3rem; flex: 1; max-width: 28rem; }
 .f > span { font-size: 0.875rem; color: var(--ui-text-toned); }
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
-.table { margin-top: 1rem; border-top: 1px solid var(--ui-border); }
-.table li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr); align-items: center; gap: 0.4rem 1rem; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--ui-border); transition: background-color var(--duration-micro) ease; }
-.table li.is-lit { background: var(--ui-bg-elevated); }
-.table li.is-bad .row-title { color: var(--ui-primary); }
-.table li:has(.seg) { grid-template-columns: minmax(0, 1fr) auto minmax(7rem, 9rem); }
+.lines { margin-top: 1rem; border-top: 1px solid var(--ui-border); }
+.lines li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr); align-items: center; gap: 0.4rem 1rem; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--ui-border); transition: background-color var(--duration-micro) ease; }
+.lines li.is-lit { background: var(--ui-bg-elevated); }
+.lines li.is-bad .row-title { color: var(--ui-primary); }
+.lines li:has(.seg) { grid-template-columns: minmax(0, 1fr) auto minmax(7rem, 11.5rem); }
 .owner { font-size: 0.875rem; }
 .owner .link-ink { cursor: pointer; text-align: left; }
-@container (max-width: 40rem) { .table li, .table li:has(.seg) { grid-template-columns: 1fr; } }
+@container (max-width: 40rem) { .lines li, .lines li:has(.seg) { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .link { display: block; overflow-y: auto; } .link-main { overflow: visible; } .link-map { height: 24rem; border-left: 0; border-top: 1px solid var(--ui-border); } }
 </style>

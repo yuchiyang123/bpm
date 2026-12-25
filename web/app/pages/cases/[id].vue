@@ -86,7 +86,11 @@ const summary = computed(() => {
   const here = x.nodes.filter((n) => n.state === "waiting").map((n) => n.name);
   return x.status === "running" && here.length ? tr("停在 {0}", here.join(tr("、"))) : "";
 });
-const people = (n: CaseNode) => (session.me?.devSwitch ? session.users.filter((u) => (n.assigneeId ? u.id === n.assigneeId : n.roleId && u.roles.includes(n.roleId))) : []);
+const people = (n: CaseNode) => {
+  if (!session.me?.devSwitch) return [];
+  if (n.assigneeId) return [session.users.find((u) => u.id === n.assigneeId) ?? { id: n.assigneeId, name: n.roleName ?? n.assigneeId }];
+  return session.users.filter((u) => n.roleId && u.roles.includes(n.roleId));
+};
 const LEAVE_STATES = { held: tr("額度先保留，核准後才扣"), approved: tr("已核准，額度已扣"), cancelled: tr("沒有扣額度") };
 const ownFields = (id: string) => inputsOf(c.value!.schema).some((x) => filledBy(x, id));
 // 前面填的值照抄給條件顯示用；自己這關的欄位從預設值開始

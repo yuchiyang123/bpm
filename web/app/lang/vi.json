@@ -826,5 +826,7 @@
  "五": "T6",
  "六": "T7",
  "訊息": "Tin nhắn",
- "指派": "Phân công"
+ "指派": "Phân công",
+ "找員工：姓名、編號或部門": "Tìm nhân viên: tên, mã hoặc phòng ban",
+ "找不到這個人": "Không tìm thấy ai"
 }

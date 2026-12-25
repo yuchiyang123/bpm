@@ -1,3 +1,6 @@
+using Bpm.Api.Data;
+using Microsoft.EntityFrameworkCore;
+
 namespace Bpm.Api.Identity;
 
 /// <summary>
@@ -37,11 +40,22 @@ public static class DevSwitch
         services.AddScoped<ICurrentUser, HeaderCurrentUser>();
     }
 
-    public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", () => Users.Select(u => u with { Title = L.T(u.Title) }));
-
-    private sealed class HeaderCurrentUser(IHttpContextAccessor http) : ICurrentUser
+    public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", async (string? q, BpmDb db, CancellationToken ct) =>
     {
-        private readonly DevUser? _user = Users.FirstOrDefault(u => u.Id == http.HttpContext?.Request.Headers[Header].ToString());
+        var fixedUsers = Users.Select(u => u with { Title = L.T(u.Title) });
+        if (q?.Trim() is not { Length: > 0 } text) return fixedUsers;
+        // 匯入的員工也能扮演：沒有角色，但主管照樣簽得到部屬的單
+        var ids = Users.Select(u => u.Id).ToList();
+        var staff = await db.Employees.AsNoTracking().Where(e => e.Active && !ids.Contains(e.UserId) && (e.Name.Contains(text) || e.Id.Contains(text) || e.Department.Contains(text)))
+            .OrderBy(e => e.Id).Take(30).Select(e => new { e.UserId, e.Name, e.Department, e.Title }).ToListAsync(ct);
+        return fixedUsers.Where(u => u.Name.Contains(text) || u.Title.Contains(text, StringComparison.OrdinalIgnoreCase)).Concat(staff.Select(e => new DevUser(e.UserId, e.Name, $"{e.Department} {e.Title}".Trim(), [])));
+    });
+
+    private sealed class HeaderCurrentUser(IHttpContextAccessor http, BpmDb db) : ICurrentUser
+    {
+        private readonly DevUser? _user = Find(http.HttpContext?.Request.Headers[Header].ToString() ?? "", db);
+        private static DevUser? Find(string id, BpmDb db) => id.Length == 0 ? null : Users.FirstOrDefault(u => u.Id == id)
+            ?? db.Employees.Where(e => e.UserId == id && e.Active).Select(e => new { e.UserId, e.Name, e.Title }).AsEnumerable().Select(e => new DevUser(e.UserId, e.Name, e.Title, [])).FirstOrDefault();
         public bool IsAuthenticated => _user is not null;
         public string Id => _user?.Id ?? "";
         public string Name => _user?.Name ?? "";

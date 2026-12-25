@@ -826,5 +826,7 @@
  "五": "Fri",
  "六": "Sat",
  "訊息": "Message",
- "指派": "Assignment"
+ "指派": "Assignment",
+ "找員工：姓名、編號或部門": "Find staff: name, ID or department",
+ "找不到這個人": "Nobody found"
 }

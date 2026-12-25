@@ -1,0 +1,10 @@
+{
+  "name": "bpm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/run.mjs start",
+    "dev": "node scripts/run.mjs dev",
+    "test": "node scripts/run.mjs test"
+  }
+}

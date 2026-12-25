@@ -1,0 +1,12 @@
+**/node_modules
+**/.nuxt
+**/.output
+**/bin
+**/obj
+**/*.db
+**/*.db-shm
+**/*.db-wal
+.git
+data
+api/wwwroot
+api.Tests

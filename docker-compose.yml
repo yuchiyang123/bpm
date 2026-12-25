@@ -1,0 +1,19 @@
+services:
+  bpm:
+    build: .
+    restart: unless-stopped
+    # 只開在本機，對外由 tunnel 轉進來
+    ports: ["127.0.0.1:3240:8080"]
+    environment:
+      # 必填。None：全部要登入（接 Mini-SSO 之前沒有人進得來）
+      # DevSwitch：任何人都能選身分，只能用在外人連不到的測試環境
+      Auth__Mode: ${BPM_AUTH_MODE:?請設定 BPM_AUTH_MODE（None 或 DevSwitch）}
+      Seed__Demo: ${BPM_SEED_DEMO:-true}
+    volumes: ["bpm-data:/data"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+volumes:
+  bpm-data:

@@ -1,0 +1,68 @@
+/* 表單流程專用的共用樣式。token 與字級在 main.css（從主站複製）。 */
+
+.skip { position: fixed; left: 1rem; top: -4rem; z-index: 100; padding: 0.6rem 1rem; background: var(--ui-text-highlighted); color: var(--ui-bg); border-radius: var(--radius-pill); }
+.skip:focus { top: 0.5rem; }
+
+.shell-main { min-width: 0; padding-bottom: 5rem; }
+.shell-main--work { padding-bottom: 0; }
+.shell-fail { display: flex; align-items: center; gap: 1rem; margin: 2rem var(--gutter); }
+
+/* ── 表單格線：12 欄，容器太窄就全部變一欄 ── */
+.form-wrap { container-type: inline-size; }
+.form-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.25rem 1rem; align-items: start; }
+.form-grid > * { grid-column: span var(--w, 12); min-width: 0; }
+@container (max-width: 35rem) {
+  .form-grid > * { grid-column: 1 / -1; }
+  .form-grid > .is-button { grid-column: span 6; }
+}
+
+/* ── 輸入框 ── */
+.input {
+  width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-border-accented); border-radius: var(--ui-radius);
+  background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font: inherit; font-size: 1rem; line-height: 1.5;
+  transition: border-color var(--duration-micro) ease, box-shadow var(--duration-micro) ease;
+}
+.input::placeholder { color: var(--ui-text-muted); opacity: 0.75; }
+.input:focus-visible { outline: none; border-color: var(--ui-text-highlighted); box-shadow: 0 0 0 1px var(--ui-text-highlighted); border-radius: var(--ui-radius); }
+.input[aria-invalid="true"] { border-color: var(--ui-error); }
+.input:disabled { opacity: 0.6; cursor: not-allowed; }
+textarea.input { resize: vertical; min-height: 4rem; }
+select.input {
+  appearance: none; padding-right: 2rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ui-text-muted) 50%), linear-gradient(-45deg, transparent 50%, var(--ui-text-muted) 50%);
+  background-size: 5px 5px; background-position: right 17px center, right 12px center; background-repeat: no-repeat;
+}
+.input--sm { min-height: 2.25rem; padding: 0.3rem 0.6rem; font-size: 0.875rem; }
+select.input--sm { padding-right: 1.75rem; }
+.dark .input { color-scheme: dark; }
+
+/* 小按鈕：圖示或短文字 */
+.tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: 2.25rem; min-height: 2.25rem; padding: 0 0.6rem;
+  border-radius: var(--ui-radius); color: var(--ui-text-toned); font-size: 0.875rem; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--duration-micro) ease, color var(--duration-micro) ease, transform var(--duration-spring) var(--ease-spring);
+}
+.tool:active { transform: scale(0.95); }
+.tool:disabled { opacity: 0.35; cursor: default; }
+.tool[aria-pressed="true"], .tool[aria-selected="true"], .tool[aria-checked="true"] { background: var(--ui-text-highlighted); color: var(--ui-bg); }
+@media (hover: hover) {
+  .tool:hover:not(:disabled, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) { background: var(--ui-bg-accented); color: var(--ui-text-highlighted); }
+}
+@media (pointer: coarse) { .tool { min-width: 2.75rem; min-height: 2.75rem; } }
+
+/* 一排互斥的選擇 */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--ui-border); border-radius: calc(var(--ui-radius) + 3px); background: var(--ui-bg); }
+.seg .tool { min-height: 2rem; }
+
+.note { font-size: 0.875rem; line-height: 1.6; color: var(--ui-text-muted); }
+.error-text { font-size: 0.875rem; color: var(--ui-error); }
+
+/* 清單列：整列可點，滑過去往右推一點 */
+.rows { border-top: 1px solid var(--ui-border); }
+.row { display: grid; align-items: center; gap: 0.25rem 1.5rem; min-height: 4rem; padding: 0.85rem 0; border-bottom: 1px solid var(--ui-border); transition: padding var(--duration-spring) var(--ease-spring), background-color var(--duration-hover) ease; }
+.row-title { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+@media (hover: hover) { a.row:hover, button.row:hover { background: var(--ui-bg-muted); padding-inline: 0.85rem; } }
+
+.flip-move { transition: transform var(--duration-spring) var(--ease-spring); }
+.flip-leave-active { position: absolute; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .flip-move, .row, .tool { transition: none; } }

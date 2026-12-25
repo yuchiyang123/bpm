@@ -1,0 +1,50 @@
+<template>
+  <div class="wrap">
+    <div class="scroll">
+      <table>
+        <thead><tr><th v-for="col in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.label }}<span v-if="col.required" class="note"> 必填</span></th><th class="act"><span class="sr-only">操作</span></th></tr></thead>
+        <tbody>
+          <tr v-for="(r, i) in model" :key="i">
+            <td v-for="col in c.columns" :key="col.key">
+              <input v-if="col.type === 'checkbox'" type="checkbox" class="cell-check" :checked="r[col.key] === true" :aria-label="`第 ${i + 1} 列 ${col.label}`" @change="set(i, col.key, ($event.target as HTMLInputElement).checked)">
+              <select v-else-if="col.type === 'select'" class="input input--sm" :value="r[col.key] ?? ''" :aria-label="`第 ${i + 1} 列 ${col.label}`" @change="set(i, col.key, ($event.target as HTMLSelectElement).value || null)">
+                <option value="">請選擇</option><option v-for="o in col.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
+              <input v-else class="input input--sm" :class="{ 'num t-num': isNumber(col.type) }" :type="col.type === 'date' ? 'date' : isNumber(col.type) ? 'number' : 'text'" step="any" :value="r[col.key] ?? ''" :aria-label="`第 ${i + 1} 列 ${col.label}`" @input="type(i, col, $event)">
+            </td>
+            <td class="act"><button type="button" class="tool" :aria-label="`刪除第 ${i + 1} 列`" @click="model = model.filter((_, x) => x !== i)">刪除</button></td>
+          </tr>
+          <tr v-if="!model.length"><td :colspan="(c.columns?.length ?? 0) + 1" class="note empty">還沒有資料</td></tr>
+        </tbody>
+        <tfoot v-if="c.columns?.some((x) => x.sum)">
+          <tr><td v-for="(col, i) in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.sum ? formatNumber(sumColumn(model, col.key)) : i === 0 ? "合計" : "" }}</td><td /></tr>
+        </tfoot>
+      </table>
+    </div>
+    <button type="button" class="tool" :disabled="model.length >= (c.rules?.maxItems ?? 500)" @click="model = [...model, {}]">新增一列</button>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { FormComponent, TableColumn } from "~/types/bpm";
+defineProps<{ c: FormComponent }>();
+const model = defineModel<Record<string, unknown>[]>({ required: true });
+const set = (i: number, key: string, v: unknown) => (model.value = model.value.map((r, x) => (x === i ? { ...r, [key]: v } : r)));
+const type = (i: number, col: TableColumn, e: Event) => {
+  const s = (e.target as HTMLInputElement).value;
+  set(i, col.key, s === "" ? null : isNumber(col.type) ? Number(s) : s);
+};
+</script>
+
+<style scoped>
+.wrap { border: 1px solid var(--ui-border-accented); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); padding: 0.35rem; }
+.scroll { overflow-x: auto; }
+table { width: 100%; }
+th { padding: 0.35rem 0.4rem; font-size: 0.8125rem; font-weight: 550; text-align: left; white-space: nowrap; color: var(--ui-text-toned); }
+td { padding: 0.2rem; min-width: 6.5rem; }
+.num { text-align: right; }
+.act { width: 1%; min-width: 0; }
+.empty { padding: 0.6rem 0.4rem; }
+tfoot td { padding: 0.5rem 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; border-top: 1px solid var(--ui-border); }
+.cell-check { width: 1.15rem; height: 1.15rem; margin: 0.5rem; accent-color: var(--ui-text-highlighted); }
+</style>

@@ -90,6 +90,7 @@ app.MapGet("/healthz", async (BpmDb db) => await db.Database.CanConnectAsync() ?
 var api = app.MapGroup("").AddEndpointFilter(async (ctx, next) =>
     ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsAuthenticated ? await next(ctx) : throw new AppException(401, "請先登入。"));
 api.MapForms();
+api.MapOwnFlows();
 api.MapCases();
 api.MapCalc();
 api.MapCompany();

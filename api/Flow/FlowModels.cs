@@ -13,7 +13,7 @@ public sealed record FlowNode(string Id, string StageName, int Type, double Posi
 
 public sealed record FlowEdge(string SourceNodeId, string TargetNodeId, ConditionGroup? Condition);
 
-public sealed record FlowSnapshot(int VersionId, int FlowId, string? FlowName, string? FlowVersion, List<FlowNode> Nodes, List<FlowEdge> Edges);
+public sealed record FlowSnapshot(int VersionId, int FlowId, string? FlowName, string? FlowVersion, List<FlowNode> Nodes, List<FlowEdge> Edges, int? Revision = null);
 
 public static class NodeType
 {

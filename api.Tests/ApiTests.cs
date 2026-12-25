@@ -275,8 +275,13 @@ public class ApiTests(ApiFactory app) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Unreachable_main_site_gives_a_clear_error() =>
-        Assert.Equal(HttpStatusCode.BadGateway, (await app.As("designer").GetAsync("/api/flows")).StatusCode);
+    public async Task Unreachable_main_site_gives_a_clear_error()
+    {
+        var designer = app.As("designer");
+        var form = (await (await designer.PostAsJsonAsync("/api/forms", new { name = "主站不通" })).Content.ReadFromJsonAsync<JsonObject>())!;
+        var link = await designer.PostAsJsonAsync($"/api/forms/{form["id"]}/flow", new { versionId = 999, refresh = true, revision = 1 });
+        Assert.Equal(HttpStatusCode.BadGateway, link.StatusCode);
+    }
 
     [Fact]
     public async Task Without_an_explicit_auth_mode_nobody_gets_in()

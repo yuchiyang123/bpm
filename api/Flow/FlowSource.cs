@@ -8,7 +8,7 @@ namespace Bpm.Api.Flow;
 
 public sealed record FlowListVersion(int VersionId, string FlowVersion, bool IsActive, DateTime UpdateDate);
 public sealed record FlowListItem(int Id, string FlowName, string? Description, List<FlowListVersion> FlowVersionList);
-public sealed record FlowList(List<FlowListItem> Items, DateTime FetchedAt, bool Stale);
+public sealed record FlowList(List<FlowListItem> Items, DateTime? FetchedAt, bool Stale);
 
 /// <summary>透過主站公開的唯讀 API 拿流程圖，存進資料庫快取。主站不通時用上次拿到的。</summary>
 public sealed class FlowSource(HttpClient http, BpmDb db, TimeProvider clock, ILogger<FlowSource> log)
@@ -19,18 +19,23 @@ public sealed class FlowSource(HttpClient http, BpmDb db, TimeProvider clock, IL
 
     public async Task<FlowList> ListAsync(bool refresh, CancellationToken ct)
     {
-        var (json, at, stale) = await GetAsync("list", "Flow/list?pageIndex=1&pageSize=100", refresh, ct);
-        return new([.. BuiltInFlows.List, .. Json.Read<ListPage>(json).Items], at, stale);
+        var own = await db.OwnFlows.AsNoTracking().OrderByDescending(f => f.UpdatedAt).ToListAsync(ct);
+        List<FlowListItem> local = [.. own.Select(f => new FlowListItem(OwnFlows.VersionId(f.Id), f.Name, "自己畫的", [new(OwnFlows.VersionId(f.Id), OwnFlows.Label(f.Revision), true, f.UpdatedAt)])), .. BuiltInFlows.List];
+        try
+        {
+            var (json, at, stale) = await GetAsync("list", "Flow/list?pageIndex=1&pageSize=100", refresh, ct);
+            return new([.. local, .. Json.Read<ListPage>(json).Items], at, stale);
+        }
+        catch (AppException) { return new(local, null, true); } // 主站不通，自己的流程還是能用
     }
 
     public async Task<FlowSnapshot> GetAsync(int versionId, bool refresh, CancellationToken ct)
     {
         if (BuiltInFlows.Find(versionId) is { } builtIn) return builtIn;
+        if (OwnFlows.IsOwn(versionId)) return OwnFlows.Read(await OwnFlows.FindAsync(db, versionId, ct));
         var (json, _, _) = await GetAsync($"v{versionId}", $"Flow/{versionId}", refresh, ct);
         var flow = Json.Read<FlowSnapshot>(json);
-        string? name = null;
-        try { name = (await ListAsync(false, ct)).Items.FirstOrDefault(f => f.Id == flow.FlowId)?.FlowName; }
-        catch (AppException) { /* 沒有名稱不影響使用 */ }
+        var name = (await ListAsync(false, ct)).Items.FirstOrDefault(f => f.Id == flow.FlowId)?.FlowName; // 沒有名稱不影響使用
         return flow with { FlowName = name ?? flow.FlowName ?? $"流程 {versionId}" };
     }
 

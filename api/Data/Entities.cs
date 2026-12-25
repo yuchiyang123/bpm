@@ -24,6 +24,18 @@ public sealed class Form
     [MaxLength(100)] public string UpdatedBy { get; set; } = "";
 }
 
+/// <summary>在這個系統裡畫的流程。表單選用時會存一份快照，所以之後再改不影響已經選用的表單。</summary>
+public sealed class OwnFlow
+{
+    public int Id { get; set; }
+    [MaxLength(100)] public string Name { get; set; } = "";
+    /// <summary>FlowSnapshot，編號與版次以這一列為準。</summary>
+    public string FlowJson { get; set; } = "{}";
+    [ConcurrencyCheck] public int Revision { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    [MaxLength(100)] public string UpdatedBy { get; set; } = "";
+}
+
 /// <summary>發布出去的快照，不會再改。案件綁在這上面。</summary>
 public sealed class FormVersion
 {

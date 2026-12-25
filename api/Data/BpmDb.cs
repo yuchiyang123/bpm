@@ -12,6 +12,7 @@ public sealed class BpmDb(DbContextOptions<BpmDb> options) : DbContext(options)
     public DbSet<CaseNode> CaseNodes => Set<CaseNode>();
     public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
+    public DbSet<OwnFlow> OwnFlows => Set<OwnFlow>();
     public DbSet<FlowCache> FlowCache => Set<FlowCache>();
 
     public DbSet<Employee> Employees => Set<Employee>();

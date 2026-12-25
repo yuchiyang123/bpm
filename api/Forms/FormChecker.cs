@@ -93,6 +93,29 @@ public static partial class FormChecker
             issues.Add(new(IssueLevel.Error, "bad-leave", "請假設定還沒選「走到哪一關算核准」。", "stages"));
     }
 
+    /// <summary>只看流程圖本身，畫流程的時候用。</summary>
+    public static List<Issue> CheckFlow(FlowSnapshot flow)
+    {
+        var issues = new List<Issue>();
+        var graph = new FlowGraph(flow);
+        CheckGraph(graph, graph.Nodes.Keys.ToDictionary(id => id, graph.ReachableFrom), issues);
+        foreach (var n in flow.Nodes)
+        {
+            void Add(IssueLevel level, string code, string message) => issues.Add(new(level, code, message, "stages", n.Id));
+            if (n.StageName.Trim().Length == 0) Add(IssueLevel.Error, "no-name", "有關卡還沒取名。");
+            var outgoing = graph.Outgoing(n.Id).Select(graph.Edge).ToList();
+            var conditions = outgoing.Select(e => e.Condition).Concat((n.Rules ?? []).Select(r => r.Condition)).SelectMany(Conditions.Leaves).ToList();
+            if (conditions.Any(l => l.Field.Trim().Length == 0)) Add(IssueLevel.Error, "no-field", $"「{n.StageName}」有條件還沒選欄位。");
+            foreach (var l in conditions.Where(l => Conditions.IsNumericOp(l.Op) && (l.Value.Trim().Length == 0 || !double.IsFinite(Conditions.ToNumber(l.Value)))))
+                Add(IssueLevel.Error, "not-a-number", $"「{n.StageName}」的條件用「{l.Field}」比大小，後面要填數字。");
+            if (outgoing.Count > 1 && outgoing.Any(e => e.Condition is null) && outgoing.Any(e => e.Condition is not null))
+                Add(IssueLevel.Warning, "always-taken", $"「{n.StageName}」有一條沒有條件的出口，不管其他條件成不成立都會走。");
+        }
+        foreach (var g in flow.Nodes.Where(n => n.Type == NodeType.Stage && n.StageName.Trim().Length > 0).GroupBy(n => n.StageName.Trim()).Where(g => g.Count() > 1))
+            issues.Add(new(IssueLevel.Warning, "same-name", $"有 {g.Count()} 關都叫「{g.Key}」，之後會分不清楚。", "stages", g.Last().Id));
+        return issues;
+    }
+
     private static void CheckGraph(FlowGraph graph, Dictionary<string, HashSet<string>> reach, List<Issue> issues)
     {
         var nodes = graph.Snapshot.Nodes;

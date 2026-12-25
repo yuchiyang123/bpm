@@ -27,6 +27,7 @@ public static class DevSwitch
         new("ceo", "陸承恩", "總經理", ["ceo"]),
         new("board", "范書瑋", "董事會秘書", ["board"]),
         new("audit", "梁庭瑜", "內部稽核", ["audit"]),
+        new("hr", "林書妤", "人資", ["hr"]),
         new("designer", "戴明哲", "流程管理員", ["designer"]),
     ];
 

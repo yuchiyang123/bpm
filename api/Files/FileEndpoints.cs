@@ -1,6 +1,6 @@
 using Bpm.Api.Cases;
 using Bpm.Api.Data;
-using Bpm.Api.Forms;
+using Bpm.Api.Components;
 using Bpm.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,11 +42,11 @@ public static class FileEndpoints
             return new FileRef(stored.Id, stored.Name, stored.Size);
         }).DisableAntiforgery();
 
-        app.MapGet("/api/files/{id:guid}", async (Guid id, BpmDb db, StorageOptions o, ICurrentUser me, CancellationToken ct) =>
+        app.MapGet("/api/files/{id:guid}", async (Guid id, BpmDb db, StorageOptions o, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
             var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct);
             var allowed = file is not null && (file.CaseId is { } caseId
-                ? await db.Cases.Where(c => c.Id == caseId).VisibleTo(me).AnyAsync(ct) : file.UploaderId == me.Id);
+                ? await (await Access.LoadAsync(db, me, clock, ct)).Visible(db.Cases).AnyAsync(c => c.Id == caseId, ct) : file.UploaderId == me.Id);
             var path = Path.Combine(Path.GetFullPath(o.FilesPath), id.ToString("N"));
             if (!allowed || !File.Exists(path)) throw AppException.NotFound("這個檔案");
             // 給檔名就會是 Content-Disposition: attachment，瀏覽器不會直接打開

@@ -50,6 +50,8 @@ public sealed class Case
     [MaxLength(200)] public string Title { get; set; } = "";
     [MaxLength(100)] public string ApplicantId { get; set; } = "";
     [MaxLength(100)] public string ApplicantName { get; set; } = "";
+    /// <summary>送出當時申請人有哪些角色；輪到自己的角色時要改送主管。</summary>
+    [MaxLength(500)] public string ApplicantRolesJson { get; set; } = "[]";
     public CaseStatus Status { get; set; }
     public string DataJson { get; set; } = "{}";
     /// <summary>走過的連線（流程快照裡的順序）。</summary>
@@ -75,12 +77,16 @@ public sealed class CaseNode
     [MaxLength(100)] public string NodeId { get; set; } = "";
     [MaxLength(200)] public string Name { get; set; } = "";
     [MaxLength(100)] public string? RoleId { get; set; }
+    /// <summary>指定給某個人（申請人的主管）時，那個人的登入帳號與姓名。</summary>
+    [MaxLength(100)] public string? AssigneeId { get; set; }
+    [MaxLength(100)] public string? AssigneeName { get; set; }
     public NodeState State { get; set; }
     public int Order { get; set; }
     public string? Reason { get; set; }
     public DateTime ArrivedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     [MaxLength(100)] public string? CompletedBy { get; set; }
+    [MaxLength(100)] public string? CompletedById { get; set; }
 }
 
 public enum CaseEventType { Submitted, Waiting, Completed, AutoPassed, Joining, Notice, Stuck, Finished, Withdrawn, Reopened }

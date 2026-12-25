@@ -12,13 +12,17 @@ namespace Bpm.Api.Tests;
 /// <summary>整個後端跑起來測：真的 SQLite、真的 HTTP、內建的示範表單。</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
-    public string Root { get; } = Path.Combine(Path.GetTempPath(), "bpm-tests", Guid.NewGuid().ToString("N"));
+    public string Root { get; init; } = Path.Combine(Path.GetTempPath(), "bpm-tests", Guid.NewGuid().ToString("N"));
     public string AuthMode { get; init; } = "DevSwitch";
+    /// <summary>關掉之後留著資料，讓另一個設定不同的後端接著用。</summary>
+    public bool KeepData { get; init; }
+    public Dictionary<string, bool> Features { get; init; } = [];
 
     protected override void ConfigureWebHost(IWebHostBuilder b)
     {
         b.UseSetting("Storage:Root", Root);
         b.UseSetting("Auth:Mode", AuthMode);
+        foreach (var (name, on) in Features) b.UseSetting($"Features:{name}", on ? "true" : "false");
         b.UseSetting("FlowApi:BaseUrl", "http://127.0.0.1:9/"); // 主站不通也要能運作
     }
 
@@ -33,7 +37,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         SqliteConnection.ClearAllPools();
-        if (Directory.Exists(Root)) Directory.Delete(Root, true);
+        if (!KeepData && Directory.Exists(Root)) Directory.Delete(Root, true);
     }
 }
 

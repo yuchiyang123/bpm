@@ -1,0 +1,106 @@
+{
+  "name": "銷假申請",
+  "description": "取消已經核准的假。主管核准後，額度會退回來。",
+  "approvers": {
+    "主管簽核": "@manager"
+  },
+  "leave": {
+    "action": "cancel",
+    "recordKey": "要取消的假",
+    "approvedNodeId": "登記銷假"
+  },
+  "schema": {
+    "titleKey": "銷假原因",
+    "components": [
+      {
+        "id": "leave-17",
+        "type": "leaverecord",
+        "key": "要取消的假",
+        "label": "要取消的假",
+        "width": 12,
+        "required": true
+      },
+      {
+        "id": "leave-18",
+        "type": "text",
+        "key": "銷假原因",
+        "label": "銷假原因",
+        "width": 12,
+        "required": true,
+        "rules": {
+          "maxLength": 60
+        }
+      },
+      {
+        "id": "leave-21",
+        "type": "section",
+        "key": "",
+        "label": "簽核",
+        "width": 12,
+        "slots": [
+          [
+            {
+              "id": "leave-19",
+              "type": "radio",
+              "key": "主管簽核結果",
+              "label": "主管簽核結果",
+              "width": 6,
+              "required": true,
+              "options": [
+                {
+                  "value": "核准",
+                  "label": "核准"
+                },
+                {
+                  "value": "駁回",
+                  "label": "駁回"
+                }
+              ],
+              "stages": [
+                "主管簽核"
+              ]
+            },
+            {
+              "id": "leave-20",
+              "type": "textarea",
+              "key": "主管意見",
+              "label": "主管意見",
+              "width": 6,
+              "stages": [
+                "主管簽核"
+              ],
+              "props": {
+                "rows": 2
+              },
+              "rules": {
+                "maxLength": 500
+              }
+            }
+          ]
+        ]
+      },
+      {
+        "id": "leave-22",
+        "type": "button",
+        "key": "",
+        "label": "送出申請",
+        "width": 3,
+        "props": {
+          "action": "submit",
+          "variant": "solid"
+        }
+      },
+      {
+        "id": "leave-23",
+        "type": "button",
+        "key": "",
+        "label": "存草稿",
+        "width": 3,
+        "props": {
+          "action": "draft",
+          "variant": "outline"
+        }
+      }
+    ]
+  }
+}

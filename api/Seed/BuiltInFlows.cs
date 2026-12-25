@@ -7,7 +7,9 @@ public static class BuiltInFlows
 {
     public static readonly FlowSnapshot Leave = DemoForm.Load<FlowSnapshot>("flow-leave.json");
 
-    private static readonly FlowSnapshot[] All = [Leave];
+    public static readonly FlowSnapshot Cancel = DemoForm.Load<FlowSnapshot>("flow-cancel.json");
+
+    private static readonly FlowSnapshot[] All = [Leave, Cancel];
 
     public static FlowSnapshot? Find(int versionId) => All.FirstOrDefault(f => f.VersionId == versionId);
 

@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Bpm.Api.Company;
+using Bpm.Api.Components;
 using Bpm.Api.Data;
 using Bpm.Api.Flow;
 using Bpm.Api.Forms;
@@ -8,20 +10,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Cases;
 
-public static class CaseQueries
-{
-    /// <summary>看得到的案件：自己申請的、走到過自己角色的，流程管理員看全部（別人的草稿除外）。</summary>
-    public static IQueryable<Case> VisibleTo(this IQueryable<Case> cases, ICurrentUser me)
-    {
-        var (id, roles, all) = (me.Id, me.Roles.ToList(), me.IsDesigner());
-        return cases.Where(c => c.ApplicantId == id || (c.Status != CaseStatus.Draft && (all || c.Nodes.Any(n => n.RoleId != null && roles.Contains(n.RoleId)))));
-    }
-}
-
 /// <summary>案件的所有寫入。流程怎麼走交給 FlowRuntime，這裡負責權限、驗證、存檔。</summary>
-public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, TimeProvider clock)
+public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, Features features, TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+    private Access? _access;
+
+    private async Task<Access> AccessAsync(CancellationToken ct) => _access ??= await Access.LoadAsync(db, me, clock, ct);
 
     public async Task<int> CreateAsync(int formId, JsonObject values, bool submit, CancellationToken ct)
     {
@@ -30,16 +25,19 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
                              where f.Id == formId && !f.Archived
                              select v).FirstOrDefaultAsync(ct) ?? throw AppException.NotFound("可以申請的表單");
         var now = Now;
+        // 檢查額度到存檔之間不能有別的寫入，所以整段包在同一個交易裡（SQLite 一次只有一個寫入者）
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var item = new Case
         {
             FormId = formId, FormVersion = version, ApplicantId = me.Id, ApplicantName = me.Name,
             Status = CaseStatus.Draft, CreatedAt = now, UpdatedAt = now,
         };
-        await FillDraftAsync(item, values, submit, ct);
         db.Cases.Add(item);
-        if (submit) Start(item);
+        await db.SaveChangesAsync(ct); // 先拿到案件編號
+        await FillDraftAsync(item, values, submit, ct);
         await db.SaveChangesAsync(ct);
         await AttachFilesAsync(item, ct);
+        await tx.CommitAsync(ct);
         return item.Id;
     }
 
@@ -48,10 +46,11 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         var item = await LoadAsync(id, ct);
         if (item.ApplicantId != me.Id) throw AppException.NotFound("這個案件");
         if (item.Status != CaseStatus.Draft) throw AppException.Conflict("這個案件已經送出了。");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         await FillDraftAsync(item, values, submit, ct);
-        if (submit) Start(item);
         await SaveOrConflictAsync(item, "這份草稿在別的視窗改過了，請重新整理。", ct);
         await AttachFilesAsync(item, ct);
+        await tx.CommitAsync(ct);
     }
 
     public async Task DeleteDraftAsync(int id, CancellationToken ct)
@@ -70,19 +69,21 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             db.ChangeTracker.Clear();
             var item = await LoadAsync(id, ct);
             var node = item.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
-            RequireRole(item, node);
+            await RequireHandlerAsync(item, node, ct);
             if (item.Status == CaseStatus.Withdrawn) throw AppException.Conflict("申請人已經撤回這個案件。");
             if (node!.State != NodeState.Waiting) throw AppException.Conflict(node.CompletedBy is { } by ? $"「{node.Name}」已經由{by}處理完了。" : $"「{node.Name}」目前不需要處理。");
 
             var v = Unpack(item.FormVersion);
-            var result = FormValues.Apply(v.Schema, Json.Read<JsonObject>(item.DataJson), values, nodeId, await FileFinderAsync(values, item.Id, ct));
+            var company = await CompanyData.LoadAsync(db, item.ApplicantId, values, clock, ct, item.Id);
+            var result = FormValues.Apply(v.Schema, Json.Read<JsonObject>(item.DataJson), values, nodeId, await FileFinderAsync(values, item.Id, ct), true, company);
             ThrowIfInvalid(result);
             item.DataJson = Json.Write(result.Data);
             node.CompletedAt = Now;
-            node.CompletedBy = me.Name;
+            (node.CompletedBy, node.CompletedById) = (_access!.SignAs(node), me.Id);
             var runtime = Restore(item, v);
             runtime.Complete(nodeId, FormValues.ToFlowData(v.Schema, v.Binding, result.Data));
-            Record(item, v, runtime, result.Submitted);
+            Record(item, v, runtime, result.Submitted, company);
+            await LeaveService.SettleAsync(db, item, v.Binding.Leave, ct);
             item.Version++;
             try
             {
@@ -98,14 +99,14 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     {
         var item = await LoadAsync(id, ct);
         var node = item.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
-        RequireRole(item, node);
+        await RequireHandlerAsync(item, node, ct);
         if (item.Status == CaseStatus.Withdrawn || node!.State != NodeState.Stuck) throw AppException.Conflict("這一關沒有卡住。");
         var v = Unpack(item.FormVersion);
         if (v.Binding.Stages.GetValueOrDefault(nodeId) is not { Mode: not StageMode.Auto }) throw AppException.Conflict("這一關沒有人工步驟，不能重填。請申請人撤回後重新送件。");
         var runtime = Restore(item, v);
         runtime.Reopen(nodeId);
         AddEvent(item, CaseEventType.Reopened, nodeId, node.Name, null);
-        Record(item, v, runtime, null);
+        Record(item, v, runtime, null, await CompanyData.LoadAsync(db, item.ApplicantId, null, clock, ct));
         await SaveOrConflictAsync(item, "這個案件剛剛被別人更新了，請重新整理。", ct);
     }
 
@@ -117,6 +118,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         item.Status = CaseStatus.Withdrawn;
         item.FinishedAt = Now;
         AddEvent(item, CaseEventType.Withdrawn, null, null, null);
+        await LeaveService.SettleAsync(db, item, Json.Read<FlowBinding>(item.FormVersion.BindingJson).Leave, ct);
         await SaveOrConflictAsync(item, "這個案件剛剛被別人更新了，請重新整理再撤回。", ct);
     }
 
@@ -126,37 +128,62 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         new(Json.Read<FormSchema>(v.SchemaJson), Json.Read<FlowBinding>(v.BindingJson), new(Json.Read<FlowSnapshot>(v.FlowJson)));
 
     private async Task<Case> LoadAsync(int id, CancellationToken ct) =>
-        await db.Cases.Include(c => c.FormVersion).Include(c => c.Nodes).VisibleTo(me).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw AppException.NotFound("這個案件");
+        await (await AccessAsync(ct)).Visible(db.Cases.Include(c => c.FormVersion).Include(c => c.Nodes)).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw AppException.NotFound("這個案件");
 
-    /// <summary>後端唯一決定「誰能處理這一關」的地方：必須有這一關的負責角色。</summary>
-    private void RequireRole(Case item, CaseNode? node)
+    private async Task RequireHandlerAsync(Case item, CaseNode? node, CancellationToken ct)
     {
         if (node is null) throw AppException.Conflict("案件還沒走到這一關。");
-        if (node.RoleId is null || !me.Roles.Contains(node.RoleId))
-            throw AppException.Forbidden($"「{node.Name}」由{roles.NameOf(node.RoleId)}負責，你不能處理。");
+        if (!(await AccessAsync(ct)).CanHandle(item.ApplicantId, node))
+            throw AppException.Forbidden($"「{node.Name}」由{node.AssigneeName ?? roles.NameOf(node.RoleId)}負責，你不能處理。");
     }
 
-    private async Task FillDraftAsync(Case item, JsonObject values, bool validate, CancellationToken ct)
-    {
-        var schema = Json.Read<FormSchema>(item.FormVersion.SchemaJson);
-        var result = FormValues.Apply(schema, [], values, null, await FileFinderAsync(values, item.Id, ct), validate);
-        if (validate) ThrowIfInvalid(result);
-        item.DataJson = Json.Write(result.Data);
-        var title = schema.TitleKey is { Length: > 0 } key ? result.Data[key]?.ToString() : null;
-        item.Title = string.IsNullOrWhiteSpace(title) ? item.FormVersion.Name : title.Length > 200 ? title[..200] : title;
-        item.UpdatedAt = Now;
-    }
-
-    private void Start(Case item)
+    /// <summary>整理申請人填的值；submit 時一併檢查、保留額度並開始流程。</summary>
+    private async Task FillDraftAsync(Case item, JsonObject values, bool submit, CancellationToken ct)
     {
         var v = Unpack(item.FormVersion);
-        var data = Json.Read<JsonObject>(item.DataJson);
-        var now = Now;
-        item.SubmittedAt = now;
-        AddEvent(item, CaseEventType.Submitted, null, null, data);
+        var company = await CompanyData.LoadAsync(db, me.Id, values, clock, ct, item.Id);
+        if (submit && features.Missing(v.Schema, v.Binding).Select(m => m.Feature).FirstOrDefault() is { } missing)
+            throw AppException.Forbidden($"這張表單用到「{Features.NameOf(missing)}」，目前沒有開通，不能提出新的申請。");
+
+        var result = FormValues.Apply(v.Schema, [], values, null, await FileFinderAsync(values, item.Id, ct), submit, company);
+        item.DataJson = Json.Write(result.Data);
+        var title = v.Schema.TitleKey is { Length: > 0 } key ? result.Data[key]?.ToString() : null;
+        item.Title = string.IsNullOrWhiteSpace(title) ? item.FormVersion.Name : title.Length > 200 ? title[..200] : title;
+        item.UpdatedAt = Now;
+        if (!submit) return;
+
+        if (v.Binding.Leave is { } leave) await LeaveService.SubmitAsync(db, item, leave, result.Data, company, result.Errors, ct);
+        ThrowIfInvalid(result);
+        if (company.Managers.Count == 0 && v.Binding.Stages.Values.Any(s => s.Mode != StageMode.Auto && Approvers.IsManager(s.RoleId)))
+            throw AppException.Invalid(company.Applicant is null ? "你還沒有員工資料，找不到直屬主管。請人資先建立。" : "你的員工資料沒有設定直屬主管，請人資補上後再送出。");
+
+        item.SubmittedAt = Now;
+        item.ApplicantRolesJson = Json.Write(me.Roles.Order());
+        AddEvent(item, CaseEventType.Submitted, null, null, result.Data);
         var runtime = new FlowRuntime(v.Graph, FormEndpoints.PolicyFor(v.Schema, v.Binding));
-        runtime.Start(FormValues.ToFlowData(v.Schema, v.Binding, data));
-        Record(item, v, runtime, null);
+        runtime.Start(FormValues.ToFlowData(v.Schema, v.Binding, result.Data));
+        Record(item, v, runtime, null, company);
+        await LeaveService.SettleAsync(db, item, v.Binding.Leave, ct);
+    }
+
+    /// <summary>
+    /// 主管、部屬關係改過之後，把還在等主管簽的關卡改派給現在的主管。
+    /// </summary>
+    public async Task ReassignAsync(CancellationToken ct)
+    {
+        var waiting = await db.Cases.Include(c => c.Nodes).Where(c => (c.Status == CaseStatus.Running || c.Status == CaseStatus.Stuck)
+            && c.Nodes.Any(n => n.State == NodeState.Waiting && n.AssigneeId != null)).ToListAsync(ct);
+        foreach (var item in waiting)
+        {
+            var company = await CompanyData.LoadAsync(db, item.ApplicantId, null, clock, ct);
+            foreach (var n in item.Nodes.Where(n => n is { State: NodeState.Waiting, AssigneeId: not null }))
+                if (Approvers.Pick(n.RoleId, company.Managers) is { } boss && boss.UserId != n.AssigneeId)
+                {
+                    (n.AssigneeId, n.AssigneeName) = (boss.UserId, boss.Name);
+                    item.Version++;
+                }
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     private static FlowRuntime Restore(Case item, Definition v) => new(v.Graph, FormEndpoints.PolicyFor(v.Schema, v.Binding))
@@ -166,9 +193,10 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     };
 
     /// <summary>把引擎跑完的結果寫回案件。</summary>
-    private void Record(Case item, Definition v, FlowRuntime runtime, JsonObject? submitted)
+    private void Record(Case item, Definition v, FlowRuntime runtime, JsonObject? submitted, CompanyData company)
     {
         var now = Now;
+        var own = Json.Read<HashSet<string>>(item.ApplicantRolesJson);
         foreach (var (nodeId, p) in runtime.Nodes)
         {
             var node = item.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
@@ -176,8 +204,14 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             if (node is null)
                 item.Nodes.Add(node = new() { NodeId = nodeId, Name = v.Graph.Nodes[nodeId].StageName, Order = p.Order, ArrivedAt = now });
             // 有真的停下來等人的關卡才記角色；自動通過的不算那個角色經手過
-            if (p.State == NodeState.Waiting) node.RoleId = setting?.RoleId;
-            if (p.State == NodeState.Waiting) (node.CompletedAt, node.CompletedBy) = (null, null);
+            if (p.State == NodeState.Waiting)
+            {
+                node.RoleId = setting?.RoleId;
+                // 申請人的主管；或這一關剛好是申請人自己的角色，不能自己簽，改送主管
+                var boss = Approvers.IsManager(node.RoleId) || own.Contains(node.RoleId ?? "") ? Approvers.Pick(node.RoleId, company.Managers) : null;
+                (node.AssigneeId, node.AssigneeName) = (boss?.UserId, boss?.Name);
+                (node.CompletedAt, node.CompletedBy, node.CompletedById) = (null, null, null);
+            }
             else if (p.State != NodeState.Joining) node.CompletedAt ??= now;
             (node.State, node.Reason) = (p.State, p.Reason);
         }
@@ -198,7 +232,10 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             if (type is not { } t) continue;
             var ev = AddEvent(item, t, e.NodeId, v.Graph.Nodes[e.NodeId].StageName, t == CaseEventType.Completed ? submitted : null, byMe: t == CaseEventType.Completed);
             (ev.Message, ev.ActionType) = (e.Message, e.ActionType);
-            if (t is CaseEventType.Waiting or CaseEventType.Completed) ev.RoleName = roles.NameOf(v.Binding.Stages.GetValueOrDefault(e.NodeId)?.RoleId);
+            var at = item.Nodes.First(n => n.NodeId == e.NodeId);
+            if (t == CaseEventType.Completed) ev.ActorName = at.CompletedBy ?? me.Name;
+            if (t is CaseEventType.Waiting or CaseEventType.Completed)
+                ev.RoleName = at.AssigneeName is { } who ? $"{who}（{(Approvers.IsManager(at.RoleId) ? "主管" : roles.NameOf(at.RoleId))}）" : roles.NameOf(v.Binding.Stages.GetValueOrDefault(e.NodeId)?.RoleId);
         }
 
         item.TakenEdgesJson = Json.Write(runtime.TakenEdges.Order());

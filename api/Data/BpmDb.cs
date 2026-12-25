@@ -1,3 +1,4 @@
+using Bpm.Api.Company;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -13,8 +14,26 @@ public sealed class BpmDb(DbContextOptions<BpmDb> options) : DbContext(options)
     public DbSet<StoredFile> Files => Set<StoredFile>();
     public DbSet<FlowCache> FlowCache => Set<FlowCache>();
 
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Shift> Shifts => Set<Shift>();
+    public DbSet<CalendarDay> Calendar => Set<CalendarDay>();
+    public DbSet<RosterDay> Roster => Set<RosterDay>();
+    public DbSet<CompanySetting> CompanySettings => Set<CompanySetting>();
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<LeaveGrant> LeaveGrants => Set<LeaveGrant>();
+    public DbSet<LeaveRecord> LeaveRecords => Set<LeaveRecord>();
+    public DbSet<ImportMapping> ImportMappings => Set<ImportMapping>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Employee>().HasIndex(e => e.UserId).IsUnique();
+        b.Entity<Employee>().HasIndex(e => e.DelegateId);
+        b.Entity<RosterDay>().HasKey(r => new { r.EmployeeId, r.Date });
+        b.Entity<LeaveGrant>().HasIndex(g => g.EmployeeId);
+        b.Entity<LeaveRecord>().HasIndex(r => new { r.EmployeeId, r.State });
+        b.Entity<LeaveRecord>().HasIndex(r => r.CaseId).IsUnique();
+        b.Entity<LeaveRecord>().HasOne(r => r.Case).WithMany().OnDelete(DeleteBehavior.Cascade);
+        b.Entity<CaseNode>().HasIndex(n => new { n.State, n.AssigneeId });
         b.Entity<Case>().HasIndex(c => new { c.ApplicantId, c.Status });
         b.Entity<Case>().HasIndex(c => c.UpdatedAt);
         b.Entity<Case>().HasOne(c => c.FormVersion).WithMany().OnDelete(DeleteBehavior.Restrict);

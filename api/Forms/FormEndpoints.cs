@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Bpm.Api.Company;
+using Bpm.Api.Components;
 using Bpm.Api.Data;
 using Bpm.Api.Flow;
 using Bpm.Api.Identity;
@@ -78,12 +80,12 @@ public static class FormEndpoints
             return Detail(form, await PublishedNumber(db, form, ct));
         });
 
-        g.MapGet("/{id:int}/check", async (int id, BpmDb db, RoleDirectory roles, CancellationToken ct) => Issues(await Find(db, id, ct), roles));
+        g.MapGet("/{id:int}/check", async (int id, BpmDb db, RoleDirectory roles, Features features, CancellationToken ct) => Issues(await Find(db, id, ct), roles, features));
 
-        g.MapPost("/{id:int}/publish", async (int id, BpmDb db, RoleDirectory roles, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
+        g.MapPost("/{id:int}/publish", async (int id, BpmDb db, RoleDirectory roles, Features features, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
             var form = await Find(db, id, ct);
-            var version = await Publish(db, form, roles, me.Name, clock.GetUtcNow().UtcDateTime, ct);
+            var version = await Publish(db, form, roles, features, me.Name, clock.GetUtcNow().UtcDateTime, ct);
             return new { version.Number, version.Id };
         });
 
@@ -95,11 +97,11 @@ public static class FormEndpoints
             return new { form.Archived };
         });
 
-        g.MapPost("/{id:int}/simulate", async (int id, SimulateForm body, BpmDb db, RoleDirectory roles, CancellationToken ct) =>
+        g.MapPost("/{id:int}/simulate", async (int id, SimulateForm body, BpmDb db, RoleDirectory roles, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
             var form = await Find(db, id, ct);
             return Simulate(Json.Read<FormSchema>(form.SchemaJson), Json.Read<FlowBinding>(form.BindingJson),
-                Flow(form) ?? throw AppException.Invalid("還沒有選流程。"), body.Values, roles);
+                Flow(form) ?? throw AppException.Invalid("還沒有選流程。"), body.Values, roles, await CompanyData.LoadAsync(db, me.Id, body.Values, clock, ct));
         });
 
         app.MapGet("/api/flows", async (bool? refresh, FlowSource source, ICurrentUser me, CancellationToken ct) =>
@@ -126,12 +128,12 @@ public static class FormEndpoints
         });
     }
 
-    public static List<Issue> Issues(Form form, RoleDirectory roles) =>
-        FormChecker.Check(Json.Read<FormSchema>(form.SchemaJson), Flow(form), Json.Read<FlowBinding>(form.BindingJson), roles.Ids);
+    public static List<Issue> Issues(Form form, RoleDirectory roles, Features features) =>
+        FormChecker.Check(Json.Read<FormSchema>(form.SchemaJson), Flow(form), Json.Read<FlowBinding>(form.BindingJson), roles.Ids, features);
 
-    public static async Task<FormVersion> Publish(BpmDb db, Form form, RoleDirectory roles, string by, DateTime now, CancellationToken ct)
+    public static async Task<FormVersion> Publish(BpmDb db, Form form, RoleDirectory roles, Features features, string by, DateTime now, CancellationToken ct)
     {
-        var errors = Issues(form, roles).Where(i => i.Level == IssueLevel.Error).ToList();
+        var errors = Issues(form, roles, features).Where(i => i.Level == IssueLevel.Error).ToList();
         if (errors.Count > 0) throw AppException.Invalid($"還有 {errors.Count} 個問題要先修好：{errors[0].Message}");
         var last = await db.FormVersions.Where(v => v.FormId == form.Id).MaxAsync(v => (int?)v.Number, ct) ?? 0;
         var version = new FormVersion
@@ -151,8 +153,9 @@ public static class FormEndpoints
     public static FlowBinding Suggest(FlowSnapshot flow, FlowBinding old, FormSchema schema, RoleDirectory roles)
     {
         var analysis = FlowAnalyzer.Analyze(flow);
-        var keys = schema.All().Where(c => ComponentTypes.Mappable.Contains(c.Type)).ToList();
-        var binding = new FlowBinding();
+        var keys = schema.All().Where(c => ComponentTypes.IsMappable(c.Type)).ToList();
+        var binding = new FlowBinding { Leave = old.Leave };
+        if (binding.Leave is { ApprovedNodeId: { } node } && flow.Nodes.All(n => n.Id != node)) binding.Leave.ApprovedNodeId = null;
         foreach (var f in analysis.Fields)
         {
             var key = old.FieldMap.GetValueOrDefault(f.Name) is { } k && keys.Any(c => c.Key == k) ? k
@@ -164,18 +167,18 @@ public static class FormEndpoints
         return binding;
     }
 
-    public static Simulation Simulate(FormSchema schema, FlowBinding binding, FlowSnapshot flow, JsonObject values, RoleDirectory roles)
+    public static Simulation Simulate(FormSchema schema, FlowBinding binding, FlowSnapshot flow, JsonObject values, RoleDirectory roles, CompanyData? company = null)
     {
         var graph = new FlowGraph(flow);
         if (graph.Start is null) throw AppException.Invalid("流程沒有開始節點。");
         var runtime = new FlowRuntime(graph, PolicyFor(schema, binding));
 
         // 和真的送件一樣：先只有申請人的值，每過一關才多出那一關填的值
-        var data = FormValues.Apply(schema, [], values, null, _ => null, validate: false).Data;
+        var data = FormValues.Apply(schema, [], values, null, _ => null, false, company).Data;
         runtime.Start(FormValues.ToFlowData(schema, binding, data));
         while (runtime.Nodes.Where(n => n.Value.State == NodeState.Waiting).OrderBy(n => n.Value.Order).Select(n => n.Key).FirstOrDefault() is { } id)
         {
-            data = FormValues.Apply(schema, data, values, id, _ => null, validate: false).Data;
+            data = FormValues.Apply(schema, data, values, id, _ => null, false, company).Data;
             runtime.Complete(id, FormValues.ToFlowData(schema, binding, data));
         }
 
@@ -234,7 +237,7 @@ public static class FormEndpoints
         if (all.Count > 500) throw AppException.Invalid("一份表單最多 500 個元件。");
         if (all.Any(c => !ComponentTypes.IsKnown(c.Type))) throw AppException.Invalid("表單裡有不認得的元件類型。");
         if (all.Any(c => c.Id.Length == 0) || all.Select(c => c.Id).Distinct().Count() != all.Count) throw AppException.Invalid("元件的 id 空白或重複。");
-        if (all.Any(c => c.Slots is { Count: > 0 } && !ComponentTypes.Containers.Contains(c.Type))) throw AppException.Invalid("只有區塊和分欄可以放其他元件。");
+        if (all.Any(c => c.Slots is { Count: > 0 } && !ComponentTypes.IsContainer(c.Type))) throw AppException.Invalid("只有區塊和分欄可以放其他元件。");
         foreach (var c in all) c.Width = Math.Clamp(c.Width, 1, 12);
         return schema;
     }

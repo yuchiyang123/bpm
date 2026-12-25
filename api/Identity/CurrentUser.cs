@@ -15,7 +15,10 @@ public interface ICurrentUser
 public static class CurrentUserExtensions
 {
     public const string Designer = "designer";
+    public const string Hr = "hr";
     public static bool IsDesigner(this ICurrentUser u) => u.Roles.Contains(Designer);
+    /// <summary>可以維護公司資料：人資與流程管理員。</summary>
+    public static bool IsHr(this ICurrentUser u) => u.Roles.Contains(Hr) || u.IsDesigner();
 }
 
 /// <summary>沒有設定登入方式時用的：誰都不是，所有需要身分的 API 一律 401。</summary>
@@ -36,7 +39,7 @@ public sealed class RoleDirectory(IConfiguration config)
     public IReadOnlySet<string> Ids => _ids ??= All.Select(r => r.Id).ToHashSet();
     private HashSet<string>? _ids;
 
-    public string NameOf(string? id) => All.FirstOrDefault(r => r.Id == id)?.Name ?? id ?? "";
+    public string NameOf(string? id) => Company.Approvers.All.FirstOrDefault(a => a.Id == id).Name ?? All.FirstOrDefault(r => r.Id == id)?.Name ?? id ?? "";
 
     /// <summary>從關卡名稱猜負責角色：取最長的相符關鍵字（「財務長簽核」是財務長，不是財務）。</summary>
     public string? Guess(string stageName) => All

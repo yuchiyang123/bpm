@@ -1,0 +1,83 @@
+using Bpm.Api.Company;
+using Bpm.Api.Data;
+using Bpm.Api.Import;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bpm.Api.Seed;
+
+/// <summary>新公司一開始就有的資料：班別、辦公日曆、假別範本。示範模式另外放一個小公司。</summary>
+public static class CompanySeed
+{
+    private const string Template = "範本，天數與規則請人資確認後再啟用。";
+
+    public static async Task EnsureAsync(BpmDb db, bool demo, TimeProvider clock)
+    {
+        if (!await db.Shifts.AnyAsync())
+            db.AddRange(
+                new Shift { Id = "D", Name = "日班", Start = 9 * 60, End = 18 * 60, BreakStart = 12 * 60, BreakEnd = 13 * 60 },
+                new Shift { Id = "N", Name = "大夜班", Start = 22 * 60, End = 7 * 60, BreakStart = 2 * 60, BreakEnd = 3 * 60 });
+        if (!await db.CompanySettings.AnyAsync()) db.Add(new CompanySetting { DefaultShiftId = "D" });
+        // 行政院人事行政總處公布的辦公日曆，只留和一般週休二日不一樣或有名稱的日子
+        if (!await db.Calendar.AnyAsync())
+            foreach (var year in new[] { 2026, 2027 }) db.AddRange(Official(year));
+        if (!await db.LeaveTypes.AnyAsync()) db.AddRange(Types(demo));
+        await db.SaveChangesAsync();
+        if (demo && !await db.Employees.AnyAsync()) await DemoAsync(db, clock);
+    }
+
+    private static IEnumerable<CalendarDay> Official(int year)
+    {
+        using var s = typeof(CompanySeed).Assembly.GetManifestResourceStream($"Bpm.Api.Seed.calendar-{year}.csv")!;
+        using var m = new MemoryStream();
+        s.CopyTo(m);
+        foreach (var r in SheetReader.Read("x.csv", m.ToArray()).Skip(1))
+            if (Cleaner.Date(r[0]) is { } date && (r[2] == "2" != date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || r[3].Length > 0))
+                yield return new() { Date = date, IsWorkday = r[2] != "2", Name = r[3] };
+    }
+
+    private static IEnumerable<LeaveType> Types(bool demo)
+    {
+        var sort = 0;
+        LeaveType T(string id, string name, LeaveUnit unit, bool quota = false, bool proof = false, bool holidays = false, bool on = false) => new()
+        {
+            Id = id, Name = name, Unit = unit, UsesQuota = quota, NeedsProof = proof, CountHolidays = holidays, Enabled = demo && on, Sort = ++sort, Note = demo && on ? "" : Template,
+        };
+        return
+        [
+            T("annual", "特休", LeaveUnit.Hour, quota: true, on: true), T("comp", "補休", LeaveUnit.Hour, quota: true, on: true),
+            T("personal", "事假", LeaveUnit.Hour, on: true), T("sick", "病假", LeaveUnit.Hour, proof: true, on: true),
+            T("official", "公假", LeaveUnit.Hour, proof: true), T("family", "家庭照顧假", LeaveUnit.Hour, quota: true), T("menstrual", "生理假", LeaveUnit.Day),
+            T("marriage", "婚假", LeaveUnit.Day, quota: true, proof: true), T("funeral", "喪假", LeaveUnit.HalfDay, quota: true, proof: true),
+            T("maternity", "產假", LeaveUnit.Day, proof: true, holidays: true), T("paternity", "陪產檢及陪產假", LeaveUnit.HalfDay, quota: true, proof: true), T("injury", "公傷病假", LeaveUnit.Day, proof: true),
+        ];
+    }
+
+    /// <summary>登入帳號對應角色切換裡的人。額度是示範數字。</summary>
+    private static async Task DemoAsync(BpmDb db, TimeProvider clock)
+    {
+        (string Id, string User, string Name, string Dept, string Title, string? Boss)[] people =
+        [
+            ("A001", "ceo", "陸承恩", "總經理室", "總經理", null), ("A002", "director", "邱振宇", "營運處", "處長", "A001"), ("A003", "cfo", "高雅琪", "財務處", "財務長", "A001"),
+            ("A010", "manager", "許文柏", "業務部", "經理", "A002"), ("A011", "manager2", "葉佳穎", "採購部", "經理", "A002"), ("A012", "legal", "沈柏勳", "法務部", "法務", "A002"),
+            ("A013", "compliance", "方詠晴", "法務部", "法遵", "A002"), ("A014", "hr", "林書妤", "人資部", "人資", "A002"), ("A015", "designer", "戴明哲", "資訊部", "流程管理員", "A002"),
+            ("A020", "applicant", "周以安", "業務部", "專員", "A010"), ("A021", "intake", "江宜庭", "業務部", "助理", "A010"), ("A022", "procurement", "簡立群", "採購部", "採購", "A011"),
+            ("A023", "security", "魏子軒", "資訊部", "資安值班", "A015"), ("A024", "finance", "蘇曼如", "財務處", "會計", "A003"), ("A025", "board", "范書瑋", "總經理室", "董事會秘書", "A001"), ("A026", "audit", "梁庭瑜", "稽核室", "稽核", "A001"),
+        ];
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(now.AddHours(8));
+        foreach (var p in people)
+        {
+            db.Add(new Employee
+            {
+                Id = p.Id, UserId = p.User, Name = p.Name, Department = p.Dept, Title = p.Title, ManagerId = p.Boss, HireDate = new DateOnly(2022, 3, 1),
+                DelegateId = p.Id switch { "A010" => "A011", "A011" => "A010", "A002" => "A003", _ => null }, ShiftId = p.Id == "A023" ? "N" : null,
+            });
+            foreach (var y in new[] { today.Year, today.Year + 1 })
+                db.Add(new LeaveGrant { EmployeeId = p.Id, LeaveTypeId = "annual", Minutes = 7 * 480, ValidFrom = new(y, 1, 1), ValidTo = new(y, 12, 31), Note = "示範額度", CreatedAt = now, CreatedBy = "系統" });
+        }
+        db.Add(new LeaveGrant { EmployeeId = "A020", LeaveTypeId = "comp", Minutes = 8 * 60, ValidFrom = new(today.Year, 1, 1), ValidTo = new(today.Year + 1, 6, 30), Note = "示範額度", CreatedAt = now, CreatedBy = "系統" });
+        // 值班的人做四休二，和週末、國定假日無關
+        for (var i = 0; i < 90; i++) db.Add(new RosterDay { EmployeeId = "A023", Date = today.AddDays(i), ShiftId = i % 6 < 4 ? "N" : null });
+        await db.SaveChangesAsync();
+    }
+}

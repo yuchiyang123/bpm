@@ -1,62 +1,99 @@
 {
   "name": "請假申請",
-  "description": "3 天以內由主管簽核，超過 3 天再送處長。",
+  "description": "選好期間就會算出天數，自動扣掉假日。3 天以內由直屬主管簽核，超過 3 天再送上一層主管。",
+  "approvers": {
+    "主管簽核": "@manager",
+    "處長簽核": "@manager2"
+  },
+  "leave": {
+    "action": "request",
+    "typeKey": "假別",
+    "periodKey": "請假期間",
+    "proofKey": "證明文件",
+    "approvedNodeId": "登記請假"
+  },
   "schema": {
     "titleKey": "請假事由",
     "components": [
       {
         "id": "leave-1",
-        "type": "radio",
-        "key": "假別",
-        "label": "假別",
-        "width": 12,
-        "required": true,
-        "options": [
-          {
-            "value": "特休",
-            "label": "特休"
-          },
-          {
-            "value": "事假",
-            "label": "事假"
-          },
-          {
-            "value": "病假",
-            "label": "病假"
-          },
-          {
-            "value": "其他",
-            "label": "其他"
+        "type": "text",
+        "key": "部門",
+        "label": "部門",
+        "width": 6,
+        "props": {
+          "calc": {
+            "kind": "lookup",
+            "field": "department"
           }
-        ]
+        }
       },
       {
         "id": "leave-2",
-        "type": "daterange",
-        "key": "請假期間",
-        "label": "請假期間",
+        "type": "text",
+        "key": "直屬主管",
+        "label": "直屬主管",
         "width": 6,
-        "required": true
+        "props": {
+          "calc": {
+            "kind": "lookup",
+            "field": "manager"
+          }
+        }
       },
       {
         "id": "leave-3",
+        "type": "leavetype",
+        "key": "假別",
+        "label": "假別",
+        "width": 12,
+        "required": true
+      },
+      {
+        "id": "leave-4",
+        "type": "period",
+        "key": "請假期間",
+        "label": "請假期間",
+        "width": 12,
+        "required": true
+      },
+      {
+        "id": "leave-5",
         "type": "number",
         "key": "請假天數",
         "label": "請假天數",
         "width": 6,
         "required": true,
-        "help": "半天填 0.5。超過 3 天要處長簽核。",
-        "rules": {
-          "min": 0.5,
-          "max": 365
-        },
         "props": {
-          "decimals": 1,
-          "unit": "天"
+          "decimals": 2,
+          "unit": "天",
+          "calc": {
+            "kind": "duration",
+            "from": "請假期間",
+            "measure": "workdays",
+            "typeKey": "假別"
+          }
         }
       },
       {
-        "id": "leave-4",
+        "id": "leave-6",
+        "type": "number",
+        "key": "請假時數",
+        "label": "請假時數",
+        "width": 6,
+        "props": {
+          "decimals": 1,
+          "unit": "小時",
+          "calc": {
+            "kind": "duration",
+            "from": "請假期間",
+            "measure": "workhours",
+            "typeKey": "假別"
+          }
+        }
+      },
+      {
+        "id": "leave-7",
         "type": "text",
         "key": "請假事由",
         "label": "請假事由",
@@ -67,14 +104,18 @@
         }
       },
       {
-        "id": "leave-5",
-        "type": "text",
+        "id": "leave-8",
+        "type": "employee",
         "key": "職務代理人",
         "label": "職務代理人",
-        "width": 6
+        "width": 6,
+        "help": "請假期間幫忙處理工作的人。",
+        "props": {
+          "busyDuring": "請假期間"
+        }
       },
       {
-        "id": "leave-6",
+        "id": "leave-9",
         "type": "file",
         "key": "證明文件",
         "label": "證明文件",
@@ -91,7 +132,7 @@
         }
       },
       {
-        "id": "leave-11",
+        "id": "leave-14",
         "type": "section",
         "key": "",
         "label": "簽核",
@@ -99,7 +140,7 @@
         "slots": [
           [
             {
-              "id": "leave-7",
+              "id": "leave-10",
               "type": "radio",
               "key": "主管簽核結果",
               "label": "主管簽核結果",
@@ -120,7 +161,7 @@
               ]
             },
             {
-              "id": "leave-8",
+              "id": "leave-11",
               "type": "textarea",
               "key": "主管意見",
               "label": "主管意見",
@@ -136,7 +177,7 @@
               }
             },
             {
-              "id": "leave-9",
+              "id": "leave-12",
               "type": "radio",
               "key": "處長簽核結果",
               "label": "處長簽核結果",
@@ -157,7 +198,7 @@
               ]
             },
             {
-              "id": "leave-10",
+              "id": "leave-13",
               "type": "textarea",
               "key": "處長意見",
               "label": "處長意見",
@@ -176,7 +217,7 @@
         ]
       },
       {
-        "id": "leave-12",
+        "id": "leave-15",
         "type": "button",
         "key": "",
         "label": "送出申請",
@@ -187,7 +228,7 @@
         }
       },
       {
-        "id": "leave-13",
+        "id": "leave-16",
         "type": "button",
         "key": "",
         "label": "存草稿",

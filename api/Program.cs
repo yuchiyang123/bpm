@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Bpm.Api;
 using Bpm.Api.Cases;
+using Bpm.Api.Company;
 using Bpm.Api.Data;
 using Bpm.Api.Files;
 using Bpm.Api.Flow;
 using Bpm.Api.Forms;
 using Bpm.Api.Identity;
+using Bpm.Api.Import;
 using Bpm.Api.Seed;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +26,9 @@ builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = maxBod
 builder.Services.AddDbContext<BpmDb>(o => o.UseSqlite($"Data Source={Path.Combine(storage.Root, "bpm.db")}"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RoleDirectory>();
+builder.Services.AddSingleton<Features>();
 builder.Services.AddScoped<CaseService>();
+builder.Services.AddScoped<Importer>();
 builder.Services.AddHttpClient<FlowSource>(c =>
 {
     c.BaseAddress = new Uri(config["FlowApi:BaseUrl"]!);
@@ -48,7 +52,9 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<BpmDb>();
     await db.Database.MigrateAsync();
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
-    if (config.GetValue("Seed:Demo", false)) await DemoForm.EnsureAsync(db, scope.ServiceProvider.GetRequiredService<RoleDirectory>());
+    var demo = config.GetValue("Seed:Demo", false);
+    await CompanySeed.EnsureAsync(db, demo, TimeProvider.System);
+    if (demo) await DemoForm.EnsureAsync(db, scope.ServiceProvider.GetRequiredService<RoleDirectory>(), scope.ServiceProvider.GetRequiredService<Features>());
 }
 if (authMode == DevSwitch.Mode) app.Logger.LogWarning("角色切換已啟用：任何人都能選擇身分，只能用來測試。");
 
@@ -85,11 +91,14 @@ var api = app.MapGroup("").AddEndpointFilter(async (ctx, next) =>
     ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsAuthenticated ? await next(ctx) : throw new AppException(401, "請先登入。"));
 api.MapForms();
 api.MapCases();
+api.MapCalc();
+api.MapCompany();
+api.MapImport();
 api.MapFiles();
-api.MapGet("/api/roles", (RoleDirectory roles) => roles.All.Select(r => new { r.Id, r.Name }));
+api.MapGet("/api/roles", (RoleDirectory roles) => Approvers.All.Select(a => new { a.Id, a.Name }).Concat(roles.All.Select(r => new { r.Id, r.Name })));
 
 // 不用登入就能問：目前是誰、要不要顯示角色切換
-app.MapGet("/api/me", (ICurrentUser me) => new { me.IsAuthenticated, me.Id, me.Name, me.Roles, IsDesigner = me.IsDesigner(), DevSwitch = authMode == DevSwitch.Mode });
+app.MapGet("/api/me", (ICurrentUser me, Features features) => new { me.IsAuthenticated, me.Id, me.Name, me.Roles, IsDesigner = me.IsDesigner(), IsHr = me.IsHr(), Features = features.On, DevSwitch = authMode == DevSwitch.Mode });
 if (authMode == DevSwitch.Mode) app.MapDevSwitch();
 
 app.MapFallback("/api/{**rest}", () => Results.Json(new { message = "沒有這個 API" }, statusCode: 404));

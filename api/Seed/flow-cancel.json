@@ -1,0 +1,115 @@
+{
+  "versionId": -2,
+  "flowId": -2,
+  "flowName": "銷假簽核",
+  "flowVersion": "1.0.0",
+  "nodes": [
+    {
+      "id": "cancel-start",
+      "stageName": "開始",
+      "type": 0,
+      "positionX": 300,
+      "positionY": 0,
+      "rules": []
+    },
+    {
+      "id": "cancel-manager",
+      "stageName": "主管簽核",
+      "type": 1,
+      "positionX": 300,
+      "positionY": 130,
+      "rules": []
+    },
+    {
+      "id": "cancel-record",
+      "stageName": "登記銷假",
+      "type": 1,
+      "positionX": 60,
+      "positionY": 290,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 0,
+            "message": "銷假已核准，額度已退回"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancel-reject",
+      "stageName": "駁回通知",
+      "type": 1,
+      "positionX": 540,
+      "positionY": 290,
+      "rules": [
+        {
+          "sort": 0,
+          "condition": null,
+          "action": {
+            "type": 1,
+            "targetUser": 0,
+            "message": "銷假申請已駁回，原本的假不變"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancel-end",
+      "stageName": "結束",
+      "type": -1,
+      "positionX": 300,
+      "positionY": 430,
+      "rules": []
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "cancel-start",
+      "targetNodeId": "cancel-manager",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "cancel-manager",
+      "targetNodeId": "cancel-record",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "主管簽核結果",
+            "op": "=",
+            "value": "核准"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "cancel-manager",
+      "targetNodeId": "cancel-reject",
+      "condition": {
+        "operator": "AND",
+        "leaves": [
+          {
+            "field": "主管簽核結果",
+            "op": "=",
+            "value": "駁回"
+          }
+        ],
+        "groups": []
+      }
+    },
+    {
+      "sourceNodeId": "cancel-record",
+      "targetNodeId": "cancel-end",
+      "condition": null
+    },
+    {
+      "sourceNodeId": "cancel-reject",
+      "targetNodeId": "cancel-end",
+      "condition": null
+    }
+  ]
+}

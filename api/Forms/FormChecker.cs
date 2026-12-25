@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Bpm.Api.Company;
+using Bpm.Api.Components;
 using Bpm.Api.Flow;
 
 namespace Bpm.Api.Forms;
@@ -12,10 +14,12 @@ public sealed record Issue(IssueLevel Level, string Code, string Message, string
 /// <summary>發布前檢查。有 Error 就不能發布，Warning 只提醒。</summary>
 public static partial class FormChecker
 {
-    public static List<Issue> Check(FormSchema schema, FlowSnapshot? flow, FlowBinding binding, IReadOnlySet<string> roles)
+    public static List<Issue> Check(FormSchema schema, FlowSnapshot? flow, FlowBinding binding, IReadOnlySet<string> roles, Features? features = null)
     {
         var issues = new List<Issue>();
         CheckComponents(schema, issues);
+        foreach (var (f, c) in features?.Missing(schema, binding) ?? [])
+            issues.Add(new(IssueLevel.Error, "no-feature", $"{(c is null ? "請假設定" : $"「{(c.Label.Length > 0 ? c.Label : c.Key)}」")}要先開通「{Features.NameOf(f)}」。", c is null ? "stages" : "form", c?.Id));
         if (flow is null)
         {
             issues.Add(new(IssueLevel.Error, "no-flow", "還沒有選流程。", "fields"));
@@ -27,6 +31,7 @@ public static partial class FormChecker
         CheckGraph(graph, reach, issues);
         CheckStages(schema, graph, binding, roles, issues);
         CheckFields(schema, graph, reach, binding, issues);
+        CheckLeave(schema, graph, binding, issues);
         if (issues.All(i => i.Level != IssueLevel.Error)) CheckDeadEnds(schema, graph, binding, issues);
         return issues;
     }
@@ -42,7 +47,9 @@ public static partial class FormChecker
         foreach (var g in inputs.GroupBy(c => c.Key).Where(g => g.Count() > 1))
             Error(g.Last(), "duplicate-key", $"欄位代號「{g.Key}」重複了 {g.Count()} 次。");
 
-        var keys = inputs.Select(c => c.Key).ToHashSet();
+        var fields = FormValues.Fields(schema);
+        var keys = fields.Keys.ToHashSet();
+        foreach (var c in Calculator.Cycles(fields)) Error(c, "calc-cycle", $"「{c.Label}」的計算繞回自己，算不出來。");
         foreach (var c in all)
         {
             var name = c.Label.Length > 0 ? c.Label : c.Key;
@@ -51,34 +58,39 @@ public static partial class FormChecker
                 if (!KeyRegex().IsMatch(c.Key)) Error(c, "bad-key", $"「{name}」的欄位代號只能用文字、數字和底線。");
                 if (c.Label.Trim().Length == 0) issues.Add(new(IssueLevel.Warning, "no-label", $"「{c.Key}」沒有標籤。", "form", c.Id));
             }
-            if (ComponentTypes.Choices.Contains(c.Type)) CheckOptions(c.Options, name, m => Error(c, "bad-options", m));
-            if (c.Type == "table")
-            {
-                if (c.Columns is not { Count: > 0 }) Error(c, "no-columns", $"表格「{name}」沒有欄位。");
-                foreach (var g in (c.Columns ?? []).GroupBy(x => x.Key))
-                {
-                    if (g.Count() > 1 || !KeyRegex().IsMatch(g.Key)) Error(c, "bad-column", $"表格「{name}」的欄位代號「{g.Key}」重複或格式不對。");
-                    if (!ComponentTypes.Columns.Contains(g.First().Type)) Error(c, "bad-column", $"表格「{name}」的欄位型別「{g.First().Type}」不支援。");
-                    if (g.First().Type == "select") CheckOptions(g.First().Options, $"{name}／{g.First().Label}", m => Error(c, "bad-options", m));
-                }
-            }
-            if (c.Rules is { Format: "custom", Pattern: { Length: > 0 } p } && !IsRegex(p)) Error(c, "bad-pattern", $"「{name}」的格式規則不是正確的正規表示式。");
+            foreach (var (code, message) in ComponentTypes.Find(c.Type)?.CheckSetup(c, name) ?? []) Error(c, code, message);
+            foreach (var (code, message) in Calculator.CheckSetup(c, name, fields)) Error(c, code, message);
             if (c.Rules is { Min: { } lo, Max: { } hi } && lo > hi || c.Rules is { MinLength: { } l1, MaxLength: { } l2 } && l1 > l2)
                 Error(c, "bad-range", $"「{name}」的最小值大於最大值。");
             foreach (var f in Conditions.Leaves(c.VisibleWhen).Select(l => l.Field).Distinct().Where(f => !keys.Contains(f)))
                 Error(c, "bad-visible", $"「{name}」的顯示條件用到不存在的欄位「{f}」。");
-            if (c.Props?.SumFrom is { Length: > 0 } from && !all.Any(t => t.Type == "table" && (t.Columns ?? []).Any(x => $"{t.Key}.{x.Key}" == from && ComponentTypes.IsNumber(x.Type))))
-                Error(c, "bad-sum", $"「{name}」要加總的表格欄位「{from}」不存在。");
+            if (c.Props?.BusyDuring is { Length: > 0 } during && fields.GetValueOrDefault(during)?.Type is not ("period" or "daterange"))
+                Error(c, "bad-busy", $"「{name}」要對照的期間欄位「{during}」不存在。");
             if (c is { Type: "button", Props: { Action: "custom", SetField: { Length: > 0 } set } } && !keys.Contains(set))
                 Error(c, "bad-button", $"按鈕「{name}」要填的欄位「{set}」不存在。");
         }
     }
 
-    private static void CheckOptions(List<FormOption>? options, string name, Action<string> error)
+    /// <summary>請假單與銷假單的設定。</summary>
+    private static void CheckLeave(FormSchema schema, FlowGraph graph, FlowBinding binding, List<Issue> issues)
     {
-        if (options is not { Count: > 0 }) error($"「{name}」沒有選項。");
-        else if (options.Any(o => o.Value.Length == 0)) error($"「{name}」有空白的選項。");
-        else if (options.GroupBy(o => o.Value).Any(g => g.Count() > 1)) error($"「{name}」有重複的選項。");
+        if (binding.Leave is not { } leave) return;
+        var fields = FormValues.Fields(schema);
+        void Need(string? key, string what, params string[] types)
+        {
+            if (key is null || !fields.TryGetValue(key, out var f) || !types.Contains(f.Type)) issues.Add(new(IssueLevel.Error, "bad-leave", $"請假設定還沒選{what}。", "stages"));
+            else if (!f.FilledByStage(null) || !f.Required || f.VisibleWhen is not null) issues.Add(new(IssueLevel.Error, "bad-leave", $"「{f.Label}」是請假要用的欄位，要由申請人填、必填，而且一直顯示。", "form", f.Id));
+        }
+        if (leave.Action == LeaveAction.Request)
+        {
+            Need(leave.TypeKey, "假別欄位", "leavetype");
+            Need(leave.PeriodKey, "期間欄位", "period", "daterange");
+            if (leave.ProofKey is { Length: > 0 } proof && (!fields.TryGetValue(proof, out var f) || f.Type != "file" || !f.FilledByStage(null)))
+                issues.Add(new(IssueLevel.Error, "bad-leave", "請假設定的證明文件欄位不存在，或不是由申請人上傳。", "stages"));
+        }
+        else Need(leave.RecordKey, "要取消的假", "leaverecord");
+        if (leave.ApprovedNodeId is null || !graph.Nodes.TryGetValue(leave.ApprovedNodeId, out var n) || n.Type != NodeType.Stage)
+            issues.Add(new(IssueLevel.Error, "bad-leave", "請假設定還沒選「走到哪一關算核准」。", "stages"));
     }
 
     private static void CheckGraph(FlowGraph graph, Dictionary<string, HashSet<string>> reach, List<Issue> issues)
@@ -112,7 +124,7 @@ public static partial class FormChecker
             var setting = binding.Stages.GetValueOrDefault(n.Id) ?? new();
             if (setting.Mode != StageMode.Auto && string.IsNullOrEmpty(setting.RoleId))
                 issues.Add(new(IssueLevel.Error, "no-role", $"「{n.StageName}」需要人處理，但沒有指定負責角色。", "stages", n.Id));
-            else if (setting.Mode != StageMode.Auto && !roles.Contains(setting.RoleId!))
+            else if (setting.Mode != StageMode.Auto && !roles.Contains(setting.RoleId!) && !Approvers.IsManager(setting.RoleId))
                 issues.Add(new(IssueLevel.Error, "bad-role", $"「{n.StageName}」的負責角色不存在。", "stages", n.Id));
             if (setting.Mode != StageMode.Manual && owned[n.Id].Any())
                 issues.Add(new(IssueLevel.Error, "skipped-fields", $"「{n.StageName}」有欄位要填（{string.Join("、", owned[n.Id].Select(c => c.Label))}），但設定成不一定會停。請改成「一定要處理」。", "stages", n.Id));
@@ -123,7 +135,7 @@ public static partial class FormChecker
 
     private static void CheckFields(FormSchema schema, FlowGraph graph, Dictionary<string, HashSet<string>> reach, FlowBinding binding, List<Issue> issues)
     {
-        var byKey = schema.All().Where(c => ComponentTypes.IsInput(c.Type)).GroupBy(c => c.Key).ToDictionary(g => g.Key, g => g.First());
+        var byKey = FormValues.Fields(schema);
         foreach (var f in FlowAnalyzer.Analyze(graph.Snapshot).Fields)
         {
             void Add(IssueLevel level, string code, string message) => issues.Add(new(level, code, message, "fields", f.Name));
@@ -137,7 +149,7 @@ public static partial class FormChecker
                 Add(IssueLevel.Error, "missing-component", $"流程欄位「{f.Name}」對應的元件「{key}」已經不存在。");
                 continue;
             }
-            if (!ComponentTypes.Mappable.Contains(c.Type))
+            if (!ComponentTypes.IsMappable(c.Type))
             {
                 Add(IssueLevel.Error, "not-mappable", $"「{c.Label}」是一次多個值的元件，不能拿來判斷流程欄位「{f.Name}」。");
                 continue;
@@ -145,7 +157,7 @@ public static partial class FormChecker
             if (f.Numeric && !ComponentTypes.IsNumber(c.Type))
                 Add(IssueLevel.Warning, "not-number", $"流程用「{f.Name}」比大小，但「{c.Label}」不是數字欄。");
 
-            var possible = Possible(c);
+            var possible = ComponentTypes.Of(c).Possible(c);
             var missing = f.Numeric || possible is null ? [] : f.Values.Where(v => v.Length > 0 && !possible.Contains(v)).ToList();
             if (missing.Count > 0)
                 Add(IssueLevel.Error, "option-mismatch", $"流程用到「{f.Name} = {string.Join("、", missing)}」，但「{c.Label}」沒有這個選項（現有：{string.Join("、", possible!)}）。");
@@ -160,7 +172,7 @@ public static partial class FormChecker
     /// <summary>把每一關出口用到的欄位值排列組合，找出一種都不成立、會讓流程卡住的情況。</summary>
     private static void CheckDeadEnds(FormSchema schema, FlowGraph graph, FlowBinding binding, List<Issue> issues)
     {
-        var byKey = schema.All().Where(c => ComponentTypes.IsInput(c.Type)).ToDictionary(c => c.Key);
+        var byKey = FormValues.Fields(schema);
         var numbers = FlowAnalyzer.Analyze(graph.Snapshot).Fields.ToDictionary(f => f.Name);
         foreach (var node in graph.Snapshot.Nodes.Where(n => n.Type != NodeType.End))
         {
@@ -186,7 +198,7 @@ public static partial class FormChecker
         // 別關填的欄位在這條路上可能沒有人填過，所以要考慮空白
         var filledHere = c.FilledByStage(nodeId) || c.FilledByStage(null);
         var canBeEmpty = c.Type is not ("checkbox" or "switch") && (!c.Required || c.VisibleWhen is not null) && filledHere;
-        var values = Possible(c) ?? f.Values;
+        var values = ComponentTypes.Of(c).Possible(c) ?? f.Values;
         if (f.Numeric)
             values = [.. f.Values.Select(Conditions.ToNumber).Where(double.IsFinite).SelectMany(v => new[] { v - 1, v, v + 1 })
                 .Where(v => (c.Rules?.Min is not { } lo || v >= (double)lo) && (c.Rules?.Max is not { } hi || v <= (double)hi))
@@ -197,17 +209,7 @@ public static partial class FormChecker
     private static IEnumerable<List<string>> Combine(List<List<string>> domains) =>
         domains.Aggregate<List<string>, IEnumerable<List<string>>>([[]], (acc, d) => acc.SelectMany(a => d.Select(v => new List<string>(a) { v })));
 
-    private static List<string>? Possible(FormComponent c) => c.Type switch
-    {
-        "select" or "radio" => [.. (c.Options ?? []).Select(o => o.Value)],
-        "checkbox" or "switch" => [c.Props?.TrueValue ?? "是", c.Props?.FalseValue ?? "否"],
-        _ => null,
-    };
-
-    private static bool IsRegex(string p)
-    {
-        try { _ = new Regex(p); return true; } catch (ArgumentException) { return false; }
-    }
+    public static bool IsKey(string s) => KeyRegex().IsMatch(s);
 
     [GeneratedRegex(@"^[\p{L}_][\p{L}\p{N}_]*$")] private static partial Regex KeyRegex();
 }

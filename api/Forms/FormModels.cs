@@ -68,6 +68,10 @@ public sealed class FormProps
     public string? FalseValue { get; set; }
     /// <summary>「表格代號.欄位代號」：這個數字等於表格某一欄的合計。</summary>
     public string? SumFrom { get; set; }
+    /// <summary>這個值由系統算，不給人填。</summary>
+    public FormCalc? Calc { get; set; }
+    /// <summary>員工欄位：這段期間他也請假時提醒。填期間欄位的代號。</summary>
+    public string? BusyDuring { get; set; }
     public List<string>? Accept { get; set; }
     public int? MaxFiles { get; set; }
     public int? MaxSizeMb { get; set; }
@@ -79,6 +83,31 @@ public sealed class FormProps
     public bool? ThenSubmit { get; set; }
     public int? Level { get; set; }
     public string? Text { get; set; }
+}
+
+public enum CalcKind { Duration, Formula, Lookup, Balance, When }
+public enum CalcMeasure { Workdays, Workhours, Days }
+
+public sealed record CalcCase(ConditionGroup? When, string Value);
+
+/// <summary>值怎麼算。依 Kind 使用不同的設定。</summary>
+public sealed class FormCalc
+{
+    public CalcKind Kind { get; set; }
+    /// <summary>Duration：期間欄位的代號。</summary>
+    public string? From { get; set; }
+    public CalcMeasure Measure { get; set; }
+    /// <summary>Duration、Balance：假別欄位的代號，用它的最小單位和假日規則。</summary>
+    public string? TypeKey { get; set; }
+    /// <summary>Formula：算式。</summary>
+    public string? Expr { get; set; }
+    /// <summary>Lookup：員工欄位的代號；空的是申請人。</summary>
+    public string? Of { get; set; }
+    /// <summary>Lookup：id、name、department、title、manager、email、hireDate，或「custom:欄位名稱」。</summary>
+    public string? Field { get; set; }
+    /// <summary>When：由上往下，第一個成立的就用它的值。</summary>
+    public List<CalcCase>? Cases { get; set; }
+    public string? Else { get; set; }
 }
 
 public sealed class TableColumn
@@ -95,6 +124,7 @@ public sealed class TableColumn
 public sealed class StageSetting
 {
     public StageMode Mode { get; set; }
+    /// <summary>角色代號，或 Approvers 裡的「申請人的主管」。</summary>
     public string? RoleId { get; set; }
 }
 
@@ -103,21 +133,21 @@ public sealed class FlowBinding
     /// <summary>流程條件欄位 → 表單元件代號。</summary>
     public Dictionary<string, string> FieldMap { get; set; } = [];
     public Dictionary<string, StageSetting> Stages { get; set; } = [];
+    public LeaveSetting? Leave { get; set; }
 }
 
-public static class ComponentTypes
-{
-    public static readonly HashSet<string> Inputs =
-        ["text", "textarea", "number", "currency", "date", "time", "daterange", "select", "multiselect", "radio", "checkbox", "checkboxgroup", "switch", "file", "table"];
-    public static readonly HashSet<string> Static = ["heading", "paragraph", "divider", "button"];
-    public static readonly HashSet<string> Containers = ["section", "columns"];
-    /// <summary>可以拿來對應流程條件的：值能變成單一文字或數字。</summary>
-    public static readonly HashSet<string> Mappable =
-        ["text", "textarea", "number", "currency", "date", "time", "select", "radio", "checkbox", "switch"];
-    public static readonly HashSet<string> Choices = ["select", "multiselect", "radio", "checkboxgroup"];
-    public static readonly HashSet<string> Columns = ["text", "number", "currency", "date", "select", "checkbox"];
+public enum LeaveAction { Request, Cancel }
 
-    public static bool IsInput(string t) => Inputs.Contains(t);
-    public static bool IsNumber(string t) => t is "number" or "currency";
-    public static bool IsKnown(string t) => Inputs.Contains(t) || Static.Contains(t) || Containers.Contains(t);
+/// <summary>這張表單是請假單或銷假單：送出時檢查並保留額度，走到指定的關卡才算數。</summary>
+public sealed class LeaveSetting
+{
+    public LeaveAction Action { get; set; }
+    public string? TypeKey { get; set; }
+    public string? PeriodKey { get; set; }
+    /// <summary>證明文件的欄位；假別需要證明時必填。</summary>
+    public string? ProofKey { get; set; }
+    /// <summary>銷假單：要取消哪一筆假的欄位。</summary>
+    public string? RecordKey { get; set; }
+    /// <summary>走到這一關就是核准。</summary>
+    public string? ApprovedNodeId { get; set; }
 }

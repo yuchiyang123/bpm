@@ -23,7 +23,7 @@
           <label v-if="kind === 'grants'" class="f"><span>沒寫單位的數字是</span><select class="input input--sm" :value="String(!!result.mapping.hours)" :disabled="busy" @change="set({ hours: val($event) === 'true' })"><option value="false">天</option><option value="true">小時</option></select></label>
         </div>
         <div class="map">
-          <label v-for="f in result.fields" :key="f.key" class="f"><span>{{ f.name }}{{ f.required ? "（必填）" : "" }}</span>
+          <label v-for="f in result.fields" :key="f.key" class="f"><span>{{ f.name }}<b v-if="f.required" class="req">* 必填</b></span>
             <select class="input input--sm" :value="result.mapping.columns[f.key] ?? ''" :disabled="busy" @change="remap(f.key, ($event.target as HTMLSelectElement).value)"><option value="">{{ f.required ? "還沒對應" : "不匯入" }}</option><option v-for="h in result.headers" :key="h" :value="h">{{ h }}</option></select>
           </label>
         </div>

@@ -11,6 +11,17 @@
         <option value="">表單名稱</option><option v-for="x in titleFields" :key="x.id" :value="x.key">{{ x.label }}</option>
       </select>
     </label>
+    <details class="more" open>
+      <summary>誰看得到、可以申請</summary>
+      <DesignAudience v-model="designer.draft.access.apply" label="誰可以申請" none="所有人" empty="沒有人可以申請" />
+      <p v-if="designer.draft.access.apply" class="note">其他人的申請清單裡不會出現這張表單，用網址也打不開。已經送出的案件不受影響。</p>
+    </details>
+    <details class="more" :open="!!designer.draft.access.watch">
+      <summary>誰可以看所有案件</summary>
+      <DesignAudience v-model="designer.draft.access.watch" label="誰可以看所有案件" none="不另外開放" empty="沒有另外開放給誰" />
+      <p class="note">申請人、經手的人和流程管理員本來就看得到案件。這裡加的人只能看，不能簽。</p>
+    </details>
+    <p class="note mt-4">這兩項改了馬上生效，不用重新發布。只想藏某幾個欄位，請選那個元件，設定「誰看得到內容」。</p>
     <p class="note mt-6">選一個元件就能改它的設定。</p>
     <dl class="keys">
       <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>選上一個、下一個</dd>
@@ -58,6 +69,10 @@
     <details v-if="isInput(c) || c.type === 'button'" class="more" open>
       <summary>由誰填</summary>
       <DesignOwner v-model="c.stages" />
+    </details>
+    <details v-if="isInput(c) || isContainer(c)" class="more" :open="!!c.readers">
+      <summary>誰看得到內容</summary>
+      <DesignReaders v-model="c.readers" :self="c" />
     </details>
     <details class="more" :open="!!c.visibleWhen">
       <summary>什麼時候顯示</summary>

@@ -1,7 +1,7 @@
 <template>
   <component :is="kit.grouped && !calculated ? 'fieldset' : 'div'" class="field" :data-error="error ? '' : undefined">
     <component :is="kit.grouped && !calculated ? 'legend' : 'label'" v-if="!kit.single" :for="kit.grouped ? undefined : uid" class="field-label">
-      {{ c.label || "（沒有標籤）" }}<span v-if="c.required && !calculated" class="req" title="必填">必填</span>
+      {{ c.label || "（沒有標籤）" }}<span v-if="c.required && !calculated" class="req">* 必填</span>
     </component>
     <p v-if="c.help && !kit.single" :id="`${uid}-help`" class="note field-help">{{ c.help }}</p>
 

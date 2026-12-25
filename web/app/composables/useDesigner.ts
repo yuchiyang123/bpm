@@ -1,14 +1,14 @@
-import type { FlowBinding, FormComponent, FormDetail, FormSchema, Issue } from "~/types/bpm";
+import type { FlowBinding, FormAccess, FormComponent, FormDetail, FormSchema, Issue } from "~/types/bpm";
 
 export type SlotRef = { parentId: string | null; slot: number };
 export type DropTarget = SlotRef & { index: number; side?: "left" | "right"; refId?: string };
-type Draft = { name: string; description: string; category: string; schema: FormSchema; binding: FlowBinding };
+type Draft = { name: string; description: string; category: string; access: FormAccess; schema: FormSchema; binding: FlowBinding };
 
 const HISTORY = 100;
 
 /** 一份正在設計的表單：內容、選取、復原／重做、自動儲存、發布前檢查。 */
 export function createDesigner(detail: FormDetail, session: ReturnType<typeof useSession>, notice: ReturnType<typeof useNotice>) {
-  const draft = ref<Draft>({ name: detail.name, description: detail.description, category: detail.category, schema: detail.schema, binding: detail.binding });
+  const draft = ref<Draft>({ name: detail.name, description: detail.description, category: detail.category, access: detail.access, schema: detail.schema, binding: detail.binding });
   // 屬性面板直接綁 props 和 rules；先補齊，選取元件時才不會被當成修改
   for (const c of flatten(draft.value.schema.components)) { c.props ??= {}; c.rules ??= {}; }
   const flow = shallowRef(detail.flow);

@@ -73,6 +73,7 @@
       </div>
 
       <div v-else class="grid gap-4">
+        <div v-if="notes?.length"><h2 class="t-h3 mb-2">匯入時改了這些</h2><ul class="grid gap-2 text-[0.9375rem]"><li v-for="n in notes" :key="n">{{ n }}</li></ul><p class="note mt-2">按「儲存並套用」才會存。</p></div>
         <p class="note">點一關，改名稱、誰來簽和接下來去哪裡。從一關的下緣拉到另一關，就會接一條線。</p>
         <div><h2 class="t-h3 mb-2">檢查</h2><DesignIssues v-if="issues?.length" :issues="issues" @go="$event.ref && show($event.ref)" /><p v-else class="note">{{ issues ? "流程圖沒有問題。欄位對應存檔後再檢查。" : "檢查中" }}</p></div>
         <button v-if="!state.nodes.some((n) => n.type === END)" type="button" class="tool justify-self-start" @click="addEnd">加上結束</button>
@@ -89,7 +90,7 @@ import { Background } from "@vue-flow/background";
 import type { ConditionField, FlowDraft, FlowSnapshot, Role, StageMode } from "~/types/bpm";
 import { APPROVE, END, REJECT, STAGE, START, addStage, arrange, leavesOf, rejectTarget, removeStage, resultField } from "~/utils/flow";
 
-const props = defineProps<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings; roles: Role[]; fields: ConditionField[] }>();
+const props = defineProps<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings; roles: Role[]; fields: ConditionField[]; notes?: string[] }>();
 const emit = defineEmits<{ saved: [flow: FlowSnapshot, stages: StageSettings]; close: [] }>();
 const notice = useNotice();
 const { state, issues, saving, save, flush, undo, redo, canUndo, canRedo, dirty } = useFlowEditor(props.flow, props.stages, props.versionId, props.revision);

@@ -1,7 +1,7 @@
 <template>
   <label class="single">
     <input v-model="flag" type="checkbox" :class="c.type === 'switch' ? 'toggle' : 'mark'" :role="c.type === 'switch' ? 'switch' : undefined" v-bind="aria">
-    <span><span class="field-label">{{ c.label }}<span v-if="c.required" class="req">必填</span></span><span v-if="c.help" :id="`${uid}-help`" class="note block">{{ c.help }}</span></span>
+    <span><span class="field-label">{{ c.label }}<span v-if="c.required" class="req">* 必填</span></span><span v-if="c.help" :id="`${uid}-help`" class="note block">{{ c.help }}</span></span>
   </label>
 </template>
 

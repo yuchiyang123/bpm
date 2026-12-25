@@ -40,8 +40,12 @@ export type TableColumn = { key: string; label: string; type: ColumnType; requir
 export type FormComponent = {
   id: string; type: ComponentType; key: string; label: string; help?: string; placeholder?: string;
   default?: unknown; required?: boolean; width: number; rules?: FormRules; options?: FormOption[];
-  visibleWhen?: ConditionGroup | null; stages?: string[]; props?: FormProps; slots?: FormComponent[][]; columns?: TableColumn[];
+  visibleWhen?: ConditionGroup | null; stages?: string[]; readers?: { applicant: boolean; stages: string[]; roles: string[] }; props?: FormProps; slots?: FormComponent[][]; columns?: TableColumn[];
 };
+/** 一群人；全部空的就是沒有人。 */
+export type Audience = { roles: string[]; departments: string[]; people: { id: string; name: string }[] };
+/** apply 是空的代表所有人都能申請；watch 是空的代表沒有另外開放。 */
+export type FormAccess = { apply?: Audience | null; watch?: Audience | null };
 export type FormSchema = { titleKey?: string | null; components: FormComponent[] };
 export type FormValues = Record<string, unknown>;
 export type FileValue = { id: string; name: string; size: number };
@@ -58,7 +62,7 @@ export type FormSummary = {
   archived: boolean; updatedAt: string; updatedBy: string; caseCount: number;
 };
 export type FormDetail = {
-  id: number; name: string; description: string; category: string; schema: FormSchema; binding: FlowBinding; flow?: FlowSnapshot; analysis?: FlowAnalysis;
+  id: number; name: string; description: string; category: string; access: FormAccess; schema: FormSchema; binding: FlowBinding; flow?: FlowSnapshot; analysis?: FlowAnalysis;
   revision: number; publishedNumber?: number; hasUnpublished: boolean; archived: boolean;
 };
 export type Issue = { level: "error" | "warning"; code: string; message: string; target: "form" | "fields" | "stages"; ref?: string };
@@ -115,8 +119,9 @@ export type CompanySetting = { weeklyOff: string; defaultShiftId: string; utcOff
 export type Company = { setting: CompanySetting; shifts: Shift[]; leaveTypes: LeaveType[]; employees: number };
 export type Employee = {
   id: string; userId: string; name: string; department: string; title: string; email: string; managerId?: string | null; managerName?: string;
-  delegateId?: string | null; delegateName?: string; delegateFrom?: string | null; delegateTo?: string | null; hireDate?: string | null; seniorityDate?: string | null; shiftId?: string | null; active: boolean; custom: Record<string, string>;
+  delegateId?: string | null; delegateName?: string; delegateFrom?: string | null; delegateTo?: string | null; hireDate?: string | null; seniorityDate?: string | null; endDate?: string | null; weeklyHours?: number | null; shiftId?: string | null; active: boolean; custom: Record<string, string>;
 };
+export type Settlement = { name: string; lastDay: string; seniority: string; dayWage?: number | null; lines: { typeName: string; days: number; hours: number; pay?: number | null; how: string }[]; notes: string[] };
 export type CalendarDay = { date: string; isWorkday: boolean; name: string };
 export type RosterDay = { date: string; kind: DayPart["kind"]; name: string; shiftId?: string | null; scheduled: boolean };
 export type BalanceRow = { employeeId: string; name: string; department: string; leaveTypeId: string; typeName: string; leftDays: number; usedDays: number; heldDays: number; basis?: string; expiring?: string };

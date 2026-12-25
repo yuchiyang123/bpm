@@ -28,16 +28,20 @@
           <label class="f"><span>代理到</span><input v-model="form.delegateTo" type="date" class="input input--sm" :disabled="!form.delegateId"></label>
           <label class="f"><span>到職日</span><input v-model="form.hireDate" type="date" class="input input--sm"></label>
           <label class="f"><span>年資起算日（和到職日不同才填）</span><input v-model="form.seniorityDate" type="date" class="input input--sm"></label>
+          <label class="f"><span>最後工作日（離職才填）</span><input v-model="form.endDate" type="date" class="input input--sm"></label>
+          <label class="f"><span>每週工時（部分工時才填）</span><input v-model.number="form.weeklyHours" type="number" min="0.5" max="60" step="0.5" class="input input--sm" placeholder="空白就是全時"></label>
           <label class="f"><span>固定班別</span><select v-model="form.shiftId" class="input input--sm"><option :value="null">公司預設</option><option v-for="s in company.shifts" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
           <label class="f"><span>登入帳號</span><input v-model.trim="form.userId" class="input input--sm" placeholder="空白就用員工編號" maxlength="100"></label>
-          <label class="f"><span>Email</span><input v-model.trim="form.email" class="input input--sm" maxlength="200"></label>
+          <label class="f"><span>Email</span><input v-model.trim="form.email" type="email" class="input input--sm" maxlength="200"></label>
           <label class="ck"><input v-model="form.active" type="checkbox">在職</label>
+          <p v-if="form.weeklyHours" class="note wide">特休照每週工時的比例給。固定班別要選他實際上班的時間；不是每天都上班的人，要在班表排休，請假天數才會對。</p>
           <dl v-if="Object.keys(form.custom).length" class="extra"><template v-for="(v, k) in form.custom" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
         </form>
         <p v-if="problem" class="error-text mt-3" role="alert">{{ problem }}</p>
       </template>
-      <template #footer><div class="flex w-full justify-end gap-2"><button type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="open = false">取消</button><button type="submit" form="employee" class="btn-ink btn-ink--sm" :disabled="busy">儲存</button></div></template>
+      <template #footer><div class="flex w-full justify-end gap-2"><button v-if="!isNew && session.me?.features.includes('leave')" type="button" class="tool mr-auto" @click="open = false; settling = true">離職結算</button><button type="button" class="btn-ink btn-ink--ghost btn-ink--sm" @click="open = false">取消</button><button type="submit" form="employee" class="btn-ink btn-ink--sm" :disabled="busy">儲存</button></div></template>
     </UModal>
+    <CompanySettle v-model:open="settling" :person="form" />
   </div>
 </template>
 
@@ -50,10 +54,11 @@ const notice = useNotice();
 const q = ref("");
 const data = ref<{ total: number; items: Employee[] } | null>(null);
 const open = ref(false);
+const settling = ref(false);
 const isNew = ref(false);
 const busy = ref(false);
 const problem = ref("");
-const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, seniorityDate: null, shiftId: null });
+const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, seniorityDate: null, endDate: null, weeklyHours: null, shiftId: null });
 const form = ref<Employee>(blank());
 
 let ticket = 0;
@@ -77,7 +82,7 @@ async function save() {
   const f = form.value;
   const off = !f.delegateId;
   try {
-    await session.api(`/company/employees/${encodeURIComponent(f.id)}`, { method: "PUT", body: { ...f, delegateFrom: off ? null : f.delegateFrom || null, delegateTo: off ? null : f.delegateTo || null, hireDate: f.hireDate || null, seniorityDate: f.seniorityDate || null } });
+    await session.api(`/company/employees/${encodeURIComponent(f.id)}`, { method: "PUT", body: { ...f, delegateFrom: off ? null : f.delegateFrom || null, delegateTo: off ? null : f.delegateTo || null, hireDate: f.hireDate || null, seniorityDate: f.seniorityDate || null, endDate: f.endDate || null, weeklyHours: Number(f.weeklyHours) || null } });
     open.value = false;
     notice.ok("員工資料存好了");
     await load();
@@ -90,6 +95,7 @@ async function save() {
 .top .input { flex: 1 1 16rem; max-width: 28rem; }
 .line { width: 100%; grid-template-columns: 5rem minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); text-align: left; cursor: pointer; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1rem; }
+.wide { grid-column: 1 / -1; }
 .extra { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ui-border); font-size: 0.875rem; }
 .extra dt { color: var(--ui-text-muted); }
 @media (max-width: 700px) { .line { grid-template-columns: 4rem minmax(0, 1fr); } .line > :nth-child(n + 3) { grid-column: 2; } .line > :empty { display: none; } }

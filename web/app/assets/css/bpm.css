@@ -69,7 +69,9 @@ select.input--sm { padding-right: 1.75rem; }
 
 /* ── 欄位共用（各元件的輸入畫面在 kit/）── */
 .field-label { font-size: 0.9375rem; font-weight: 550; line-height: 1.5; color: var(--ui-text-highlighted); }
-.req { margin-left: 0.4rem; font-size: 0.75rem; font-weight: 400; color: var(--ui-text-muted); }
+/* 必填一律紅字加紅色星號；設定視窗裡有 required 的輸入框自動加上 */
+.req, .f:has(> :is(input, select, textarea):required:not(:disabled)) > span::after { margin-left: 0.4rem; font-size: 0.8125rem; font-weight: 500; white-space: nowrap; color: var(--ui-error); }
+.f:has(> :is(input, select, textarea):required:not(:disabled)) > span::after { content: "* 必填"; }
 .picks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .pick { position: relative; display: inline-flex; align-items: center; gap: 0.55rem; min-height: 2.75rem; padding: 0 0.95rem; border: 1px solid var(--ui-border-accented); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); cursor: pointer; transition: border-color var(--duration-micro) ease, transform var(--duration-spring) var(--ease-spring); }
 .pick:active { transform: scale(0.97); }

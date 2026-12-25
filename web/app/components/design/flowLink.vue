@@ -16,6 +16,7 @@
           <button v-if="own" type="button" class="btn-ink btn-ink--sm" :disabled="busy" @click="edit">編輯流程</button>
           <button v-if="designer.flow" type="button" :class="own ? 'tool' : 'btn-ink btn-ink--sm'" :disabled="busy" @click="copy">{{ own ? "複製成另一張" : "複製一份來改" }}</button>
           <button type="button" class="tool" :disabled="busy" @click="blank">畫新的流程</button>
+          <label class="tool cursor-pointer" :class="{ 'opacity-50': busy }">匯入 BPMN<input type="file" accept=".bpmn,.xml" class="sr-only" :disabled="busy" @change="bpmn"></label>
         </div>
         <p v-if="designer.flow && !own" class="note mt-2">這張是{{ designer.flow.versionId < 0 ? "內建" : "主站" }}的流程，不能直接改。複製一份之後就能加關卡、改條件，原本的不受影響。</p>
         <p v-if="newer" class="note mt-2">這張流程已經改到{{ newer }}，這份表單還是{{ designer.flow!.flowVersion }}。按「重新讀取流程圖」才會套用。</p>
@@ -81,7 +82,7 @@
 
 <script setup lang="ts">
 import type { ConditionField, FlowDraft, FlowField, FlowList, FlowSnapshot, FormComponent, Role, StageMode } from "~/types/bpm";
-import { newFlow } from "~/utils/flow";
+import { arrange, newFlow } from "~/utils/flow";
 const emit = defineEmits<{ edit: [id: string]; go: [issue: import("~/types/bpm").Issue] }>();
 const designer = inject(designerKey)!;
 const session = useSession();
@@ -128,7 +129,7 @@ async function choose(id: number, refresh = false, done = "流程圖是最新的
 }
 
 // ── 編輯流程 ──
-const editing = ref<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings } | null>(null);
+const editing = ref<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings; notes?: string[] } | null>(null);
 const own = computed(() => (designer.flow?.versionId ?? 0) < -1000);
 const newer = computed(() => {
   const latest = flows.value?.items.flatMap((f) => f.flowVersionList).find((v) => v.versionId === designer.flow?.versionId)?.flowVersion;
@@ -143,6 +144,22 @@ const open = (flow: FlowDraft, versionId: number | null, stages: StageSettings, 
 const draftOf = (f: FlowSnapshot, name = f.flowName ?? "流程"): FlowDraft => ({ name, nodes: f.nodes, edges: f.edges });
 const blank = () => { const f = newFlow(); open(f, null, { [f.nodes[1]!.id]: { mode: "manual", roleId: "@manager" } }); };
 const copy = () => open(draftOf(designer.flow!, `${(designer.flow!.flowName ?? "流程").slice(0, 94)}（自訂）`), null, designer.draft.binding.stages);
+/** 別的軟體畫的流程：後端轉成草稿，在編輯器裡確認過才會存。 */
+async function bpmn(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  busy.value = true;
+  problem.value = "";
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const r = await session.api<{ flow: FlowDraft; stages: StageSettings; notes: string[] }>("/flows/bpmn", { method: "POST", body });
+    arrange(r.flow);
+    editing.value = { flow: r.flow, versionId: null, stages: r.stages, notes: r.notes };
+  } catch (x) { problem.value = (x as Error).message; } finally { busy.value = false; }
+}
 async function edit() {
   busy.value = true;
   try { const f = await session.api<FlowSnapshot>(`/flows/own/${designer.flow!.versionId}`); open(draftOf(f), f.versionId, designer.draft.binding.stages, f.revision); } // 從最新的改起

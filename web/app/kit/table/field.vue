@@ -2,7 +2,7 @@
   <div class="wrap">
     <div class="scroll">
       <table>
-        <thead><tr><th v-for="col in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.label }}<span v-if="col.required" class="note"> 必填</span></th><th class="act"><span class="sr-only">操作</span></th></tr></thead>
+        <thead><tr><th v-for="col in c.columns" :key="col.key" :class="{ num: isNumber(col.type) }">{{ col.label }}<span v-if="col.required" class="req">* 必填</span></th><th class="act"><span class="sr-only">操作</span></th></tr></thead>
         <tbody>
           <tr v-for="(r, i) in model" :key="i">
             <td v-for="col in c.columns" :key="col.key" :data-label="col.label">

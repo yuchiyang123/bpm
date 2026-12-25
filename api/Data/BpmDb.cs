@@ -4,8 +4,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Bpm.Api.Data;
 
-public sealed class BpmDb(DbContextOptions<BpmDb> options) : DbContext(options)
+public sealed class BpmDb : DbContext
 {
+    // 只寫一列也開交易，才會進 WriteQueue 排隊
+    public BpmDb(DbContextOptions<BpmDb> options) : base(options) => Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
+
     public DbSet<Form> Forms => Set<Form>();
     public DbSet<FormVersion> FormVersions => Set<FormVersion>();
     public DbSet<Case> Cases => Set<Case>();
@@ -43,6 +46,12 @@ public sealed class BpmDb(DbContextOptions<BpmDb> options) : DbContext(options)
         b.Entity<Case>().HasOne(c => c.FormVersion).WithMany().OnDelete(DeleteBehavior.Restrict);
         b.Entity<CaseNode>().HasIndex(n => new { n.CaseId, n.NodeId }).IsUnique();
         b.Entity<CaseNode>().HasIndex(n => new { n.State, n.RoleId });
+        // 案件清單：找出經手過的案件
+        b.Entity<CaseNode>().HasIndex(n => new { n.RoleId, n.CaseId });
+        b.Entity<CaseNode>().HasIndex(n => new { n.AssigneeId, n.CaseId });
+        b.Entity<CaseNode>().HasIndex(n => new { n.CompletedById, n.CaseId });
+        b.Entity<Case>().HasIndex(c => new { c.FormId, c.Status, c.ApplicantId });
+        b.Entity<LeaveRecord>().HasIndex(r => r.CancelCaseId);
         b.Entity<CaseEvent>().HasIndex(e => e.CaseId);
         b.Entity<FormVersion>().HasIndex(v => new { v.FormId, v.Number }).IsUnique();
         b.Entity<StoredFile>().HasIndex(f => f.CaseId);

@@ -33,7 +33,7 @@ public static class CaseEndpoints
         g.MapGet("/", async (string? q, string? status, bool? mine, int? form, string? category, int? page, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
             const int size = 20;
-            var query = (await Access.LoadAsync(db, me, clock, ct)).Visible(db.Cases.AsNoTracking());
+            var query = (await Access.LoadAsync(db, me, clock, ct)).VisibleList(db);
             if (mine == true) query = query.Where(c => c.ApplicantId == me.Id);
             if (q?.Trim() is { Length: > 0 } text)
             {
@@ -42,14 +42,18 @@ public static class CaseEndpoints
                 var id = int.TryParse(digits, out var n) ? n : -1;
                 query = query.Where(c => c.Id == id || EF.Functions.Like(c.Title, like, "\\") || EF.Functions.Like(c.ApplicantName, like, "\\") || EF.Functions.Like(c.FormVersion.Name, like, "\\"));
             }
-            // 篩選清單照其他條件算件數，但不受自己影響，才能直接換另一種單
-            var forms = await query.GroupBy(c => c.FormId).Select(x => new { x.Key, Count = x.Count() })
-                .Join(db.Forms, x => x.Key, f => f.Id, (x, f) => new CaseForm(f.Id, f.Name, f.Category, f.Category, x.Count)).ToListAsync(ct);
+            // 件數一次算好：表單清單照其他條件算、不受自己影響，才能直接換另一種單；狀態的件數再套上表單和分類
+            var tally = await query.GroupBy(c => new { c.FormId, c.Status }).Select(x => new { x.Key.FormId, x.Key.Status, Count = x.Count() }).ToListAsync(ct);
+            var ids = tally.Select(x => x.FormId).Distinct().ToList();
+            var names = await db.Forms.AsNoTracking().Where(f => ids.Contains(f.Id)).Select(f => new { f.Id, f.Name, f.Category }).ToListAsync(ct);
+            var forms = names.Select(f => new CaseForm(f.Id, f.Name, f.Category, f.Category, tally.Where(x => x.FormId == f.Id).Sum(x => x.Count))).ToList();
+            var chosen = names.Where(f => (form is null || f.Id == form) && (category is null || f.Category == category)).Select(f => f.Id).ToHashSet();
+            var counts = tally.Where(x => chosen.Contains(x.FormId)).GroupBy(x => x.Status).Select(x => new { x.Key, Count = x.Sum(y => y.Count) }).ToList();
             if (form is not null) query = query.Where(c => c.FormId == form);
             if (category is not null) query = query.Where(c => db.Forms.Any(f => f.Id == c.FormId && f.Category == category));
-            var counts = await query.GroupBy(c => c.Status).Select(x => new { x.Key, Count = x.Count() }).ToListAsync(ct);
-            if (Enum.TryParse<CaseStatus>(status, ignoreCase: true, out var s)) query = query.Where(c => c.Status == s);
-            var total = await query.CountAsync(ct);
+            var filtered = Enum.TryParse<CaseStatus>(status, ignoreCase: true, out var s);
+            if (filtered) query = query.Where(c => c.Status == s);
+            var total = counts.Where(c => !filtered || c.Key == s).Sum(c => c.Count);
             var index = Math.Clamp(page ?? 1, 1, 100_000);
             var items = await query.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id).Skip((index - 1) * size).Take(size)
                 .Select(c => new
@@ -65,7 +69,7 @@ public static class CaseEndpoints
 
         app.MapGet("/api/todos", async (BpmDb db, ICurrentUser me, RoleDirectory roles, TimeProvider clock, CancellationToken ct) =>
         {
-            var list = await (await Access.LoadAsync(db, me, clock, ct)).Mine(db.CaseNodes.AsNoTracking())
+            var list = await (await Access.LoadAsync(db, me, clock, ct)).Mine(db)
                 .Where(n => n.State == NodeState.Waiting && (n.Case.Status == CaseStatus.Running || n.Case.Status == CaseStatus.Stuck))
                 .OrderBy(n => n.ArrivedAt).Take(200)
                 .Select(n => new { n.CaseId, n.Case.Title, FormName = n.Case.FormVersion.Name, n.Case.ApplicantName, n.NodeId, n.Name, n.RoleId, n.AssigneeId, n.AssigneeName, n.ArrivedAt })
@@ -99,7 +103,7 @@ public static class CaseEndpoints
             return new CaseDetail(c.Id, No(c.Id), L.T(c.Title), c.FormId, L.T(v.Name), v.Number, c.ApplicantName, mine, c.Status, L.T(c.Outcome), c.CreatedAt, c.SubmittedAt, c.FinishedAt,
                 Translate.Data(schema, hide.Data(data)), Translate.Form(shown), Translate.Flow(flow.Flow),
                 binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => roles.NameOf(s.Value.RoleId)),
-                [.. c.Nodes.OrderBy(n => n.Order).Select(n =>
+                [.. c.Nodes.Where(n => n.State != NodeState.Past).OrderBy(n => n.Order).Select(n =>
                 {
                     var myRole = active && access.CanHandle(c.ApplicantId, n);
                     return new CaseNodeView(n.NodeId, L.T(n.Name), n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : roles.NameOf(n.RoleId)), n.AssigneeId, flow.Reason(n.NodeId, n.Reason), n.ArrivedAt, n.CompletedAt, L.Show(n.CompletedBy),

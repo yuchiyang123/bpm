@@ -254,6 +254,8 @@ namespace Bpm.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CancelCaseId");
+
                     b.HasIndex("CaseId")
                         .IsUnique();
 
@@ -430,6 +432,8 @@ namespace Bpm.Api.Data.Migrations
 
                     b.HasIndex("ApplicantId", "Status");
 
+                    b.HasIndex("FormId", "Status", "ApplicantId");
+
                     b.ToTable("Cases");
                 });
 
@@ -540,8 +544,14 @@ namespace Bpm.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssigneeId", "CaseId");
+
                     b.HasIndex("CaseId", "NodeId")
                         .IsUnique();
+
+                    b.HasIndex("CompletedById", "CaseId");
+
+                    b.HasIndex("RoleId", "CaseId");
 
                     b.HasIndex("State", "AssigneeId");
 

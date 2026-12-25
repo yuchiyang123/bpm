@@ -21,9 +21,13 @@ Directory.CreateDirectory(storage.Root);
 builder.Services.AddSingleton(storage);
 var maxBody = (storage.MaxFileMb + 1) * 1024L * 1024;
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = maxBody);
+builder.WebHost.UseSockets(o => o.Backlog = 4096); // 早上九點一起打開時，連線先排隊，不要直接拒絕
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = maxBody);
 
-builder.Services.AddDbContext<BpmDb>(o => o.UseSqlite($"Data Source={Path.Combine(storage.Root, "bpm.db")}"));
+builder.Services.AddSingleton<WriteQueue>();
+builder.Services.AddSingleton(s => new Connections(Path.Combine(storage.Root, "bpm.db"), s.GetRequiredService<WriteQueue>()));
+builder.Services.AddScoped<Connections.Lease>();
+builder.Services.AddDbContext<BpmDb>((s, o) => o.UseSqlite(s.GetRequiredService<Connections.Lease>().Connection).AddInterceptors(s.GetRequiredService<WriteQueue>()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RoleDirectory>();
 builder.Services.AddSingleton<Features>();
@@ -53,6 +57,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<BpmDb>();
     await db.Database.MigrateAsync();
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    await db.Database.ExecuteSqlRawAsync("PRAGMA optimize=0x10002;"); // 更新資料分布的統計，SQLite 才挑得到對的索引
     var demo = config.GetValue("Seed:Demo", false);
     await CompanySeed.EnsureAsync(db, demo, TimeProvider.System);
     if (demo) await DemoForm.EnsureAsync(db, scope.ServiceProvider.GetRequiredService<RoleDirectory>(), scope.ServiceProvider.GetRequiredService<Features>());

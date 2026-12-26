@@ -165,6 +165,81 @@ public class PermissionTests(ApiFactory app) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await app.As("legal").GetAsync($"/api/cases/{id}")).StatusCode);
     }
 
+    /// <summary>查得到的管道要一致：清單、搜尋、件數、單據分類、內容、流程圖和附件。</summary>
+    private async Task<bool> Finds(string user, int form, int id)
+    {
+        var c = app.As(user);
+        var opened = (await c.GetAsync($"/api/cases/{id}")).StatusCode;
+        Assert.Contains(opened, new[] { HttpStatusCode.OK, HttpStatusCode.NotFound });
+        var seen = opened == HttpStatusCode.OK;
+        foreach (var url in new[] { $"/api/cases?form={form}", $"/api/cases?q=BPM-{id:00000}" })
+        {
+            var page = (await c.GetFromJsonAsync<JsonObject>(url))!;
+            Assert.Equal(seen, page["items"]!.AsArray().Any(x => x!["id"]!.GetValue<int>() == id));
+            Assert.Equal(seen, page["total"]!.GetValue<int>() > 0);
+            Assert.Equal(seen, page["forms"]!.AsArray().Any(x => x!["id"]!.GetValue<int>() == form));
+        }
+        return seen;
+    }
+    private static object Group(string[]? roles = null, string[]? departments = null) => new { roles = roles ?? [], departments = departments ?? [], people = Array.Empty<object>() };
+
+    [Fact]
+    public async Task Lookup_can_be_limited_to_the_same_department()
+    {
+        // 申請人在業務部；江宜庭也是，簡立群在採購部
+        var (form, _) = await Form(new { watchDepartment = Group(departments: ["業務部", "採購部"]) });
+        var id = await Submit(form);
+        Assert.True(await Finds("intake", form, id));
+        Assert.False(await Finds("procurement", form, id));
+        Assert.False(await Finds("legal", form, id));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Complete(id, "boss", "intake", new { })).StatusCode);
+        // 草稿誰都不能查
+        var draft = (await Ok(await app.As("applicant").PostAsJsonAsync("/api/cases", new { formId = form, values = new { 事由 = "先存" }, submit = false })))["id"]!.GetValue<int>();
+        Assert.Equal(HttpStatusCode.NotFound, (await app.As("intake").GetAsync($"/api/cases/{draft}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Managers_can_look_up_everyone_below_them_when_the_form_allows_it()
+    {
+        var (form, _) = await Form(new { watchTeam = true });
+        var id = await Submit(form);
+        Assert.True(await Finds("director", form, id)); // 主管的主管
+        Assert.True(await Finds("ceo", form, id));
+        Assert.False(await Finds("cfo", form, id));
+        Assert.False(await Finds("intake", form, id)); // 同事
+        var (plain, _) = await Form();
+        Assert.False(await Finds("director", plain, await Submit(plain)));
+    }
+
+    [Fact]
+    public async Task Handlers_lose_sight_of_the_case_after_their_part_when_the_form_says_so()
+    {
+        var (form, _) = await Form(new { handlersOnlyWhileWaiting = true });
+        var id = await Submit(form);
+        Assert.True(await Finds("manager", form, id));
+        await Ok(await app.As("manager").PostAsJsonAsync($"/api/cases/{id}/nodes/boss/signers", new { people = new[] { "A012" }, reason = "看一下" }));
+        Assert.True(await Finds("legal", form, id));
+        var signer = (await app.As("legal").GetFromJsonAsync<JsonObject>($"/api/cases/{id}"))!["nodes"]!.AsArray().SelectMany(n => n!["signers"]!.AsArray()).Single()!["id"]!;
+        await Ok(await app.As("legal").PostAsJsonAsync($"/api/cases/{id}/signers/{signer}/answer", new { agree = true }));
+        Assert.False(await Finds("legal", form, id));
+        var file = await Upload("manager");
+        await Ok(await Complete(id, "boss", "manager", new { 內部評語 = "x", 風險分數 = 1, 給申請人的話 = "好", 內部附件 = new[] { new { id = file } } }));
+        Assert.False(await Finds("manager", form, id));
+        Assert.True(await Finds("applicant", form, id));
+        Assert.True(await Finds("designer", form, id));
+
+        // 沒有設的表單，經手過的人還是查得到
+        var (plain, _) = await Form();
+        var other = await Submit(plain);
+        await Ok(await Complete(other, "boss", "manager", new { 風險分數 = 1 }));
+        Assert.True(await Finds("manager", plain, other));
+
+        // 撤回之後就不算輪到他了
+        var gone = await Submit(form);
+        await Ok(await app.As("applicant").PostAsync($"/api/cases/{gone}/withdraw", null));
+        Assert.Equal(HttpStatusCode.NotFound, (await app.As("manager").GetAsync($"/api/cases/{gone}")).StatusCode);
+    }
+
     [Fact]
     public async Task Checker_points_out_settings_that_leak()
     {

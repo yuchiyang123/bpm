@@ -377,10 +377,8 @@
  "所有人": "Everyone",
  "沒有人可以申請": "nobody can apply",
  "其他人的申請清單裡不會出現這張表單，用網址也打不開。已經送出的案件不受影響。": "Others won’t see this form in their list and can’t open it by URL. Submitted cases are not affected.",
- "誰可以看所有案件": "Who can view all cases",
  "不另外開放": "Nobody extra",
  "沒有另外開放給誰": "nobody extra can view",
- "申請人、經手的人和流程管理員本來就看得到案件。這裡加的人只能看，不能簽。": "Applicants, people who handled the case and flow admins can already see it. People added here can view but not approve.",
  "這兩項改了馬上生效，不用重新發布。只想藏某幾個欄位，請選那個元件，設定「誰看得到內容」。": "Both settings take effect right away without republishing. To hide only some fields, select the component and set “Who can see the content”.",
  "選一個元件就能改它的設定。": "Select a component to change its settings.",
  "選上一個、下一個": "Select previous / next",
@@ -891,5 +889,11 @@
   "最近登入": "Last sign-in",
   "還沒登入過": "Never signed in",
   "沒有填": "Not provided",
-  "歷程記錄": "History"
+  "歷程記錄": "History",
+  "誰可以查詢案件": "Who can look up cases",
+  "申請人、經手的人和流程管理員本來就查得到。這裡加的人只能看，不能簽。": "Applicants, people who handled the case and flow admins can already find it. People added here can view but not approve.",
+  "可以查全部的案件": "Can look up every case",
+  "只能查自己部門的案件": "Can look up their own department's cases only",
+  "主管可以查部屬的案件": "Managers can look up their team's cases",
+  "經手的人處理完就不能再查": "Handlers can't look it up once they are done"
 }

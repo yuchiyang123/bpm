@@ -16,10 +16,13 @@
       <DesignAudience v-model="designer.draft.access.apply" :label="tr('誰可以申請')" :none="tr('所有人')" :empty="tr('沒有人可以申請')" />
       <p v-if="designer.draft.access.apply" class="note">{{ tr("其他人的申請清單裡不會出現這張表單，用網址也打不開。已經送出的案件不受影響。") }}</p>
     </details>
-    <details class="more" :open="!!designer.draft.access.watch">
-      <summary>{{ tr("誰可以看所有案件") }}</summary>
-      <DesignAudience v-model="designer.draft.access.watch" :label="tr('誰可以看所有案件')" :none="tr('不另外開放')" :empty="tr('沒有另外開放給誰')" />
-      <p class="note">{{ tr("申請人、經手的人和流程管理員本來就看得到案件。這裡加的人只能看，不能簽。") }}</p>
+    <details class="more" open>
+      <summary>{{ tr("誰可以查詢案件") }}</summary>
+      <p class="note">{{ tr("申請人、經手的人和流程管理員本來就查得到。這裡加的人只能看，不能簽。") }}</p>
+      <div class="f"><span>{{ tr("可以查全部的案件") }}</span><DesignAudience v-model="designer.draft.access.watch" :label="tr('可以查全部的案件')" :none="tr('不另外開放')" :empty="tr('沒有另外開放給誰')" /></div>
+      <div class="f"><span>{{ tr("只能查自己部門的案件") }}</span><DesignAudience v-model="designer.draft.access.watchDepartment" :label="tr('只能查自己部門的案件')" :none="tr('不另外開放')" :empty="tr('沒有另外開放給誰')" /></div>
+      <label class="ck"><input v-model="designer.draft.access.watchTeam" type="checkbox">{{ tr("主管可以查部屬的案件") }}</label>
+      <label class="ck"><input v-model="designer.draft.access.handlersOnlyWhileWaiting" type="checkbox">{{ tr("經手的人處理完就不能再查") }}</label>
     </details>
     <p class="note mt-4">{{ tr("這兩項改了馬上生效，不用重新發布。只想藏某幾個欄位，請選那個元件，設定「誰看得到內容」。") }}</p>
     <p class="note mt-6">{{ tr("選一個元件就能改它的設定。") }}</p>

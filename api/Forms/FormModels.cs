@@ -72,6 +72,12 @@ public sealed class FormAccess
     public Audience? Apply { get; set; }
     /// <summary>除了申請人和經手的人，還有誰可以看這張表單的所有案件；null 是沒有。</summary>
     public Audience? Watch { get; set; }
+    /// <summary>誰可以查自己部門的人申請的案件；null 是沒有。</summary>
+    public Audience? WatchDepartment { get; set; }
+    /// <summary>主管可以查部屬申請的案件，包含部屬的部屬。</summary>
+    public bool WatchTeam { get; set; }
+    /// <summary>經手的人只有在輪到他的時候看得到，處理完就查不到了。</summary>
+    public bool HandlersOnlyWhileWaiting { get; set; }
 
     public bool CanApply(ICurrentUser me, Employee? self) => Apply?.Includes(me, self) ?? true;
 }

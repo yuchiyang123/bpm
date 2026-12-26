@@ -88,6 +88,7 @@ const route = useRoute();
 const c = ref<CaseDetail | null>(null);
 const problem = ref("");
 const busy = ref(false);
+const gone = ref(false);
 const TABS = [{ id: "content", name: tr("內容") }, { id: "flow", name: tr("流程圖") }];
 const tab = ref(TABS.some((t) => t.id === route.query.tab) ? String(route.query.tab) : "content");
 watch(tab, (t) => window.history.replaceState(window.history.state, "", `${route.path}?tab=${t}`));
@@ -142,14 +143,20 @@ async function load() {
     for (const n of next.nodes) if (n.canHandle) drafts[n.nodeId] ??= stageValues(n.nodeId);
     session.refreshTodos();
     problem.value = "";
-  } catch (e) { problem.value = (e as Error).message; }
+  } catch (e) { problem.value = (e as Error).message; gone.value = e instanceof ApiError && e.status === 404; }
 }
 async function act(url: string, done: string, body?: unknown, method: "POST" | "DELETE" = "POST") {
   if (busy.value) return false;
   busy.value = true;
+  let failed = false;
   try { await session.api(url, { method, body }); notice.ok(done); return true; }
-  catch (e) { notice.fail(e); if (e instanceof ApiError && e.errors) return e.errors; return false; }
-  finally { busy.value = false; await load(); }
+  catch (e) { failed = true; notice.fail(e); if (e instanceof ApiError && e.errors) return e.errors; return false; }
+  finally {
+    busy.value = false;
+    await load();
+    // 有的表單處理完就不能再看，回到工作台，不要停在「找不到」
+    if (problem.value && gone.value && !failed) await navigateTo("/");
+  }
 }
 async function complete(n: CaseNode) {
   const r = await act(`/cases/${c.value!.id}/nodes/${n.nodeId}/complete`, tr("「{0}」完成了", n.name), { values: drafts[n.nodeId] });

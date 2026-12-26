@@ -45,7 +45,7 @@ export type FormComponent = {
 /** 一群人；全部空的就是沒有人。 */
 export type Audience = { roles: string[]; departments: string[]; people: { id: string; name: string }[] };
 /** apply 是空的代表所有人都能申請；watch 是空的代表沒有另外開放。 */
-export type FormAccess = { apply?: Audience | null; watch?: Audience | null };
+export type FormAccess = { apply?: Audience | null; watch?: Audience | null; watchDepartment?: Audience | null; watchTeam?: boolean; handlersOnlyWhileWaiting?: boolean };
 export type FormSchema = { titleKey?: string | null; components: FormComponent[] };
 export type FormValues = Record<string, unknown>;
 export type FileValue = { id: string; name: string; size: number };

@@ -377,10 +377,8 @@
  "所有人": "Tất cả mọi người",
  "沒有人可以申請": "Không ai được nộp đơn",
  "其他人的申請清單裡不會出現這張表單，用網址也打不開。已經送出的案件不受影響。": "Biểu mẫu này sẽ không xuất hiện trong danh sách của những người khác, kể cả mở bằng đường dẫn cũng không được. Hồ sơ đã nộp không bị ảnh hưởng.",
- "誰可以看所有案件": "Ai được xem tất cả hồ sơ",
  "不另外開放": "Không mở thêm quyền",
  "沒有另外開放給誰": "Chưa mở thêm quyền cho ai",
- "申請人、經手的人和流程管理員本來就看得到案件。這裡加的人只能看，不能簽。": "Người nộp đơn, người đã xử lý và quản trị quy trình vốn đã xem được hồ sơ. Người được thêm ở đây chỉ được xem, không được duyệt.",
  "這兩項改了馬上生效，不用重新發布。只想藏某幾個欄位，請選那個元件，設定「誰看得到內容」。": "Hai mục này có hiệu lực ngay khi thay đổi, không cần phát hành lại. Nếu chỉ muốn ẩn một vài trường, hãy chọn thành phần đó và thiết lập “Ai xem được nội dung”.",
  "選一個元件就能改它的設定。": "Chọn một thành phần để thay đổi thiết lập.",
  "選上一個、下一個": "Chọn mục trước, mục sau",
@@ -891,5 +889,11 @@
   "最近登入": "Đăng nhập gần nhất",
   "還沒登入過": "Chưa đăng nhập",
   "沒有填": "Chưa điền",
-  "歷程記錄": "Lịch sử"
+  "歷程記錄": "Lịch sử",
+  "誰可以查詢案件": "Ai có thể tra cứu hồ sơ",
+  "申請人、經手的人和流程管理員本來就查得到。這裡加的人只能看，不能簽。": "Người đề nghị, người đã xử lý và quản trị quy trình vốn đã tra cứu được. Người thêm ở đây chỉ xem, không duyệt được.",
+  "可以查全部的案件": "Tra cứu được mọi hồ sơ",
+  "只能查自己部門的案件": "Chỉ tra cứu được hồ sơ của phòng ban mình",
+  "主管可以查部屬的案件": "Quản lý tra cứu được hồ sơ của cấp dưới",
+  "經手的人處理完就不能再查": "Người xử lý không tra cứu được nữa sau khi xong"
 }

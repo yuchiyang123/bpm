@@ -266,7 +266,7 @@ public static class FormEndpoints
 
     private static FormAccess Guard(FormAccess a)
     {
-        foreach (var x in new[] { a.Apply, a.Watch }.OfType<Audience>())
+        foreach (var x in new[] { a.Apply, a.Watch, a.WatchDepartment }.OfType<Audience>())
             if (x.Roles is null || x.Departments is null || x.People is null || x.Roles.Count + x.Departments.Count + x.People.Count > 500 || x.People.Any(p => p is null || string.IsNullOrEmpty(p.Id)))
                 throw AppException.Invalid(L.T("表單權限的內容不對。"));
         return a;

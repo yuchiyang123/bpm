@@ -1,6 +1,6 @@
 <template>
   <div class="container-site page">
-    <h1 class="t-h1">{{ tr("案件") }}<template v-if="lang !== 'en'"> <span class="t-em">Cases</span></template></h1>
+    <h1 class="t-h1">{{ tr("案件") }}</h1>
     <div class="bar">
       <input v-model="q" type="search" class="input bar-search" :placeholder="tr('找標題、編號、申請人或表單')" :aria-label="tr('搜尋案件')">
       <select v-if="data?.forms.length || kind" v-model="kind" class="input bar-kind" :aria-label="tr('單據分類')">
@@ -15,7 +15,7 @@
       </div>
       <label class="bar-mine"><input v-model="mine" type="checkbox"> {{ tr("只看我申請的") }}</label>
     </div>
-    <p v-if="data && !data.items.length" class="note mt-8">{{ q || status || mine || kind ? tr("沒有符合的案件。") : tr("還沒有案件。") }}</p>
+    <p v-if="data && !data.items.length" class="note mt-5">{{ q || status || mine || kind ? tr("沒有符合的案件。") : tr("還沒有案件。") }}</p>
     <CaseRows v-else-if="data" :items="data.items" class="mt-6" :class="{ 'is-loading': loading }" />
     <div v-if="data && data.total > data.pageSize" class="pager">
       <button class="tool" :disabled="page <= 1" @click="page--">{{ tr("上一頁") }}</button>
@@ -68,7 +68,7 @@ onMounted(load);
 </script>
 
 <style scoped>
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.25rem; margin-top: 2.5rem; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.25rem; margin-top: 1.25rem; }
 .bar-search { flex: 1 1 18rem; max-width: 28rem; }
 .bar-kind { width: auto; max-width: 100%; }
 .bar-mine { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }

@@ -1,7 +1,7 @@
 <template>
-  <header class="head" :class="{ 'head--work': work }">
-    <NuxtLink to="/" class="head-name link-ink">{{ tr("表單流程") }}</NuxtLink>
-    <ShellDock v-if="inline" inline class="head-dock" />
+  <header class="head">
+    <NuxtLink to="/" class="head-name">{{ tr("表單流程") }}</NuxtLink>
+    <ShellNav v-if="session.me?.isAuthenticated" class="head-nav" />
     <div class="head-tools">
       <ShellIdentity v-if="session.me?.devSwitch" />
       <span v-else-if="session.me?.isAuthenticated">{{ session.me.name }}</span>
@@ -12,14 +12,17 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ work?: boolean; inline?: boolean }>();
 const session = useSession();
 </script>
 
 <style scoped>
-.head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: var(--shell-header-h); padding-inline: var(--gutter); }
-.head--work { border-bottom: 1px solid var(--ui-border); }
-.head-name { flex: none; font-weight: 650; color: var(--ui-text-highlighted); }
-.head-tools { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
-@media (max-width: 720px) { .head-dock { display: none; } }
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 1.5rem; height: var(--shell-header-h); padding-inline: var(--gutter); border-bottom: 1px solid var(--ui-border); }
+.head-name { font-weight: 650; color: var(--ui-text-highlighted); }
+.head-tools { grid-column: 3; display: flex; align-items: center; }
+/* 手機：導覽放到第二行 */
+@media (max-width: 720px) {
+  .head { grid-template: 3.25rem 2.75rem / minmax(0, 1fr) auto; gap: 0; }
+  .head-tools { grid-column: 2; }
+  .head-nav { grid-area: 2 / 1 / 3 / 3; margin-inline: -0.75rem; }
+}
 </style>

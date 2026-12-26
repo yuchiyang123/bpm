@@ -48,7 +48,7 @@ async function add(picked?: FileList | null) {
 </script>
 
 <style scoped>
-.drop { position: relative; display: flex; flex-direction: column; gap: 0.1rem; padding: 0.9rem 1rem; border: 1px dashed var(--ui-border-accented); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); cursor: pointer; transition: border-color var(--duration-micro) ease, transform var(--duration-spring) var(--ease-spring); }
+.drop { position: relative; display: flex; flex-direction: column; gap: 0.1rem; padding: 0.9rem 1rem; border: 1px dashed var(--ui-border-accented); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); cursor: pointer; }
 .drop:has(:focus-visible), .drop.is-over { border: 1px solid var(--ui-text-highlighted); }
 .drop.is-over { transform: scale(1.01); }
 .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

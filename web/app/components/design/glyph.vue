@@ -13,5 +13,5 @@ defineProps<{ type: ComponentType }>();
 <style scoped>
 .glyph { width: 3rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .glyph :deep(.fill) { fill: currentColor; stroke: none; }
-.glyph :deep(.hot) { stroke-width: 1.8; transition: stroke var(--duration-hover) ease; }
+.glyph :deep(.hot) { stroke-width: 1.8; }
 </style>

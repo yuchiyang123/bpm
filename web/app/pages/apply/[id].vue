@@ -3,7 +3,7 @@
     <div v-if="form" class="sheet">
       <h1 class="t-h1">{{ form.name }}</h1>
       <p class="t-lead mt-3">{{ form.description }}</p>
-      <FormRenderer :schema="form.schema" :values="values" :server-errors="serverErrors" :calc="draftId ? { caseId: draftId } : { formId: form.formId }" class="mt-10" @submit="save(true)" @draft="save(false)" @reset="reset">
+      <FormRenderer :schema="form.schema" :values="values" :server-errors="serverErrors" :calc="draftId ? { caseId: draftId } : { formId: form.formId }" class="mt-7" @submit="save(true)" @draft="save(false)" @reset="reset">
         <template #default="{ submit, hasSubmit }">
           <div class="mt-8 flex flex-wrap gap-2">
             <button v-if="!hasSubmit" type="button" class="btn-ink" :disabled="busy" @click="submit">{{ tr("送出申請") }}</button>

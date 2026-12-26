@@ -248,9 +248,9 @@ onMounted(async () => {
 .f > span { font-size: 0.875rem; color: var(--ui-text-toned); }
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
 .lines { margin-top: 1rem; border-top: 1px solid var(--ui-border); }
-.lines li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr); align-items: center; gap: 0.4rem 1rem; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--ui-border); transition: background-color var(--duration-micro) ease; }
+.lines li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr); align-items: center; gap: 0.4rem 1rem; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--ui-border); }
 .lines li.is-lit { background: var(--ui-bg-elevated); }
-.lines li.is-bad .row-title { color: var(--ui-primary); }
+.lines li.is-bad .row-title { color: var(--ui-error); }
 .lines li:has(.seg) { grid-template-columns: minmax(0, 1fr) auto minmax(7rem, 11.5rem); }
 .owner { font-size: 0.875rem; }
 .owner .link-ink { cursor: pointer; text-align: left; }

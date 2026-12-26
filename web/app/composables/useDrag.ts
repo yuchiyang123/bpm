@@ -10,7 +10,7 @@ type Line = { x: number; y: number; w: number; h: number };
  */
 export function createDrag(designer: Designer) {
   const state = reactive({
-    active: false, label: "", x: 0, y: 0, tilt: 0, id: null as string | null,
+    active: false, label: "", x: 0, y: 0, id: null as string | null,
     target: null as DropTarget | null, line: null as Line | null, box: null as Line | null,
   });
   let stop: (() => void) | null = null;
@@ -23,7 +23,7 @@ export function createDrag(designer: Designer) {
     let frame = 0;
 
     const activate = () => {
-      Object.assign(state, { active: true, label, x: start.x, y: start.y, tilt: 0, id: "id" in payload ? payload.id : null });
+      Object.assign(state, { active: true, label, x: start.x, y: start.y, id: "id" in payload ? payload.id : null });
       document.documentElement.classList.add("is-dragging");
       autoscroll();
     };
@@ -35,7 +35,6 @@ export function createDrag(designer: Designer) {
         if (far < 5) return;
         activate();
       }
-      state.tilt = Math.max(-8, Math.min(8, state.tilt * 0.7 + (ev.clientX - state.x) * 0.5));
       state.x = ev.clientX;
       state.y = ev.clientY;
       aim();

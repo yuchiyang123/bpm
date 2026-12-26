@@ -46,10 +46,10 @@ const pick = async (u: DevUser) => {
 </script>
 
 <style scoped>
-.who { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: var(--radius-pill); font-size: 0.875rem; cursor: pointer; white-space: nowrap; transition: background-color var(--duration-hover) ease; }
+.who { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 999px; font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
 .who-name { font-weight: 600; color: var(--ui-text-highlighted); }
 .who-title { color: var(--ui-text-muted); }
-.who-caret { width: 0.4rem; height: 0.4rem; border: solid var(--ui-text-muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--duration-spring) var(--ease-spring); }
+.who-caret { width: 0.4rem; height: 0.4rem; border: solid var(--ui-text-muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .who[data-state="open"] .who-caret { transform: translateY(1px) rotate(225deg); }
 .who-panel { width: 17rem; max-height: min(34rem, 75svh); overflow-y: auto; padding: 0.5rem; }
 .who-search { width: 100%; padding: 0 0.6rem 0.5rem; }

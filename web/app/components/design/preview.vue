@@ -32,5 +32,5 @@ const stages = computed(() => designer.flow?.nodes.filter((n) => inputsOf(design
 <style scoped>
 .pre { height: 100%; overflow-y: auto; padding: 1.25rem var(--gutter) 4rem; }
 .pre-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem 1.5rem; margin-bottom: 1.5rem; }
-.pre-sheet { margin-inline: auto; padding: clamp(1.1rem, 4vw, 2.5rem); border: 1px solid var(--ui-border); border-radius: var(--radius-card); background: var(--ui-bg); transition: max-width var(--duration-spring) var(--ease-spring); }
+.pre-sheet { margin-inline: auto; padding: clamp(1.1rem, 4vw, 2.5rem); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-bg); }
 </style>

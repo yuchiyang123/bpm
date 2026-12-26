@@ -78,35 +78,31 @@ defineExpose({ center, reset, fit });
 .map { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 20rem; overflow: hidden; background: var(--ui-bg); }
 .map .vue-flow { flex: 1; min-height: 0; }
 .map .vue-flow__background circle { fill: var(--ui-border); }
-.map .vue-flow__edge-path { stroke: var(--ui-border-accented); stroke-width: 1.5; transition: stroke var(--duration-hover) ease; }
+.map .vue-flow__edge-path { stroke: var(--ui-border-accented); stroke-width: 1.5; }
 .map .vue-flow__edge.is-taken .vue-flow__edge-path { stroke: var(--ui-text-highlighted); stroke-width: 2.25; }
 .map .vue-flow__edge-interaction { stroke-width: 18; cursor: pointer; }
 .map .vue-flow__handle { opacity: 0; pointer-events: none; }
-.map .node { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 10rem; min-height: 3.25rem; padding: 0.4rem 0.6rem; border: 1px solid var(--ui-border-accented); border-radius: 8px; background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); line-height: 1.35; cursor: pointer; transition: opacity var(--duration-hover) ease, transform var(--duration-spring) var(--ease-spring), background-color var(--duration-hover) ease; }
+.map .node { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 10rem; min-height: 3.25rem; padding: 0.4rem 0.6rem; border: 1px solid var(--ui-border-accented); border-radius: 8px; background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); line-height: 1.35; cursor: pointer; }
 .map .node-name { font-size: 0.9375rem; font-weight: 600; }
 .map .node-sub { font-size: 0.75rem; color: var(--ui-text-muted); }
-.map .node.is-edge { border-radius: var(--radius-pill); }
+.map .node.is-edge { border-radius: 999px; }
 .map .node.is-dim { opacity: 0.35; }
-.map .node.is-focus { transform: scale(1.06); border-color: var(--ui-primary); box-shadow: 0 0 0 2px var(--ui-primary); }
+.map .node.is-focus { border-color: var(--ui-primary); box-shadow: 0 0 0 2px var(--ui-primary); }
 .map.is-run .node.is-none { border-style: dashed; background: transparent; color: var(--ui-text-muted); }
-.map .node.is-done { background: var(--ui-text-highlighted); border-color: var(--ui-text-highlighted); color: var(--ui-bg); }
-.map .node.is-done .node-sub { color: inherit; opacity: 0.75; }
+.map .node.is-done { background: var(--ui-bg-accented); border-color: var(--ui-text-muted); }
 .map .node.is-waiting { border: 2px solid var(--ui-primary); }
 .map .node.is-joining { border: 2px dashed var(--ui-text-highlighted); }
-.map .node.is-stuck { background: var(--ui-primary); border-color: var(--ui-primary); color: #fff; }
-.dark .map .node.is-stuck { color: #0e0e0c; }
-.map .node.is-stuck .node-sub { color: inherit; }
+.map .node.is-stuck { border: 2px solid var(--ui-error); color: var(--ui-error); }
 .map-tools { position: absolute; top: 0.6rem; right: 0.6rem; display: flex; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); }
 .map .legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; padding: 0.5rem 0.75rem; border-top: 1px solid var(--ui-border); font-size: 0.75rem; color: var(--ui-text-muted); }
 .map .legend li { display: flex; align-items: center; gap: 0.4rem; }
 .map .legend li::before { content: ""; width: 0.9rem; height: 0.6rem; border: 1px solid var(--ui-border-accented); border-radius: 2px; background: var(--ui-bg-elevated); }
-.map .legend .is-done::before { background: var(--ui-text-highlighted); border-color: var(--ui-text-highlighted); }
+.map .legend .is-done::before { background: var(--ui-bg-accented); border-color: var(--ui-text-muted); }
 .map .legend .is-waiting::before { border: 2px solid var(--ui-primary); }
 .map .legend .is-joining::before { border: 1.5px dashed var(--ui-text-highlighted); }
-.map .legend .is-stuck::before { background: var(--ui-primary); border-color: var(--ui-primary); }
+.map .legend .is-stuck::before { border: 2px solid var(--ui-error); }
 .map .legend .is-none::before { border-style: dashed; background: none; }
 .map-caption { position: absolute; inset: auto 0.6rem 0.6rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); font-size: 0.875rem; line-height: 1.5; pointer-events: none; }
 .map.is-run .map-caption { bottom: 2.75rem; }
 @media (max-width: 640px) { .map.is-run .map-caption { bottom: 4rem; } }
-@media (prefers-reduced-motion: reduce) { .map .node { transition: none; } }
 </style>

@@ -24,12 +24,7 @@ const drag = inject(dragKey)!;
 .lib { padding: 1rem; }
 h3 { margin: 1.1rem 0 0.5rem; font-size: 0.8125rem; font-weight: 550; color: var(--ui-text-muted); }
 section:first-child h3 { margin-top: 0; }
-ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); gap: 0.4rem; }
-.tile { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 100%; padding: 0.7rem 0.25rem 0.5rem; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); font-size: 0.8125rem; color: var(--ui-text-toned); cursor: grab; user-select: none; -webkit-touch-callout: none; transition: transform var(--duration-spring) var(--ease-spring), border-color var(--duration-micro) ease, box-shadow var(--duration-hover) ease; }
-.tile:active { transform: scale(0.95); }
-@media (hover: hover) {
-  .tile:hover { transform: translateY(-2px) rotate(-1deg); border-color: var(--ui-text-highlighted); color: var(--ui-text-highlighted); box-shadow: var(--shadow-card); }
-  .tile:hover :deep(.hot) { stroke: var(--ui-primary); }
-}
-@media (prefers-reduced-motion: reduce) { .tile { transition: none; } .tile:hover { transform: none; } }
+.tile { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.5rem; padding: 0.25rem 0.5rem; border-radius: var(--ui-radius); font-size: 0.9375rem; color: var(--ui-text); text-align: left; cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.tile :deep(.glyph) { flex: none; width: 2rem; height: 1.2rem; color: var(--ui-text-muted); }
+@media (hover: hover) { .tile:hover { background: var(--ui-bg-accented); } }
 </style>

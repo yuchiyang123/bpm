@@ -5,8 +5,8 @@
       <header class="top">
         <div>
           <p class="note"><span class="t-num">{{ c.no }}</span>{{ tr("・{0} 第 {1} 版・{2}・{3} 送出", c.formName, c.formNumber, c.applicantName, formatTime(c.submittedAt)) }}</p>
-          <h1 class="t-h2 mt-2">{{ c.title }}</h1>
-          <p class="mt-4 flex flex-wrap items-center gap-x-4"><UiStatusTag :status="c.status" /><span class="note">{{ summary }}</span></p>
+          <h1 class="t-h1 mt-1">{{ c.title }}</h1>
+          <p class="mt-2 flex flex-wrap items-center gap-x-4"><UiStatusTag :status="c.status" /><span class="note">{{ summary }}</span></p>
         </div>
         <div class="flex flex-wrap gap-2">
           <NuxtLink v-if="c.isMine && ['withdrawn', 'completed'].includes(c.status)" :to="`/apply/${c.formId}?from=${c.id}`" class="btn-ink btn-ink--ghost btn-ink--sm">{{ tr("用同樣內容再送一次") }}</NuxtLink>
@@ -40,7 +40,7 @@
             </p>
           </section>
 
-          <section class="mt-10">
+          <section class="mt-7">
             <h2 class="t-h2">{{ tr("內容") }}</h2>
             <FormRenderer :schema="c.schema" :values="c.data" view="read" class="mt-5" />
             <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">{{ tr("請假明細{0}", c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "") }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
@@ -49,7 +49,7 @@
 
         <aside class="right">
           <div class="map-box"><FlowMap ref="map" :flow="c.flow" :states="states" :taken="c.takenEdges" :subs="subs" :focus="focus" embedded /></div>
-          <h2 class="t-h2 mt-10">{{ tr("經過") }}</h2>
+          <h2 class="t-h2 mt-7">{{ tr("經過") }}</h2>
           <CaseTimeline :events="c.events" :schema="c.schema" :applicant="c.applicantName" class="mt-5" @focus="focusNode" />
         </aside>
       </div>
@@ -134,12 +134,12 @@ onMounted(load);
 
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem; }
-.body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); margin-top: 2.5rem; }
-.panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 1px solid var(--ui-text-highlighted); border-radius: var(--radius-card); background: var(--ui-bg-elevated); }
+.body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3rem; margin-top: 1.5rem; }
+.panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 2px solid var(--ui-primary); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); }
 .panel + .panel, .panel + .waiting { margin-top: 1rem; }
-.panel--stuck { border-color: var(--ui-primary); }
+.panel--stuck { border-color: var(--ui-error); }
 .waiting p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding-block: 0.4rem; border-bottom: 1px solid var(--ui-border); }
-.waiting .tool { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-color: var(--ui-border-accented); }
-.map-box { height: 30rem; border: 1px solid var(--ui-border); border-radius: var(--radius-card); overflow: hidden; }
+.waiting .tool { color: var(--ui-primary); }
+.map-box { height: 30rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); overflow: hidden; }
 @media (max-width: 900px) { .body { grid-template-columns: minmax(0, 1fr); } .map-box { height: 24rem; } }
 </style>

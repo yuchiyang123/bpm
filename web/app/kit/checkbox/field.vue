@@ -15,8 +15,8 @@ const flag = computed({ get: () => model.value === true, set: (v) => (model.valu
 <style scoped>
 .single { display: flex; align-items: flex-start; gap: 0.7rem; min-height: 2.75rem; padding-block: 0.55rem; cursor: pointer; }
 .mark { margin-top: 0.2rem; }
-.toggle { flex: none; appearance: none; width: 2.6rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--ui-border-accented); cursor: pointer; transition: background-color var(--duration-hover) ease; }
-.toggle::after { content: ""; display: block; width: 1.1rem; height: 1.1rem; margin: 0.2rem; border-radius: 50%; background: var(--ui-bg-elevated); transition: transform var(--duration-spring) var(--ease-spring); }
-.toggle:checked { background: var(--ui-text-highlighted); }
+.toggle { flex: none; appearance: none; width: 2.6rem; height: 1.5rem; border-radius: 999px; background: var(--ui-border-accented); cursor: pointer; }
+.toggle::after { content: ""; display: block; width: 1.1rem; height: 1.1rem; margin: 0.2rem; border-radius: 50%; background: var(--ui-bg-elevated); }
+.toggle:checked { background: var(--ui-primary); }
 .toggle:checked::after { transform: translateX(1.1rem); }
 </style>

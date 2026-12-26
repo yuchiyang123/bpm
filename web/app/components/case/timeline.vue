@@ -49,9 +49,9 @@ const rows = computed(() => props.events.map((e) => ({
 .tl-item { position: relative; display: grid; grid-template-columns: 1rem 1fr; gap: 0.85rem; padding-bottom: 1.1rem; }
 .tl-item::before { content: ""; position: absolute; left: 0.45rem; top: 1.3rem; bottom: -0.3rem; width: 1px; background: var(--ui-border-accented); }
 .tl-item:last-child::before { display: none; }
-i { width: 0.65rem; height: 0.65rem; margin: 0.45rem 0.15rem 0; border: 1.5px solid var(--ui-text-muted); border-radius: 50%; background: var(--ui-bg); transition: transform var(--duration-spring) var(--ease-spring); }
+i { width: 0.65rem; height: 0.65rem; margin: 0.45rem 0.15rem 0; border: 1.5px solid var(--ui-text-muted); border-radius: 50%; background: var(--ui-bg); }
 .is-completed i, .is-submitted i, .is-finished i { background: var(--ui-text-highlighted); border-color: var(--ui-text-highlighted); }
-.is-stuck i { background: var(--ui-primary); border-color: var(--ui-primary); border-radius: 1px; }
+.is-stuck i { background: var(--ui-error); border-color: var(--ui-error); }
 .is-waiting i { border-color: var(--ui-primary); }
 .is-notice i, .is-autoPassed i { width: 0.35rem; height: 0.35rem; margin: 0.6rem 0.3rem 0; }
 .tl-line { display: flex; justify-content: space-between; gap: 1rem; color: var(--ui-text-highlighted); }
@@ -63,5 +63,4 @@ summary { font-size: 0.875rem; color: var(--ui-text-muted); cursor: pointer; }
 dl { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: 0.15rem 1rem; padding: 0.4rem 0; font-size: 0.9375rem; }
 dt { color: var(--ui-text-muted); }
 dd { color: var(--ui-text-highlighted); overflow-wrap: anywhere; white-space: pre-wrap; }
-@media (hover: hover) { .tl-item:hover i { transform: scale(1.35); } }
 </style>

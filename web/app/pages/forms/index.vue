@@ -1,11 +1,11 @@
 <template>
   <div class="container-site page">
     <div class="flex flex-wrap items-end justify-between gap-4">
-      <h1 class="t-h1">{{ tr("表單設計") }}<template v-if="lang !== 'en'"> <span class="t-em">Forms</span></template></h1>
+      <h1 class="t-h1">{{ tr("表單設計") }}</h1>
       <button class="btn-ink" :disabled="busy" @click="create">{{ tr("新表單") }}</button>
     </div>
-    <p v-if="problem" class="t-lead mt-8">{{ problem }}</p>
-    <div v-else class="rows mt-10">
+    <p v-if="problem" class="t-lead mt-5">{{ problem }}</p>
+    <div v-else class="rows mt-5">
       <div v-for="f in list" :key="f.id" class="row line">
         <NuxtLink :to="`/forms/${f.id}`" class="min-w-0"><span class="row-title link-ink">{{ f.name }}</span><span class="note block">{{ f.category ? `${f.category}・` : "" }}{{ f.flowName ?? tr("還沒選流程") }}</span></NuxtLink>
         <span>{{ f.archived ? tr("已停用") : f.publishedNumber ? tr("第 {0} 版", f.publishedNumber) : tr("未發布") }}<span v-if="f.publishedNumber && f.hasUnpublished" class="note block">{{ tr("有還沒發布的修改") }}</span></span>
@@ -14,7 +14,7 @@
         <button class="tool" @click="archive(f)">{{ f.archived ? tr("重新啟用") : tr("停用") }}</button>
       </div>
     </div>
-    <section v-if="flows.length" class="mt-14">
+    <section v-if="flows.length" class="mt-9">
       <h2 class="t-h2">{{ tr("自己畫的流程") }}</h2>
       <p class="note">{{ tr("在表單的「流程」分頁編輯。沒有表單在用的才能刪。") }}</p>
       <div class="rows mt-4">

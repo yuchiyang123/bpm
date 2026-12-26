@@ -21,6 +21,6 @@ const sorted = computed(() => props.issues?.toSorted((a, b) => a.level.localeCom
 .list { border-top: 1px solid var(--ui-border); }
 button { display: grid; grid-template-columns: 2.5rem 1fr; gap: 0.5rem; width: 100%; padding: 0.55rem 0; border-bottom: 1px solid var(--ui-border); text-align: left; font-size: 0.9375rem; line-height: 1.55; cursor: pointer; }
 b { font-weight: 600; color: var(--ui-text-muted); }
-.is-error b { color: var(--ui-primary); }
+.is-error b { color: var(--ui-error); }
 @media (hover: hover) { button:hover span { text-decoration: underline; text-underline-offset: 0.2em; } }
 </style>

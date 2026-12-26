@@ -37,7 +37,7 @@
         <template v-if="drag!.state.active">
           <div v-if="drag!.state.box" class="drag-box" :style="box(drag!.state.box)" />
           <div v-if="drag!.state.line" class="drag-line" :style="box(drag!.state.line)" />
-          <div class="drag-chip" :style="{ transform: `translate(${drag!.state.x + 12}px, ${drag!.state.y + 10}px) rotate(${drag!.state.tilt}deg)` }">{{ drag!.state.label }}</div>
+          <div class="drag-chip" :style="{ transform: `translate(${drag!.state.x + 12}px, ${drag!.state.y + 10}px)` }">{{ drag!.state.label }}</div>
         </template>
       </Teleport>
       <p class="sr-only" aria-live="polite">{{ designer.announce }}</p>
@@ -174,15 +174,15 @@ async function importFile(e: Event) {
 .side--left { border-right: 1px solid var(--ui-border); }
 .side--right { border-left: 1px solid var(--ui-border); }
 .canvas { position: relative; overflow-y: auto; min-height: 0; padding: 1.75rem 1.25rem 6rem; background: var(--ui-bg-muted); }
-.paper { container: canvas / inline-size; max-width: 52rem; min-height: 60%; margin-inline: auto; padding: 1rem; border: 1px solid var(--ui-border); border-radius: var(--radius-card); background: var(--ui-bg); }
+.paper { container: canvas / inline-size; max-width: 52rem; min-height: 60%; margin-inline: auto; padding: 1rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-bg); }
 .switch { display: none; }
 @media (hover: hover) { .name:hover { border-color: var(--ui-border); } }
 @media (max-width: 1100px) { .bar { grid-template-columns: minmax(0, 1fr) auto; } .tabs { grid-row: 2; grid-column: 1 / -1; justify-content: center; } }
 /* 窄螢幕：畫布佔滿，元件庫和屬性從下面升起來，一次只有一個 */
 @media (max-width: 900px) {
   .desk { grid-template-columns: minmax(0, 1fr); }
-  .side { position: absolute; z-index: 10; inset: auto 0 0; height: 62%; padding-bottom: 4rem; border: 0; border-top: 1px solid var(--ui-border-accented); border-radius: var(--radius-card) var(--radius-card) 0 0; box-shadow: var(--shadow-float); transform: translateY(105%); visibility: hidden; transition: transform 300ms var(--ease-out), visibility 0s 300ms; }
-  .desk[data-panel="library"] .side--left, .desk[data-panel="props"] .side--right { transform: none; visibility: visible; transition: transform 300ms var(--ease-out); }
+  .side { position: absolute; z-index: 10; inset: auto 0 0; height: 62%; padding-bottom: 4rem; border: 0; border-top: 1px solid var(--ui-border-accented); border-radius: var(--ui-radius) var(--ui-radius) 0 0; box-shadow: var(--shadow-float); transform: translateY(105%); visibility: hidden; transition: transform 200ms ease, visibility 0s 300ms; }
+  .desk[data-panel="library"] .side--left, .desk[data-panel="props"] .side--right { transform: none; visibility: visible; transition: transform 200ms ease; }
   .switch { position: absolute; z-index: 11; inset: auto 0 0.75rem; display: flex; justify-content: center; gap: 0.5rem; padding-inline: 1rem; pointer-events: none; }
   .switch > * { pointer-events: auto; box-shadow: var(--shadow-float); min-height: 2.75rem; }
   .switch-props { min-width: 0; overflow: hidden; background: var(--ui-bg-elevated); }
@@ -196,10 +196,9 @@ async function importFile(e: Event) {
 <style>
 .drag-box, .drag-line, .drag-chip { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; }
 .drag-box { border: 1px dashed var(--ui-border-accented); border-radius: 8px; }
-.drag-line { border-radius: 2px; background: var(--ui-primary); transition: transform 160ms var(--ease-out), width 160ms var(--ease-out), height 160ms var(--ease-out); }
-.drag-chip { padding: 0.5rem 0.9rem; border: 1px solid var(--ui-text-highlighted); border-radius: 8px; background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font-size: 0.9375rem; font-weight: 600; box-shadow: var(--shadow-float); }
+.drag-line { border-radius: 2px; background: var(--ui-primary); }
+.drag-chip { padding: 0.5rem 0.9rem; border: 1px solid var(--ui-text-highlighted); border-radius: 8px; background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); font-size: 0.875rem; box-shadow: var(--shadow-float); }
 .is-dragging, .is-dragging * { cursor: grabbing !important; user-select: none !important; }
 .is-dragging .side { visibility: hidden !important; }
 @media (min-width: 901px) { .is-dragging .side { visibility: visible !important; } }
-@media (prefers-reduced-motion: reduce) { .drag-line { transition: none; } }
 </style>

@@ -254,8 +254,8 @@ public class PermissionTests(ApiFactory app) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Only_designers_read_the_department_list_and_import_flows()
     {
-        Assert.Equal(HttpStatusCode.Forbidden, (await app.As("applicant").GetAsync("/api/departments")).StatusCode);
-        Assert.Contains("業務部", await app.As("designer").GetStringAsync("/api/departments"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.As("applicant").GetAsync("/api/org")).StatusCode);
+        Assert.Contains("業務部", await app.As("designer").GetStringAsync("/api/org"));
         using var body = new MultipartFormDataContent { { new StringContent("<x/>"), "file", "a.bpmn" } };
         Assert.Equal(HttpStatusCode.Forbidden, (await app.As("applicant").PostAsync("/api/flows/bpmn", body)).StatusCode);
     }

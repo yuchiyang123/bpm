@@ -24,8 +24,8 @@ public static class CompanyEndpoints
     public static void MapCompany(this IEndpointRouteBuilder app)
     {
         // ── 填表的人要用的：只給名字和部門 ──
-        app.MapGet("/api/departments", async (BpmDb db, ICurrentUser me, CancellationToken ct) => me.IsDesigner()
-            ? await db.Employees.AsNoTracking().Where(e => e.Active && e.Department != "").Select(e => e.Department).Distinct().OrderBy(d => d).ToListAsync(ct)
+        app.MapGet("/api/org", async (BpmDb db, ICurrentUser me, CancellationToken ct) => me.IsDesigner()
+            ? Org.Build(await db.Employees.AsNoTracking().Select(e => new Employee { Id = e.Id, Name = e.Name, Title = e.Title, Department = e.Department, ManagerId = e.ManagerId, Active = e.Active }).ToListAsync(ct))
             : throw AppException.Forbidden(L.T("只有流程管理員可以設定表單權限。")));
         app.MapGet("/api/people", async (string? q, BpmDb db, CancellationToken ct) =>
         {

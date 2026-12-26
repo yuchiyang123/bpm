@@ -9,6 +9,7 @@ const jiti = createJiti(import.meta.url, { alias: { "~": at("../app") } });
 const f = await jiti.import(at("../app/utils/form.ts"));
 const { evaluateCondition, describeCondition } = await jiti.import(at("../app/utils/conditions.ts"));
 const g = await jiti.import(at("../app/utils/flow.ts"));
+const org = await jiti.import(at("../app/utils/org.ts"));
 const leaveFlow = () => { const x = JSON.parse(readFileSync(at("../../api/Seed/flow-leave.json"), "utf8")); return { name: "請假", nodes: x.nodes, edges: x.edges }; };
 const demo = JSON.parse(readFileSync(at("../../api/Seed/demo-form.json"), "utf8")).schema;
 
@@ -185,4 +186,15 @@ test("流程圖排版：線不穿過關卡、都是直角，有迴圈和多餘�
   assert.equal(broken.lines[0].length, 0);
   assert.ok(broken.lines[1].length >= 2);
   assert.equal(linePath([{ x: 0, y: 0 }, { x: 0, y: 20 }, { x: 30, y: 20 }]), "M0,0L0,12Q0,20 8,20L30,20");
+});
+
+test("組織圖：接成樹，搜尋時留下符合的人和上層部門", () => {
+  const p = (id, name) => ({ id, name, title: "" });
+  const units = [{ name: "總經理室", people: [p("A1", "陸承恩")] }, { name: "營運處", parent: "總經理室", people: [p("A2", "邱振宇")] }, { name: "業務部", parent: "營運處", people: [p("A3", "許文柏"), p("A4", "周以安")] }, { name: "", parent: null, people: [p("A5", "新人")] }];
+  const show = (list) => list.map((u) => `${u.name}(${u.people.map((x) => x.id)})[${show(u.units)}]`).join("");
+  assert.equal(show(org.orgTree(units)), "總經理室(A1)[營運處(A2)[業務部(A3,A4)[]]](A5)[]");
+  assert.equal(show(org.orgTree(units, "周以")), "總經理室()[營運處()[業務部(A4)[]]]");
+  assert.equal(show(org.orgTree(units, "業務")), "總經理室()[營運處()[業務部(A3,A4)[]]]");
+  assert.equal(show(org.orgTree(units, "a5")), "(A5)[]");
+  assert.deepEqual(org.unitNames(org.orgTree(units)[0]), ["總經理室", "營運處", "業務部"]);
 });

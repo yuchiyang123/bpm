@@ -116,6 +116,8 @@ export type CaseDetail = {
 export type Me = { isAuthenticated: boolean; id: string; name: string; roles: string[]; isDesigner: boolean; isHr: boolean; features: string[]; devSwitch: boolean };
 export type DevUser = { id: string; name: string; title: string; roles: string[] };
 export type Role = { id: string; name: string };
+/** 組織圖的一個部門。name 空的是沒填部門的人。 */
+export type OrgUnit = { name: string; parent?: string | null; people: { id: string; name: string; title: string }[] };
 export type RoleHolder = { userId: string; name: string; employeeId?: string | null; department: string; active: boolean; fixed: boolean };
 export type RoleMembers = { roles: (Role & { waiting: number; people: RoleHolder[] })[]; changes: { id: number; at: string; byName: string; name: string; userId: string; role: string; added: boolean }[] };
 

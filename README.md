@@ -1,5 +1,7 @@
 # 表單流程
 
+[![CI](https://github.com/yuchiyang123/bpm/actions/workflows/ci.yml/badge.svg)](https://github.com/yuchiyang123/bpm/actions/workflows/ci.yml)
+
 拖曳設計表單、對應到流程圖的條件，發布後送件，由各關負責人一路簽到結束。
 
 - 後端：.NET 9 minimal API＋EF Core＋SQLite（`api/`）
@@ -201,6 +203,19 @@ BPM_AUTH_MODE=DevSwitch docker compose up -d --build
 ```
 
 只開在 `127.0.0.1:3240`，對外由 tunnel 轉進來。`BPM_AUTH_MODE` 沒設定就不會啟動，避免不小心把角色切換放上線。資料在 `bpm-data` volume。只能開一份，不要用 `--scale`。
+
+## CI
+
+推到 `main` 或開 PR 時，GitHub Actions 會跑（`.github/workflows/ci.yml`）：
+
+- 後端測試；前端型別檢查、測試、建置。
+- 用 `docker compose` 建置並啟動，再跑 `scripts/smoke.mjs`：上傳附件、送出請假、50 人同時簽同一關。接著砍掉容器重建，確認資料還在；最後確認沒接登入時全部擋下。
+
+只做檢查，不會部署。
+
+## 畫面
+
+樣式都在 `web/app/assets/css/main.css`：系統字型、白底灰線。藍色是可以按的，紅色只給錯誤和必填。沒有裝飾和動畫。
 
 ## 目錄
 

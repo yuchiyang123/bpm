@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: 後端測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet test api.Tests -c Release --nologo
+
+  web:
+    name: 前端型別、測試、建置
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker 建置並實際執行
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BPM_AUTH_MODE: DevSwitch
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 沒設定登入方式就不能啟動
+        run: |
+          if env -u BPM_AUTH_MODE docker compose config -q; then echo "應該要被擋下"; exit 1; fi
+      - run: docker compose up -d --build --wait --wait-timeout 120
+      - name: 送件、簽核、50 人同時使用
+        run: node scripts/smoke.mjs
+      - name: 砍掉容器重建，資料要還在
+        run: |
+          docker compose down
+          docker compose up -d --wait --wait-timeout 120
+          node scripts/smoke.mjs kept
+      - name: 沒接登入時全部擋下
+        run: |
+          BPM_AUTH_MODE=None docker compose up -d --wait --wait-timeout 120
+          node scripts/smoke.mjs locked
+      - if: failure()
+        run: docker compose logs --tail 200

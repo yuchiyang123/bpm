@@ -1,7 +1,7 @@
 <template>
-  <div class="map" :class="{ 'is-run': !!states }">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :nodes-draggable="false" :nodes-connectable="false" :elements-selectable="false" :zoom-on-scroll="!embedded" :prevent-scrolling="!embedded" :zoom-on-double-click="false" @edge-click="pinned = Number($event.edge.id)" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pinned = null" @nodes-initialized="reset(0)">
-      <Background :gap="26" :size="1" />
+  <div class="map" :class="{ 'is-run': !!states, 'is-fixed': view }">
+    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :nodes-draggable="false" :nodes-connectable="false" :elements-selectable="false" :zoom-on-scroll="!view" :zoom-on-pinch="!view" :pan-on-drag="!view" :prevent-scrolling="!view" :default-viewport="view" :zoom-on-double-click="false" @edge-click="pinned = Number($event.edge.id)" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pinned = null" @nodes-initialized="reset(0)">
+      <Background v-if="!view" :gap="26" :size="1" />
       <template #node-stage="{ data }">
         <button type="button" class="node" :class="[`is-${data.state ?? 'none'}`, { 'is-focus': focus?.includes(data.id), 'is-dim': focus?.length && !focus.includes(data.id), 'is-edge': data.type !== 1 }]" @click="emit('pick', data.id)">
           <Handle type="target" :position="Position.Top" /><Handle type="source" :position="Position.Bottom" />
@@ -10,13 +10,13 @@
         </button>
       </template>
     </VueFlow>
-    <div class="map-tools">
+    <div v-if="!view" class="map-tools">
       <button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button>
       <button type="button" class="tool" :aria-label="tr('縮小')" @click="zoomOut({ duration: 200 })">－</button>
       <button type="button" class="tool" @click="fitView({ duration: 400, padding: 0.08 })">{{ tr("全圖") }}</button>
       <button v-if="states" type="button" class="tool" @click="reset(400)">{{ route ? tr("這條路線") : tr("目前位置") }}</button>
     </div>
-    <ul v-if="states" class="legend" aria-hidden="true">
+    <ul v-if="states && !view" class="legend" aria-hidden="true">
       <li class="is-done">{{ tr("走過") }}</li><li class="is-waiting">{{ tr("停在這裡") }}</li><li class="is-joining">{{ tr("等其他分支") }}</li><li class="is-stuck">{{ tr("卡住") }}</li><li class="is-none">{{ tr("未走到") }}</li>
     </ul>
     <p v-if="caption" class="map-caption" role="status">{{ caption }}</p>
@@ -30,11 +30,11 @@ import "@vue-flow/core/dist/style.css";
 import type { FlowSnapshot, NodeState } from "~/types/bpm";
 
 const props = defineProps<{
-  flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; embedded?: boolean; route?: string[];
+  flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; view?: { x: number; y: number; zoom: number }; route?: string[];
 }>();
 const emit = defineEmits<{ pick: [id: string] }>();
 const flowId = `map-${useId()}`;
-const { fitView, zoomIn, zoomOut, setCenter } = useVueFlow(flowId);
+const { fitView, zoomIn, zoomOut, setCenter, setViewport } = useVueFlow(flowId);
 const hovered = ref<number | null>(null);
 const pinned = ref<number | null>(null);
 
@@ -60,8 +60,12 @@ const caption = computed(() => {
   return e ? tr("{0}：{1}", `${name(e.sourceNodeId)} → ${name(e.targetNodeId)}`, describeCondition(e.condition)) : "";
 });
 
+// view：外面決定位置和大小，自己不縮放也不拖曳
+watch(() => props.view, (v) => { if (v) setViewport(v); });
+
 /** 有進行中的關卡就對準它，不然看全圖。 */
 function reset(duration: number) {
+  if (props.view) return void setViewport(props.view);
   const here = Object.entries(props.states ?? {}).filter(([, s]) => s === "waiting" || s === "stuck").map(([id]) => id);
   if (props.route) return void fit(props.route);
   fitView({ duration, padding: here.length ? 0.6 : 0.08, nodes: here.length ? here : undefined, maxZoom: 1 });
@@ -104,5 +108,8 @@ defineExpose({ center, reset, fit });
 .map .legend .is-none::before { border-style: dashed; background: none; }
 .map-caption { position: absolute; inset: auto 0.6rem 0.6rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); font-size: 0.875rem; line-height: 1.5; pointer-events: none; }
 .map.is-run .map-caption { bottom: 2.75rem; }
+.map.is-fixed { min-height: 0; }
+.map.is-fixed .node { cursor: default; }
+.map.is-fixed .map-caption { position: fixed; inset: auto auto 1rem 50%; z-index: 20; max-width: calc(100vw - 2rem); transform: translateX(-50%); }
 @media (max-width: 640px) { .map.is-run .map-caption { bottom: 4rem; } }
 </style>

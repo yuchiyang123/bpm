@@ -1,4 +1,4 @@
-import type { ConditionGroup, FlowDraft, FlowEdge, FlowNode } from "~/types/bpm";
+import type { ConditionGroup, FlowDraft, FlowEdge, FlowNode, FlowSnapshot, NodeState } from "~/types/bpm";
 
 /** 畫流程用的純運算：加關卡、刪關卡、自動排列。不碰畫面，直接改傳進來的草稿。 */
 export const START = 0;
@@ -102,4 +102,14 @@ export function arrange(d: FlowDraft) {
     const row = rows.get(at)!.toSorted((a, b) => want.get(a.id)! - want.get(b.id)! || a.positionX - b.positionX);
     row.forEach((n, i) => { n.positionX = 300 + (i - (row.length - 1) / 2) * 240; n.positionY = at * STEP; });
   }
+}
+
+/** 只留這件案件走過（和正停著）的關卡與連線，重新由上往下排緊。 */
+export function walkedOnly(flow: FlowSnapshot, states: Record<string, NodeState>, taken: number[]): FlowSnapshot {
+  const nodes = flow.nodes.filter((n) => states[n.id]).map((n) => ({ ...n }));
+  const has = new Set(nodes.map((n) => n.id));
+  const edges = taken.map((i) => flow.edges[i]!).filter((e) => e && has.has(e.sourceNodeId) && has.has(e.targetNodeId));
+  arrange({ name: "", nodes, edges });
+  for (const n of nodes) n.positionY *= 0.65; // 沒有條件文字要放，間距可以小一點
+  return { ...flow, nodes, edges };
 }

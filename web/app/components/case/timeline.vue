@@ -1,6 +1,6 @@
 <template>
   <ol class="tl">
-    <li v-for="e in rows" :key="e.id" class="tl-item" :class="`is-${e.type}`" @pointerenter="emit('focus', e.nodeId ?? null)" @pointerleave="emit('focus', null)">
+    <li v-for="e in rows" :key="e.id" class="tl-item" :class="`is-${e.type}`">
       <i aria-hidden="true" />
       <div class="tl-body">
         <p class="tl-line">
@@ -20,7 +20,6 @@
 <script setup lang="ts">
 import type { CaseEvent, FormSchema } from "~/types/bpm";
 const props = defineProps<{ events: CaseEvent[]; schema: FormSchema; applicant: string }>();
-const emit = defineEmits<{ focus: [nodeId: string | null] }>();
 
 const inputs = computed(() => inputsOf(props.schema));
 // 角色名稱已經是這個人（或他代理的人）時不重複寫

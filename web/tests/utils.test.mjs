@@ -142,3 +142,17 @@ test("流程：自動排列由上往下、不重疊，有迴圈也排得完", ()
   const fresh = g.newFlow();
   assert.equal(new Set(fresh.nodes.map((n) => n.id)).size, 5);
 });
+
+test("案件的流程圖：只留走過的關卡和連線，由上往下排，不動到原本的流程", () => {
+  const flow = leaveFlow(), before = JSON.stringify(flow);
+  const at = (from, to) => flow.edges.findIndex((e) => e.sourceNodeId === from && e.targetNodeId === to);
+  const taken = [at("leave-start", "leave-manager"), at("leave-manager", "leave-record"), at("leave-record", "leave-end")];
+  const states = { "leave-start": "done", "leave-manager": "done", "leave-record": "done", "leave-end": "done" };
+  const w = g.walkedOnly(flow, states, taken);
+  assert.deepEqual(w.nodes.toSorted((a, b) => a.positionY - b.positionY).map((n) => n.id), Object.keys(states));
+  assert.equal(new Set(w.nodes.map((n) => n.positionY)).size, 4);
+  assert.deepEqual(w.edges.map((e) => e.targetNodeId), ["leave-manager", "leave-record", "leave-end"]);
+  assert.equal(JSON.stringify(flow), before);
+  // 退回之後，後面的關卡不在紀錄裡了，指向它的連線也要拿掉
+  assert.equal(g.walkedOnly(flow, { "leave-start": "done", "leave-manager": "waiting" }, taken).edges.length, 1);
+});

@@ -16,43 +16,40 @@
         </div>
       </header>
 
-      <div class="body">
-        <div class="left">
-          <section v-for="n in stuck" :key="n.nodeId" class="panel panel--stuck" role="alert">
-            <h2 class="t-h3">{{ tr("卡在「{0}」", n.name) }}</h2>
-            <p class="mt-2">{{ n.reason }}</p>
-            <button v-if="n.canReopen" class="btn-ink btn-ink--sm mt-4" @click="act(`/cases/${c.id}/nodes/${n.nodeId}/reopen`, tr('可以重新填寫這一關了'))">{{ tr("重新填寫這一關") }}</button>
-            <p v-else class="note mt-2">{{ c.isMine ? tr("可以撤回後改內容再送一次。") : tr("請申請人撤回後修正，或請流程管理員調整流程。") }}</p>
-          </section>
-
-          <section v-for="n in handle" :key="n.nodeId" class="panel">
-            <h2 class="t-h2">{{ tr("輪到你：{0}", n.name) }}</h2>
-            <p v-if="!ownFields(n.nodeId)" class="note mt-2">{{ tr("這一關沒有要填的欄位，確認做完就可以往下走。") }}</p>
-            <FormRenderer :schema="c.schema" :values="drafts[n.nodeId]!" view="stage" :stage="n.nodeId" :server-errors="serverErrors[n.nodeId]" :calc="{ caseId: c.id }" class="mt-5" @submit="complete(n)" @reset="drafts[n.nodeId] = stageValues(n.nodeId)">
-              <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" :disabled="busy" @click="submit">{{ tr("完成這一關") }}</button></template>
-            </FormRenderer>
-          </section>
-
-          <section v-if="others.length" class="waiting">
-            <p v-for="n in others" :key="n.nodeId">
-              <span>{{ tr("「{0}」等{1}處理", n.name, n.roleName) }}</span>
-              <button v-for="u in people(n)" :key="u.id" class="tool" @click="session.switchTo(u.id)">{{ tr("切換成{0}", u.name) }}</button>
-            </p>
-          </section>
-
-          <section class="mt-7">
-            <h2 class="t-h2">{{ tr("內容") }}</h2>
-            <FormRenderer :schema="c.schema" :values="c.data" view="read" class="mt-5" />
-            <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">{{ tr("請假明細{0}", c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "") }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
-          </section>
-        </div>
-
-        <aside class="right">
-          <div class="map-box"><FlowMap ref="map" :flow="c.flow" :states="states" :taken="c.takenEdges" :subs="subs" :focus="focus" embedded /></div>
-          <h2 class="t-h2 mt-7">{{ tr("經過") }}</h2>
-          <CaseTimeline :events="c.events" :schema="c.schema" :applicant="c.applicantName" class="mt-5" @focus="focusNode" />
-        </aside>
+      <div class="seg mt-5" role="tablist" :aria-label="tr('案件')">
+        <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="tool" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
       </div>
+
+      <div v-show="tab === 'content'" class="body" role="tabpanel">
+        <section v-for="n in stuck" :key="n.nodeId" class="panel panel--stuck" role="alert">
+          <h2 class="t-h3">{{ tr("卡在「{0}」", n.name) }}</h2>
+          <p class="mt-2">{{ n.reason }}</p>
+          <button v-if="n.canReopen" class="btn-ink btn-ink--sm mt-4" @click="act(`/cases/${c.id}/nodes/${n.nodeId}/reopen`, tr('可以重新填寫這一關了'))">{{ tr("重新填寫這一關") }}</button>
+          <p v-else class="note mt-2">{{ c.isMine ? tr("可以撤回後改內容再送一次。") : tr("請申請人撤回後修正，或請流程管理員調整流程。") }}</p>
+        </section>
+
+        <section v-for="n in handle" :key="n.nodeId" class="panel">
+          <h2 class="t-h2">{{ tr("輪到你：{0}", n.name) }}</h2>
+          <p v-if="!ownFields(n.nodeId)" class="note mt-2">{{ tr("這一關沒有要填的欄位，確認做完就可以往下走。") }}</p>
+          <FormRenderer :schema="c.schema" :values="drafts[n.nodeId]!" view="stage" :stage="n.nodeId" :server-errors="serverErrors[n.nodeId]" :calc="{ caseId: c.id }" class="mt-5" @submit="complete(n)" @reset="drafts[n.nodeId] = stageValues(n.nodeId)">
+            <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" :disabled="busy" @click="submit">{{ tr("完成這一關") }}</button></template>
+          </FormRenderer>
+        </section>
+
+        <section v-if="others.length" class="waiting">
+          <p v-for="n in others" :key="n.nodeId">
+            <span>{{ tr("「{0}」等{1}處理", n.name, n.roleName) }}</span>
+            <button v-for="u in people(n)" :key="u.id" class="tool" @click="session.switchTo(u.id)">{{ tr("切換成{0}", u.name) }}</button>
+          </p>
+        </section>
+
+        <section :class="{ 'mt-7': handle.length || stuck.length || others.length }">
+          <FormRenderer :schema="c.schema" :values="c.data" view="read" />
+          <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">{{ tr("請假明細{0}", c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "") }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
+        </section>
+      </div>
+      <FlowSheet v-if="tab === 'flow'" class="mt-5" role="tabpanel" :flow="c.flow" :states="states" :taken="c.takenEdges" :subs="subs" />
+      <CaseTimeline v-if="tab === 'history'" class="body" role="tabpanel" :events="c.events" :schema="c.schema" :applicant="c.applicantName" />
     </template>
   </div>
 </template>
@@ -65,8 +62,9 @@ const route = useRoute();
 const c = ref<CaseDetail | null>(null);
 const problem = ref("");
 const busy = ref(false);
-const focus = ref<string[]>();
-const map = useTemplateRef<{ center: (id: string) => void; reset: (ms: number) => void }>("map");
+const TABS = [{ id: "content", name: tr("內容") }, { id: "flow", name: tr("流程圖") }, { id: "history", name: tr("經過") }];
+const tab = ref(TABS.some((t) => t.id === route.query.tab) ? String(route.query.tab) : "content");
+watch(tab, (t) => window.history.replaceState(window.history.state, "", `${route.path}?tab=${t}`));
 const drafts = reactive<Record<string, FormValues>>({});
 const serverErrors = reactive<Record<string, Record<string, string>>>({});
 useHead({ title: () => c.value?.title ?? tr("案件") });
@@ -116,30 +114,22 @@ async function act(url: string, done: string, body?: unknown) {
   busy.value = true;
   try { await session.api(url, { method: "POST", body }); notice.ok(done); return true; }
   catch (e) { notice.fail(e); if (e instanceof ApiError && e.errors) return e.errors; return false; }
-  finally { busy.value = false; await load(); await nextTick(); setTimeout(() => map.value?.reset(500), 60); }
+  finally { busy.value = false; await load(); }
 }
 async function complete(n: CaseNode) {
   const r = await act(`/cases/${c.value!.id}/nodes/${n.nodeId}/complete`, tr("「{0}」完成了", n.name), { values: drafts[n.nodeId] });
   if (typeof r === "object") serverErrors[n.nodeId] = r;
   else if (r) Reflect.deleteProperty(drafts, n.nodeId);
 }
-let timer: ReturnType<typeof setTimeout>;
-function focusNode(id: string | null) {
-  clearTimeout(timer);
-  focus.value = id ? [id] : undefined;
-  if (id) timer = setTimeout(() => map.value?.center(id), 250);
-}
 onMounted(load);
 </script>
 
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem; }
-.body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3rem; margin-top: 1.5rem; }
+.body { max-width: 52rem; margin-top: 1.5rem; }
 .panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 2px solid var(--ui-primary); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); }
 .panel + .panel, .panel + .waiting { margin-top: 1rem; }
 .panel--stuck { border-color: var(--ui-error); }
 .waiting p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding-block: 0.4rem; border-bottom: 1px solid var(--ui-border); }
 .waiting .tool { color: var(--ui-primary); }
-.map-box { height: 30rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); overflow: hidden; }
-@media (max-width: 900px) { .body { grid-template-columns: minmax(0, 1fr); } .map-box { height: 24rem; } }
 </style>

@@ -826,5 +826,8 @@
  "訊息": "Message",
  "指派": "Assignment",
  "找員工：姓名、編號或部門": "Find staff: name, ID or department",
- "找不到這個人": "Nobody found"
+ "找不到這個人": "Nobody found",
+ "流程圖": "Flow chart",
+ "走過的路": "Path taken",
+ "整張流程": "Whole flow"
 }

@@ -666,5 +666,6 @@
  "「{0}」指定的{1}已經離職或不在員工名單，請換一個人。": "{1}, người được chỉ định cho “{0}”, đã nghỉ việc hoặc không có trong danh sách. Vui lòng chọn người khác.",
   "找不到附件，請重新上傳。": "Không tìm thấy tệp đính kèm. Hãy tải lên lại.",
   "頭像要是 1 MB 以內的 JPG 或 PNG。": "Ảnh phải là JPG hoặc PNG, tối đa 1 MB.",
-  "分機": "Số máy lẻ"
+  "分機": "Số máy lẻ",
+  "{0} 等 {1} 人": "{0} và người khác ({1} người)"
 }

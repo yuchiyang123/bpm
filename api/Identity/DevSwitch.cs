@@ -1,4 +1,5 @@
 using System.Globalization;
+using Bpm.Api.Components;
 using Bpm.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +44,7 @@ public static class DevSwitch
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HeaderCurrentUser>();
+        services.AddScoped<IRoleMembers, DevRoleMembers>();
         services.AddSingleton<TimeProvider, HeaderClock>();
     }
 
@@ -56,6 +58,16 @@ public static class DevSwitch
             .OrderBy(e => e.Id).Take(30).Select(e => new { e.UserId, e.Name, e.Department, e.Title }).ToListAsync(ct);
         return fixedUsers.Where(u => u.Name.Contains(text) || u.Title.Contains(text, StringComparison.OrdinalIgnoreCase)).Concat(staff.Select(e => new DevUser(e.UserId, e.Name, $"{e.Department} {e.Title}".Trim(), [])));
     });
+
+    private sealed class DevRoleMembers(BpmDb db) : IRoleMembers
+    {
+        public async Task<IReadOnlyDictionary<string, List<RefItem>>> LoadAsync(CancellationToken ct)
+        {
+            var ids = Users.Select(u => u.Id).ToList();
+            var left = await db.Employees.Where(e => !e.Active && ids.Contains(e.UserId)).Select(e => e.UserId).ToListAsync(ct);
+            return Users.Where(u => !left.Contains(u.Id)).SelectMany(u => u.Roles.Select(r => (Role: r, u.Id, u.Name))).GroupBy(x => x.Role).ToDictionary(g => g.Key, g => g.Select(x => new RefItem(x.Id, x.Name)).ToList());
+        }
+    }
 
     private sealed class HeaderClock(IHttpContextAccessor http) : TimeProvider
     {

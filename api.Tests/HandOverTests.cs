@@ -128,13 +128,17 @@ public class HandOverTests(ApiFactory app) : IClassFixture<ApiFactory>
         var r = await Route(new { 審核人 = new { id = "A025" } });
         Assert.Equal(["開始", "初審", "複核", "會辦", "歸檔", "結束"], r["nodes"]!.AsArray().Select(n => n!.ToString()));
         Assert.Null(r["until"]);
-        Assert.Equal("范書瑋", r["handlers"]!["複核"]!.ToString());
-        Assert.Equal("表單裡選的人", (await Route(new { }))["handlers"]!["複核"]!.ToString()); // 還沒選
-        Assert.StartsWith("邱振宇", (await Route(new { }, "legal"))["handlers"]!["會辦"]!.ToString()); // 自己的角色改送主管
+        Assert.Equal("范書瑋", r["handlers"]!["複核"]!["label"]!.ToString());
+        Assert.Equal("表單裡選的人", (await Route(new { }))["handlers"]!["複核"]!["label"]!.ToString()); // 還沒選
+        Assert.StartsWith("邱振宇", (await Route(new { }, "legal"))["handlers"]!["會辦"]!["label"]!.ToString()); // 自己的角色改送主管
         // 內建的請假：天數決定要不要多送一層主管
         var apply = (await app.As("applicant").GetFromJsonAsync<JsonArray>("/api/apply"))!.First(f => f!["name"]!.ToString().Contains("請假"))!["id"]!.GetValue<int>();
         var leave = await Ok(await app.As("applicant").PostAsJsonAsync("/api/route", new { formId = apply, values = new { } }));
-        Assert.Contains(leave["handlers"]!.AsObject(), h => h.Value!.ToString().StartsWith("許文柏"));
+        Assert.Contains(leave["handlers"]!.AsObject(), h => h.Value!["label"]!.ToString().StartsWith("許文柏"));
+        // 由角色處理的，寫得出是哪些人
+        Assert.Equal("江宜庭（收件窗口）", r["handlers"]!["初審"]!["label"]!.ToString());
+        Assert.Equal("業務部", r["people"]!["intake"]!["department"]!.ToString());
+        Assert.Empty(r["next"]!.AsArray());
     }
 
     // ── 轉給別人 ──

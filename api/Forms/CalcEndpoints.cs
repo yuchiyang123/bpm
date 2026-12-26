@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Bpm.Api.Cases;
 using Bpm.Api.Company;
+using Bpm.Api.Components;
 using Bpm.Api.Data;
 using Bpm.Api.Flow;
 using Bpm.Api.Identity;
@@ -13,8 +14,14 @@ public sealed record CalcRequest(int? FormId, int? DraftId, int? CaseId, string?
 public sealed record CalcResponse(Dictionary<string, JsonNode?> Values, Dictionary<string, string> Notes, Dictionary<string, List<DayPart>> Parts);
 
 /// <param name="Nodes">會走到的關卡，照順序。</param>
+/// <param name="Handlers">整張流程裡要人處理的每一關，不只會走到的。</param>
 /// <param name="Until">推算到哪一關為止；空的代表走得到結束。</param>
-public sealed record RoutePlan(FlowSnapshot Flow, List<string> Nodes, List<int> Edges, Dictionary<string, string> Handlers, string? Until);
+/// <param name="Next">推算停住的時候，接下來可能是哪幾關。</param>
+/// <param name="People">以登入帳號查部門、工號、頭像。</param>
+public sealed record RoutePlan(FlowSnapshot Flow, List<string> Nodes, List<int> Edges, Dictionary<string, RouteHandler> Handlers, string? Until, List<string> Next, Dictionary<string, CasePerson> People);
+/// <param name="Label">寫在流程圖上的一行字。</param>
+/// <param name="Role">人是照什麼找來的；指名給某個人時是空的。</param>
+public sealed record RouteHandler(string Label, string Role, List<RefItem> People);
 
 public static class CalcEndpoints
 {
@@ -36,7 +43,7 @@ public static class CalcEndpoints
     }
 
     /// <summary>還沒送出之前，照現在填的內容推算會走哪些關卡、每一關由誰處理。簽核的人要選的一律當作核准。</summary>
-    private static async Task<RoutePlan> RouteAsync(CalcRequest body, BpmDb db, ICurrentUser me, RoleDirectory roles, TimeProvider clock, CancellationToken ct)
+    private static async Task<RoutePlan> RouteAsync(CalcRequest body, BpmDb db, ICurrentUser me, RoleDirectory roles, IRoleMembers members, TimeProvider clock, CancellationToken ct)
     {
         AppException.Need(body.Values);
         if (body.NodeId is not null) throw AppException.Invalid(L.T("只有申請人填的內容可以推算流程。"));
@@ -51,15 +58,33 @@ public static class CalcEndpoints
             if (c.Type is "radio" or "select" && c.Options is { Count: > 0 } o) values[c.Key] = (o.FirstOrDefault(x => Approving.Any(x.Value.Contains)) ?? o[0]).Value;
         }
         var run = FormEndpoints.Simulate(schema, binding, flow, values, roles, company);
-        var who = run.Steps.Where(s => s.RoleName is not null).ToDictionary(s => s.NodeId, s =>
+        var inRole = await members.LoadAsync(ct);
+        var who = flow.Nodes.Where(n => n.Type == 1 && binding.Stages.GetValueOrDefault(n.Id) is { Mode: not StageMode.Auto }).ToDictionary(n => n.Id, n =>
         {
-            var setting = binding.Stages[s.NodeId];
-            if (setting.RoleId == Approvers.Applicant) return me.Name;
-            return CaseService.HandlerOf(setting, data, company, applicant, me.Roles) is not { } e || setting.RoleId == Approvers.Field && CaseService.PeopleIn(binding, data).All(id => id != e.Id) ? s.RoleName!
-                : Approvers.IsNamed(setting.RoleId) ? e.Name : L.T($"{e.Name}（{s.RoleName}）");
+            var setting = binding.Stages[n.Id];
+            var role = roles.NameOf(setting);
+            if (setting.RoleId == Approvers.Applicant) return new RouteHandler(me.Name, "", [new(me.Id, me.Name)]);
+            // 表單裡還沒選人時先不猜；真的沒選才會改送主管
+            var e = setting.RoleId == Approvers.Field && CaseService.PeopleIn(binding, data).All(id => company.Person(id) is null) ? null : CaseService.HandlerOf(setting, data, company, applicant, me.Roles);
+            if (e is null) { var all = inRole.Of(setting.RoleId, applicant); return new(RoleMembersExtensions.Label(all, role), role, all); }
+            if (Approvers.IsNamed(setting.RoleId)) role = "";
+            return new(RoleMembersExtensions.Label([new(e.UserId, e.Name)], role), role, [new(e.UserId, e.Name)]);
         });
+        var next = Upcoming(flow, run.Steps.Where(s => s.State == NodeState.Stuck).Select(s => s.NodeId), who.ContainsKey, [.. run.Steps.Select(s => s.NodeId)]);
+        var users = who.Values.SelectMany(h => h.People).Select(p => p.Id).Distinct().ToList();
+        var people = await db.Employees.AsNoTracking().Where(x => users.Contains(x.UserId)).ToDictionaryAsync(x => x.UserId, x => new CasePerson(x.Id, x.Department, x.Title, x.PhotoId), ct);
         var shown = new Redaction(schema, true, new HashSet<string>(), me.Roles).Flow(flow, binding).Flow;
-        return new(Translate.Flow(shown), [.. run.Steps.Select(s => s.NodeId)], run.Edges, who, run.Status == FlowStatus.Stuck ? L.T(run.Steps.LastOrDefault(s => s.State != NodeState.Done)?.Name) : null);
+        return new(Translate.Flow(shown), [.. run.Steps.Select(s => s.NodeId)], run.Edges, who, run.Status == FlowStatus.Stuck ? L.T(run.Steps.LastOrDefault(s => s.State != NodeState.Done)?.Name) : null, next, people);
+    }
+
+    /// <summary>從停住的地方順著線往下，各找到第一個要人處理的關卡；中間自動通過的跳過。</summary>
+    private static List<string> Upcoming(FlowSnapshot flow, IEnumerable<string> from, Func<string, bool> handled, HashSet<string> passed)
+    {
+        var (found, queue, seen) = (new List<string>(), new Queue<string>(from), new HashSet<string>(passed));
+        while (queue.TryDequeue(out var at))
+            foreach (var to in flow.Edges.Where(e => e.SourceNodeId == at).Select(e => e.TargetNodeId).Where(seen.Add))
+                if (handled(to)) found.Add(to); else queue.Enqueue(to);
+        return found;
     }
 
     private static readonly string[] Approving = ["核准", "同意", "通過"];

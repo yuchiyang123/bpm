@@ -91,7 +91,8 @@ export type CaseSigner = { id: number; userId: string; name: string; state: "ask
 export type CasePerson = { id: string; department: string; title: string; photoId?: string | null };
 export type PersonCard = CasePerson & { name: string; email: string; extension: string; active: boolean; online: boolean; loginAt?: string | null };
 /** 送出前推算的路線。until 是推算到哪一關為止，沒有代表走得到結束。 */
-export type RoutePlan = { flow: FlowSnapshot; nodes: string[]; edges: number[]; handlers: Record<string, string>; until?: string | null };
+export type RoutePlan = { flow: FlowSnapshot; nodes: string[]; edges: number[]; handlers: Record<string, RouteHandler>; until?: string | null; next: string[]; people: Record<string, CasePerson> };
+export type RouteHandler = { label: string; role: string; people: { id: string; name: string }[] };
 export type CaseNode = {
   nodeId: string; name: string; state: NodeState; roleId?: string; roleName?: string; assigneeId?: string; reason?: string; arrivedAt: string;
   completedAt?: string; completedBy?: string; canHandle: boolean; canReopen: boolean;

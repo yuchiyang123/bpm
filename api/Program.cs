@@ -7,6 +7,7 @@ using Bpm.Api.Files;
 using Bpm.Api.Flow;
 using Bpm.Api.Forms;
 using Bpm.Api.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Bpm.Api.Import;
 using Bpm.Api.Seed;
 using Microsoft.AspNetCore.Http.Features;
@@ -51,6 +52,7 @@ switch (authMode)
     case DevSwitch.Mode: builder.Services.AddDevSwitch(); break;
     default: builder.Services.AddScoped<ICurrentUser, NobodyCurrentUser>(); break;
 }
+builder.Services.TryAddScoped<IRoleMembers, UnknownRoleMembers>();
 
 var app = builder.Build();
 

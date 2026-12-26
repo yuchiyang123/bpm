@@ -70,7 +70,7 @@ npm start
 
 自己的案件不能自己簽，剛好指到申請人時改送他的直屬主管。
 
-申請時切到「流程圖」分頁，會照現在填的內容推算走哪些關卡、每一關由誰處理。簽核的結果還不知道，一律當作核准。
+申請時，送出按鈕上方的「會送給誰」會照現在填的內容，列出每一關由哪些人處理，邊填邊更新；內容還不夠判斷時，先列出可能的下一關。「流程圖」分頁也有同樣的名字。簽核的結果還不知道，一律當作核准。
 
 輪到自己時，除了完成這一關，還可以：
 
@@ -246,9 +246,10 @@ npm run real -- --into http://127.0.0.1:3240 500
 ## 接 Mini-SSO
 
 1. 實作 `api/Identity/CurrentUser.cs` 的 `ICurrentUser`。`Id` 要固定不變，案件用它記錄是誰；`Roles` 放設定檔裡的角色代號。
-2. 在 `api/Program.cs` 的 `switch (authMode)` 加一個 case 註冊它。
-3. 前端改 `web/app/stores/session.ts` 的 `headers()`，帶上登入憑證。
-4. 刪掉 `api/Identity/DevSwitch.cs` 和 `web/app/components/shell/identity.vue` 裡的切換清單。
+2. 實作 `api/Identity/RoleMembers.cs` 的 `IRoleMembers`：每個角色有哪些人，畫面用它寫「會送給誰」。沒做也能簽核，只是只寫得出角色名稱。
+3. 在 `api/Program.cs` 的 `switch (authMode)` 加一個 case 註冊這兩個。
+4. 前端改 `web/app/stores/session.ts` 的 `headers()`，帶上登入憑證。
+5. 刪掉 `api/Identity/DevSwitch.cs` 和 `web/app/components/shell/identity.vue` 裡的切換清單。
 
 ## Docker
 

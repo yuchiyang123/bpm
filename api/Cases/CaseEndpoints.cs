@@ -106,7 +106,7 @@ public static class CaseEndpoints
             return new { id, no = No(id) };
         });
 
-        g.MapGet("/{id:int}", async (int id, BpmDb db, ICurrentUser me, RoleDirectory roles, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/{id:int}", async (int id, BpmDb db, ICurrentUser me, RoleDirectory roles, IRoleMembers members, TimeProvider clock, CancellationToken ct) =>
         {
             var access = await Access.LoadAsync(db, me, clock, ct);
             var c = await access.Visible(db.Cases.AsNoTracking().AsSplitQuery().Include(x => x.FormVersion).Include(x => x.Nodes).ThenInclude(n => n.Signers).Include(x => x.Events))
@@ -123,6 +123,8 @@ public static class CaseEndpoints
             var snapshot = Json.Read<FlowSnapshot>(v.FlowJson);
             var graph = new FlowGraph(snapshot);
             var flow = hide.Flow(snapshot, binding);
+            var inRole = await members.LoadAsync(ct);
+            string Who(string? roleId, string role) => RoleMembersExtensions.Label(inRole.Of(roleId, c.ApplicantId), role);
             var shown = hide.Schema(schema, data);
             static List<FileRef> Files(string? json) => json is null ? [] : Json.Read<List<FileRef>>(json);
             // 以前的紀錄只有名字，從這個案件裡經手過的人找回是誰；同名的分不出來就不猜
@@ -135,13 +137,13 @@ public static class CaseEndpoints
             var people = await db.Employees.AsNoTracking().Where(e => ids.Contains(e.UserId)).ToDictionaryAsync(e => e.UserId, e => new CasePerson(e.Id, e.Department, e.Title, e.PhotoId), ct);
             return new CaseDetail(c.Id, No(c.Id), L.T(c.Title), c.FormId, L.T(v.Name), v.Number, c.ApplicantName, mine, c.Status, L.T(c.Outcome), c.CreatedAt, c.SubmittedAt, c.FinishedAt,
                 Translate.Data(schema, hide.Data(data)), Translate.Form(shown), Translate.Flow(flow.Flow),
-                binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => roles.NameOf(s.Value)),
+                binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => Who(s.Value.RoleId, roles.NameOf(s.Value))),
                 [.. c.Nodes.Where(n => n.State != NodeState.Past).OrderBy(n => n.Order).Select(n =>
                 {
                     var myRole = active && access.CanHandle(c.ApplicantId, n);
                     var waiting = active && n.State == NodeState.Waiting;
                     var manage = waiting && myRole && n.RoleId != Approvers.Applicant;
-                    return new CaseNodeView(n.NodeId, L.T(n.Name), n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : roles.NameOf(n.RoleId)), n.AssigneeId, flow.Reason(n.NodeId, n.Reason), n.ArrivedAt, n.CompletedAt, L.Show(n.CompletedBy),
+                    return new CaseNodeView(n.NodeId, L.T(n.Name), n.State, n.RoleId, n.AssigneeName ?? (n.RoleId is null ? null : Who(n.RoleId, roles.NameOf(n.RoleId))), n.AssigneeId, flow.Reason(n.NodeId, n.Reason), n.ArrivedAt, n.CompletedAt, L.Show(n.CompletedBy),
                         myRole && n.State == NodeState.Waiting && n.Signers.All(s => s.State != SignerState.Asked), myRole && n.State == NodeState.Stuck,
                         manage, manage || (waiting && n.RoleId != Approvers.Applicant && me.IsDesigner() && !mine),
                         // 只列這一輪的，退回重走之前的在經過裡看

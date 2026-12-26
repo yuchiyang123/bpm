@@ -13,6 +13,7 @@ public sealed class BpmDb : DbContext
     public DbSet<FormVersion> FormVersions => Set<FormVersion>();
     public DbSet<Case> Cases => Set<Case>();
     public DbSet<CaseNode> CaseNodes => Set<CaseNode>();
+    public DbSet<CaseSigner> CaseSigners => Set<CaseSigner>();
     public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
     public DbSet<OwnFlow> OwnFlows => Set<OwnFlow>();
@@ -50,6 +51,8 @@ public sealed class BpmDb : DbContext
         b.Entity<CaseNode>().HasIndex(n => new { n.RoleId, n.CaseId });
         b.Entity<CaseNode>().HasIndex(n => new { n.AssigneeId, n.CaseId });
         b.Entity<CaseNode>().HasIndex(n => new { n.CompletedById, n.CaseId });
+        b.Entity<CaseSigner>().HasIndex(s => new { s.UserId, s.State, s.CaseId });
+        b.Entity<CaseSigner>().HasOne(s => s.CaseNode).WithMany(n => n.Signers).HasForeignKey(s => s.CaseNodeId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Case>().HasIndex(c => new { c.FormId, c.Status, c.ApplicantId });
         b.Entity<LeaveRecord>().HasIndex(r => r.CancelCaseId);
         b.Entity<CaseEvent>().HasIndex(e => e.CaseId);

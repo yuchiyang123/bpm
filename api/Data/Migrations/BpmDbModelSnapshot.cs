@@ -560,6 +560,63 @@ namespace Bpm.Api.Data.Migrations
                     b.ToTable("CaseNodes");
                 });
 
+            modelBuilder.Entity("Bpm.Api.Data.CaseSigner", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("AskedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AskedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CaseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CaseNodeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseNodeId");
+
+                    b.HasIndex("UserId", "State", "CaseId");
+
+                    b.ToTable("CaseSigners");
+                });
+
             modelBuilder.Entity("Bpm.Api.Data.FlowCache", b =>
                 {
                     b.Property<string>("Key")
@@ -822,11 +879,27 @@ namespace Bpm.Api.Data.Migrations
                     b.Navigation("Case");
                 });
 
+            modelBuilder.Entity("Bpm.Api.Data.CaseSigner", b =>
+                {
+                    b.HasOne("Bpm.Api.Data.CaseNode", "CaseNode")
+                        .WithMany("Signers")
+                        .HasForeignKey("CaseNodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CaseNode");
+                });
+
             modelBuilder.Entity("Bpm.Api.Data.Case", b =>
                 {
                     b.Navigation("Events");
 
                     b.Navigation("Nodes");
+                });
+
+            modelBuilder.Entity("Bpm.Api.Data.CaseNode", b =>
+                {
+                    b.Navigation("Signers");
                 });
 #pragma warning restore 612, 618
         }

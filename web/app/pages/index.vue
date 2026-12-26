@@ -6,8 +6,8 @@
       <h2 class="t-h2">{{ tr("待辦") }}</h2>
       <p v-if="!session.todos.length" class="note mt-3">{{ session.me?.roles.length ? tr("沒有等你處理的關卡。") : tr("這個身分不負責任何關卡，送出申請後可以切換成其他人來簽核。") }}</p>
       <div v-else class="rows mt-3">
-        <NuxtLink v-for="t in session.todos" :key="`${t.caseId}-${t.nodeId}`" :to="`/cases/${t.caseId}`" class="row todo">
-          <span class="todo-stage">{{ t.stageName }}</span>
+        <NuxtLink v-for="t in session.todos" :key="`${t.caseId}-${t.nodeId}-${t.kind}`" :to="`/cases/${t.caseId}`" class="row todo">
+          <span class="todo-stage">{{ t.kind === "sign" ? tr("加簽：{0}", t.stageName) : t.kind === "revise" ? tr("修改後重送") : t.stageName }}</span>
           <span><span class="row-title">{{ t.title }}</span><span class="note block">{{ t.formName }}・{{ t.applicantName }}・<span class="t-num">{{ t.no }}</span></span></span>
           <time class="note" :datetime="t.since">{{ tr("等了 {0}", timeAgo(t.since).replace(tr("前"), "")) }}</time>
         </NuxtLink>

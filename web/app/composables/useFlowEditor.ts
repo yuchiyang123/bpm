@@ -1,6 +1,6 @@
-import type { FlowDraft, FlowSnapshot, Issue, StageMode } from "~/types/bpm";
+import type { FlowDraft, FlowSnapshot, Issue, StageSetting } from "~/types/bpm";
 
-export type StageSettings = Record<string, { mode: StageMode; roleId?: string | null }>;
+export type StageSettings = Record<string, StageSetting>;
 type State = FlowDraft & { stages: StageSettings };
 
 /** 一張正在畫的流程：內容、每關誰處理、復原／重做、檢查、儲存。按儲存才會寫進資料庫。 */

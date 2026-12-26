@@ -55,7 +55,12 @@ public sealed class FormVersion
     [MaxLength(100)] public string PublishedBy { get; set; } = "";
 }
 
-public enum CaseStatus { Draft, Running, Completed, Stuck, Withdrawn }
+public enum CaseStatus
+{
+    Draft, Running, Completed, Stuck, Withdrawn,
+    /// <summary>退回給申請人修改，等他重新送出。</summary>
+    Returned,
+}
 
 public sealed class Case
 {
@@ -103,9 +108,46 @@ public sealed class CaseNode
     public DateTime? CompletedAt { get; set; }
     [MaxLength(100)] public string? CompletedBy { get; set; }
     [MaxLength(100)] public string? CompletedById { get; set; }
+    public List<CaseSigner> Signers { get; set; } = [];
 }
 
-public enum CaseEventType { Submitted, Waiting, Completed, AutoPassed, Joining, Notice, Stuck, Finished, Withdrawn, Reopened }
+public enum SignerState
+{
+    /// <summary>等他回覆。</summary>
+    Asked,
+    Agreed,
+    Objected,
+    /// <summary>不用回了：負責的人取消，或這一關已經退回、撤回。</summary>
+    Cancelled,
+    /// <summary>不是加簽，是把這一關轉給別人的人。留著紀錄他才看得到案件。</summary>
+    Handed,
+}
+
+/// <summary>某一關除了負責的人以外，被請來加簽的人。</summary>
+public sealed class CaseSigner
+{
+    public int Id { get; set; }
+    public int CaseId { get; set; }
+    public int CaseNodeId { get; set; }
+    public CaseNode CaseNode { get; set; } = null!;
+    [MaxLength(100)] public string UserId { get; set; } = "";
+    [MaxLength(100)] public string Name { get; set; } = "";
+    public SignerState State { get; set; }
+    /// <summary>請他看什麼。</summary>
+    [MaxLength(500)] public string Reason { get; set; } = "";
+    /// <summary>他的意見。</summary>
+    [MaxLength(500)] public string Comment { get; set; } = "";
+    [MaxLength(100)] public string AskedBy { get; set; } = "";
+    public DateTime AskedAt { get; set; }
+    public DateTime? AnsweredAt { get; set; }
+}
+
+public enum CaseEventType
+{
+    Submitted, Waiting, Completed, AutoPassed, Joining, Notice, Stuck, Finished, Withdrawn, Reopened,
+    /// <summary>以下幾種的 RoleName 是對象：轉給誰、請誰加簽、退回到哪一關（空的是申請人）。Message 是原因或意見。</summary>
+    Transferred, SignerAsked, SignerAgreed, SignerObjected, SignerCancelled, Returned, Resubmitted,
+}
 
 public sealed class CaseEvent
 {

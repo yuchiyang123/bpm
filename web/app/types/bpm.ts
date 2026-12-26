@@ -52,7 +52,9 @@ export type FileValue = { id: string; name: string; size: number };
 
 export type StageMode = "auto" | "manual" | "assigned";
 export type LeaveSetting = { action: "request" | "cancel"; typeKey?: string | null; periodKey?: string | null; proofKey?: string | null; recordKey?: string | null; approvedNodeId?: string | null };
-export type FlowBinding = { leave?: LeaveSetting | null; fieldMap: Record<string, string>; stages: Record<string, { mode: StageMode; roleId?: string | null }> };
+/** 「@person」配 personId，「@field」配 fieldKey。 */
+export type StageSetting = { mode: StageMode; roleId?: string | null; personId?: string | null; personName?: string | null; fieldKey?: string | null };
+export type FlowBinding = { leave?: LeaveSetting | null; fieldMap: Record<string, string>; stages: Record<string, StageSetting> };
 export type FlowField = { name: string; numeric: boolean; values: string[]; usedAt: string[]; suggested: string; suggestedOptions: string[]; suggestedStages: string[] };
 export type FlowStage = { id: string; name: string; type: number; suggestedMode: StageMode; fields: string[]; messages: string[] };
 export type FlowAnalysis = { fields: FlowField[]; stages: FlowStage[] };
@@ -76,20 +78,25 @@ export type Simulation = { steps: SimStep[]; edges: number[]; status: "running" 
 export type ApplyItem = { id: number; name: string; description: string; number: number; publishedAt: string; flowName?: string };
 export type ApplyForm = { formId: number; versionId: number; number: number; name: string; description: string; schema: FormSchema };
 
-export type CaseStatus = "draft" | "running" | "completed" | "stuck" | "withdrawn";
+export type CaseStatus = "draft" | "running" | "completed" | "stuck" | "withdrawn" | "returned";
 export type CaseSummary = {
   id: number; no: string; title: string; formName: string; applicantName: string; status: CaseStatus; outcome?: string;
   currentStages: string[]; updatedAt: string; submittedAt?: string;
 };
 export type CaseForm = { id: number; name: string; category: string; categoryName: string; count: number };
 export type CasePage = { forms: CaseForm[]; items: CaseSummary[]; total: number; page: number; pageSize: number; counts: Partial<Record<CaseStatus, number>> };
-export type Todo = { caseId: number; no: string; title: string; formName: string; applicantName: string; nodeId: string; stageName: string; roleName: string; since: string };
+export type Todo = { caseId: number; no: string; title: string; formName: string; applicantName: string; nodeId: string; stageName: string; roleName: string; since: string; kind: "handle" | "sign" | "revise" };
+export type CaseSigner = { id: number; userId: string; name: string; state: "asked" | "agreed" | "objected"; reason: string; comment: string; askedBy?: string; answeredAt?: string; canAnswer: boolean };
+/** 送出前推算的路線。until 是推算到哪一關為止，沒有代表走得到結束。 */
+export type RoutePlan = { flow: FlowSnapshot; nodes: string[]; edges: number[]; handlers: Record<string, string>; until?: string | null };
 export type CaseNode = {
   nodeId: string; name: string; state: NodeState; roleId?: string; roleName?: string; assigneeId?: string; reason?: string; arrivedAt: string;
   completedAt?: string; completedBy?: string; canHandle: boolean; canReopen: boolean;
+  canManage: boolean; canTransfer: boolean; signers: CaseSigner[]; returnTo: { nodeId: string; name: string }[];
 };
 export type CaseEvent = {
-  id: number; at: string; type: "submitted" | "waiting" | "completed" | "autoPassed" | "joining" | "notice" | "stuck" | "finished" | "withdrawn" | "reopened";
+  id: number; at: string; type: "submitted" | "waiting" | "completed" | "autoPassed" | "joining" | "notice" | "stuck" | "finished" | "withdrawn" | "reopened"
+    | "transferred" | "signerAsked" | "signerAgreed" | "signerObjected" | "signerCancelled" | "returned" | "resubmitted";
   nodeId?: string; nodeName?: string; actorName?: string; roleName?: string; message?: string; actionType?: number; data?: FormValues;
 };
 export type CaseDetail = {

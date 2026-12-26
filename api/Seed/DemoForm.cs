@@ -21,7 +21,7 @@ public static class DemoForm
         {
             await db.SaveChangesAsync();
             // 沒開通請假時，表單留在設計器裡，不發布
-            if (FormEndpoints.Issues(form, roles, features).All(i => i.Level != IssueLevel.Error)) await FormEndpoints.Publish(db, form, roles, features, "系統", DateTime.UtcNow, default);
+            if ((await FormEndpoints.IssuesAsync(db, form, roles, features, default)).All(i => i.Level != IssueLevel.Error)) await FormEndpoints.Publish(db, form, roles, features, "系統", DateTime.UtcNow, default);
         }
 
         if (!await db.Forms.AnyAsync()) { var f = Build(roles).Form; db.Forms.Add(f); await Publish(f); }

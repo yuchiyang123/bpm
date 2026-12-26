@@ -17,7 +17,7 @@ public sealed class Redaction
     private readonly HashSet<string> _ids = [];
 
     /// <param name="applicant">是不是申請人。申請人要被明確允許才看得到，就算他剛好有別的角色。</param>
-    /// <param name="stages">他負責或處理過的關卡。</param>
+    /// <param name="stages">他負責、處理過或被請來加簽的關卡。</param>
     public Redaction(FormSchema schema, bool applicant, IReadOnlySet<string> stages, IReadOnlySet<string> roles)
     {
         bool Denied(FieldReaders? r) => r is not null && !(applicant ? r.Applicant : r.Stages.Any(stages.Contains) || r.Roles.Any(roles.Contains));
@@ -40,7 +40,7 @@ public sealed class Redaction
     }
 
     public static Redaction For(FormSchema schema, Case c, Access access) => new(schema, c.ApplicantId == access.Me.Id,
-        c.Nodes.Where(n => access.CanHandle(c.ApplicantId, n) || n.CompletedById == access.Me.Id).Select(n => n.NodeId).ToHashSet(), access.Me.Roles);
+        c.Nodes.Where(n => access.CanHandle(c.ApplicantId, n) || access.Signs(n) || n.CompletedById == access.Me.Id).Select(n => n.NodeId).ToHashSet(), access.Me.Roles);
 
     /// <summary>拿掉看不到的欄位。其他欄位的顯示條件如果用到它們，先在這裡判斷完，不把條件送出去。</summary>
     public FormSchema Schema(FormSchema schema, JsonObject data)

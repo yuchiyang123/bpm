@@ -92,6 +92,23 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
         n.Reason = null;
     }
 
+    /// <summary>退回到走過的關卡，不需要畫線。那一關和它後面的都重來，包含還在等人處理的；不在它後面的分支不受影響。</summary>
+    public void Return(string nodeId, string targetId, IReadOnlyDictionary<string, string> data)
+    {
+        if (!Nodes.TryGetValue(nodeId, out var n) || n.State != NodeState.Waiting || !CanReturn(nodeId, targetId))
+            throw new InvalidOperationException(L.T("這一關目前不需要處理"));
+        Use(data);
+        StartOver([targetId], whole: true);
+        // StartOver 已經讓那一關直接停下來等人，不看它原本要不要停，也不重發通知
+        Events.Add(new(FlowEventType.Entered, targetId));
+        Events.Add(new(FlowEventType.Waiting, targetId));
+        Advance();
+    }
+
+    public bool CanReturn(string nodeId, string targetId) => nodeId != targetId && IsDone(targetId) && graph.ReachableFrom(targetId).Contains(nodeId);
+
+    private int Next => Nodes.Count == 0 ? 0 : Nodes.Values.Max(n => n.Order) + 1;
+
     private void Use(IReadOnlyDictionary<string, string> data)
     {
         _get = f => data.GetValueOrDefault(f, "");
@@ -158,7 +175,7 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
 
     private void Arrive(string nodeId)
     {
-        if (!Nodes.ContainsKey(nodeId)) Nodes[nodeId] = new(NodeState.Joining, Nodes.Count == 0 ? 0 : Nodes.Values.Max(n => n.Order) + 1);
+        if (!Nodes.ContainsKey(nodeId)) Nodes[nodeId] = new(NodeState.Joining, Next);
     }
 
     private void Enter(string nodeId)
@@ -219,11 +236,13 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
     }
 
     /// <summary>退回：這幾關和後面走過的都清掉，等著重新走到。還在等人處理的分支留著。</summary>
-    private void StartOver(List<string> targets)
+    /// <param name="whole">還在等人處理的也清掉，這幾關直接停下來等人，而且走過的匯合點會記得其他分支已經到了。</param>
+    private void StartOver(List<string> targets, bool whole = false)
     {
-        var again = targets.Concat(targets.SelectMany(graph.ReachableFrom)).Where(id => Nodes.TryGetValue(id, out var n) && n.State != NodeState.Waiting).ToHashSet();
-        var joining = again.Where(id => Nodes[id].State == NodeState.Joining).ToHashSet();
+        var again = targets.Concat(targets.SelectMany(graph.ReachableFrom)).Where(id => Nodes.TryGetValue(id, out var n) && (whole || n.State != NodeState.Waiting)).ToHashSet();
+        var joining = again.Where(id => whole || Nodes[id].State == NodeState.Joining).Except(whole ? targets : []).ToHashSet();
         foreach (var id in again) Nodes.Remove(id);
+        if (whole) foreach (var t in targets) Nodes[t] = new(NodeState.Waiting, Next);
         TakenEdges.RemoveWhere(i => again.Contains(graph.Edge(i).SourceNodeId));
         // 匯合點已經等到、而且不會重來的分支要留著
         foreach (var i in TakenEdges.Where(i => joining.Contains(graph.Edge(i).TargetNodeId)).Order()) Arrive(graph.Edge(i).TargetNodeId);

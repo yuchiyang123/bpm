@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 namespace Bpm.Api.Tests;
 
 /// <summary>語系只改「顯示的字」：值、條件、權限和存起來的內容都不能因為換語言而不同。</summary>
+[Collection(nameof(LangTests)), CollectionDefinition(nameof(LangTests), DisableParallelization = true)] // 翻譯放在共用的靜態欄位，別的測試啟動時會重讀
 public class LangTests(ApiFactory app) : IClassFixture<ApiFactory>
 {
     private HttpClient As(string user, string lang) { var c = app.As(user); c.DefaultRequestHeaders.Add("X-Lang", lang); return c; }

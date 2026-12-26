@@ -83,7 +83,7 @@ public static class FormEndpoints
             return Detail(form, await PublishedNumber(db, form, ct));
         });
 
-        g.MapGet("/{id:int}/check", async (int id, BpmDb db, RoleDirectory roles, Features features, CancellationToken ct) => Issues(await Find(db, id, ct), roles, features));
+        g.MapGet("/{id:int}/check", async (int id, BpmDb db, RoleDirectory roles, Features features, CancellationToken ct) => await IssuesAsync(db, await Find(db, id, ct), roles, features, ct));
 
         g.MapPost("/{id:int}/publish", async (int id, BpmDb db, RoleDirectory roles, Features features, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>
         {
@@ -141,12 +141,23 @@ public static class FormEndpoints
         return hit is not null && Json.Read<FormAccess>(hit.AccessJson).CanApply(access.Me, access.Self) ? hit.v : throw AppException.NotFound(L.T("可以申請的表單"));
     }
 
-    public static List<Issue> Issues(Form form, RoleDirectory roles, Features features) =>
-        FormChecker.Check(Json.Read<FormSchema>(form.SchemaJson), Flow(form), Json.Read<FlowBinding>(form.BindingJson), roles.Ids, features);
+    public static async Task<List<Issue>> IssuesAsync(BpmDb db, Form form, RoleDirectory roles, Features features, CancellationToken ct)
+    {
+        var (flow, binding) = (Flow(form), Json.Read<FlowBinding>(form.BindingJson));
+        var issues = FormChecker.Check(Json.Read<FormSchema>(form.SchemaJson), flow, binding, roles.Ids, features);
+        var named = binding.Stages.Where(s => s.Value is { Mode: not StageMode.Auto, RoleId: Approvers.Person, PersonId.Length: > 0 }).ToDictionary(s => s.Key, s => s.Value);
+        if (named.Count == 0) return issues;
+        var ids = named.Values.Select(s => s.PersonId!).ToList();
+        var here = await db.Employees.Where(e => ids.Contains(e.Id) && e.Active).Select(e => e.Id).ToListAsync(ct);
+        foreach (var (id, s) in named)
+            if (!here.Contains(s.PersonId!) && flow?.Nodes.FirstOrDefault(n => n.Id == id) is { } n)
+                issues.Add(new(IssueLevel.Error, "no-person", L.T($"「{n.StageName}」指定的{s.PersonName}已經離職或不在員工名單，請換一個人。"), "stages", id));
+        return issues;
+    }
 
     public static async Task<FormVersion> Publish(BpmDb db, Form form, RoleDirectory roles, Features features, string by, DateTime now, CancellationToken ct)
     {
-        var errors = Issues(form, roles, features).Where(i => i.Level == IssueLevel.Error).ToList();
+        var errors = (await IssuesAsync(db, form, roles, features, ct)).Where(i => i.Level == IssueLevel.Error).ToList();
         if (errors.Count > 0) throw AppException.Invalid(L.T($"還有 {errors.Count} 個問題要先修好：{errors[0].Message}"));
         var last = await db.FormVersions.Where(v => v.FormId == form.Id).MaxAsync(v => (int?)v.Number, ct) ?? 0;
         var version = new FormVersion
@@ -202,7 +213,7 @@ public static class FormEndpoints
         // 步驟照「真正啟動」的先後排，不是照到達的先後
         var entered = runtime.Events.Where(e => e.Type == FlowEventType.Entered).Select(e => e.NodeId).Distinct().ToList();
         var steps = entered.Select((id, i) => new SimulatedNode(id, graph.Nodes[id].StageName, i, runtime.Nodes.GetValueOrDefault(id)?.State ?? NodeState.Done,
-            binding.Stages.GetValueOrDefault(id) is { Mode: not StageMode.Auto } s && runtime.Events.Any(e => e.NodeId == id && e.Type == FlowEventType.Waiting) ? roles.NameOf(s.RoleId) : null,
+            binding.Stages.GetValueOrDefault(id) is { Mode: not StageMode.Auto } s && runtime.Events.Any(e => e.NodeId == id && e.Type == FlowEventType.Waiting) ? roles.NameOf(s) : null,
             L.Show(runtime.Nodes.GetValueOrDefault(id)?.Reason), [.. runtime.Events.Where(e => e.NodeId == id && e.Type == FlowEventType.Rule)])).ToList();
         return new(steps, [.. runtime.TakenEdges.Order()], again is null ? runtime.Status : FlowStatus.Stuck, again ?? L.Show(runtime.StuckReason));
     }

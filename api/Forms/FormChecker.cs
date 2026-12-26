@@ -30,7 +30,7 @@ public static partial class FormChecker
         var graph = new FlowGraph(flow);
         var reach = graph.Nodes.Keys.ToDictionary(id => id, graph.ReachableFrom);
         CheckGraph(graph, reach, issues);
-        CheckStages(schema, graph, binding, roles, issues);
+        CheckStages(schema, graph, reach, binding, roles, issues);
         CheckFields(schema, graph, reach, binding, issues);
         CheckLeave(schema, graph, binding, issues);
         CheckReaders(schema, graph, binding, roles, issues);
@@ -170,8 +170,23 @@ public static partial class FormChecker
         }
     }
 
-    private static void CheckStages(FormSchema schema, FlowGraph graph, FlowBinding binding, IReadOnlySet<string> roles, List<Issue> issues)
+    private static void CheckStages(FormSchema schema, FlowGraph graph, Dictionary<string, HashSet<string>> reach, FlowBinding binding, IReadOnlySet<string> roles, List<Issue> issues)
     {
+        var fields = FormValues.Fields(schema);
+        // 這一關由某個員工欄位選的人處理：那個欄位要在走到這一關之前就填好
+        void CheckPicked(FlowNode n, string? key)
+        {
+            if (string.IsNullOrEmpty(key)) { issues.Add(new(IssueLevel.Error, "no-person", L.T($"「{n.StageName}」還沒選要看哪個員工欄位。"), "stages", n.Id)); return; }
+            if (!fields.TryGetValue(key, out var f) || f.Type != "employee") { issues.Add(new(IssueLevel.Error, "no-person", L.T($"「{n.StageName}」要看的員工欄位不在表單裡，請重新選。"), "stages", n.Id)); return; }
+            var name = f.Label.Length > 0 ? f.Label : f.Key;
+            if (!f.FilledByStage(null) && !(f.Stages ?? []).Any(s => s != n.Id && reach.TryGetValue(s, out var after) && after.Contains(n.Id)))
+                issues.Add(new(IssueLevel.Error, "no-person", L.T($"走到「{n.StageName}」時，「{name}」還沒有人填，不知道要給誰處理。"), "stages", n.Id));
+            else if (!f.Required || f.VisibleWhen is not null)
+                issues.Add(new(IssueLevel.Warning, "maybe-person", L.T($"「{name}」可能沒填，那時「{n.StageName}」會改由申請人的直屬主管處理。"), "stages", n.Id));
+            if (f.Readers is not null)
+                issues.Add(new(IssueLevel.Warning, "person-leak", L.T($"「{name}」有限制誰看得到，但輪到「{n.StageName}」時，看得到案件的人都會知道選了誰。"), "stages", n.Id));
+        }
+
         // 只看自動通過的關卡：能繞回自己，就是整圈都沒有人處理
         var auto = graph.Snapshot.Nodes.Where(n => n.Type == NodeType.Stage && binding.Stages.GetValueOrDefault(n.Id) is null or { Mode: StageMode.Auto }).ToDictionary(n => n.Id);
         var circle = new FlowGraph(graph.Snapshot with { Nodes = [.. auto.Values] });
@@ -179,7 +194,6 @@ public static partial class FormChecker
             issues.Add(new(IssueLevel.Warning, "loop", L.T($"「{n.StageName}」在迴圈裡，而且整圈都自動通過。繞回來時案件會卡住，至少要有一關有人處理。"), "stages", n.Id));
 
         // 每個迴圈裡，至少要有一關會重新填「往哪走」的欄位
-        var fields = FormValues.Fields(schema);
         var seen = new HashSet<string>();
         foreach (var n in graph.Snapshot.Nodes.Where(n => !circle.ReachableFrom(n.Id).Contains(n.Id) && graph.ReachableFrom(n.Id).Contains(n.Id) && !seen.Contains(n.Id)))
         {
@@ -201,6 +215,10 @@ public static partial class FormChecker
                 issues.Add(new(IssueLevel.Error, "no-role", L.T($"「{n.StageName}」需要人處理，但沒有指定負責角色。"), "stages", n.Id));
             else if (setting.Mode != StageMode.Auto && !roles.Contains(setting.RoleId!) && Approvers.All.All(a => a.Id != setting.RoleId))
                 issues.Add(new(IssueLevel.Error, "bad-role", L.T($"「{n.StageName}」的負責角色不存在。"), "stages", n.Id));
+            else if (setting is { Mode: not StageMode.Auto, RoleId: Approvers.Person } && string.IsNullOrEmpty(setting.PersonId))
+                issues.Add(new(IssueLevel.Error, "no-person", L.T($"「{n.StageName}」還沒選要由哪個人處理。"), "stages", n.Id));
+            else if (setting is { Mode: not StageMode.Auto, RoleId: Approvers.Field })
+                CheckPicked(n, setting.FieldKey);
             if (setting.Mode != StageMode.Manual && owned[n.Id].Any())
                 issues.Add(new(IssueLevel.Error, "skipped-fields", L.T($"「{n.StageName}」有欄位要填（{string.Join(L.T("、"), owned[n.Id].Select(c => c.Label))}），但設定成不一定會停。請改成「一定要處理」。"), "stages", n.Id));
             if (setting.Mode == StageMode.Assigned && (n.Rules ?? []).All(r => r.Action?.Type != RuleAction.Assign))

@@ -21,7 +21,7 @@ export function timeAgo(iso: string) {
 }
 export const formatSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
-export const STATUS_NAMES: Record<CaseStatus, string> = { draft: tr("草稿"), running: tr("進行中"), completed: tr("已結案"), stuck: tr("卡住"), withdrawn: tr("已撤回") };
+export const STATUS_NAMES: Record<CaseStatus, string> = { draft: tr("草稿"), running: tr("進行中"), completed: tr("已結案"), stuck: tr("卡住"), withdrawn: tr("已撤回"), returned: tr("退回修改") };
 export const WEEK = [tr("日"), tr("一"), tr("二"), tr("三"), tr("四"), tr("五"), tr("六")];
 export const ACTION_NAMES: Record<number, string> = { 1: tr("通知"), 2: tr("訊息"), 3: tr("指派") };
 

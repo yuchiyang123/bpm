@@ -160,8 +160,13 @@ public sealed class TableColumn
 public sealed class StageSetting
 {
     public StageMode Mode { get; set; }
-    /// <summary>角色代號，或 Approvers 裡的「申請人的主管」。</summary>
+    /// <summary>角色代號，或 Approvers 裡的「申請人的主管」「指定的人」等。</summary>
     public string? RoleId { get; set; }
+    /// <summary>RoleId 是「指定的人」時：哪一位員工。</summary>
+    public string? PersonId { get; set; }
+    public string? PersonName { get; set; }
+    /// <summary>RoleId 是「表單裡選的人」時：哪一個員工欄位。</summary>
+    public string? FieldKey { get; set; }
 }
 
 public sealed class FlowBinding

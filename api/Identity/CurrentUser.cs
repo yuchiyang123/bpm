@@ -40,6 +40,7 @@ public sealed class RoleDirectory(IConfiguration config)
     private HashSet<string>? _ids;
 
     public string NameOf(string? id) => L.T(RawName(id));
+    public string NameOf(Forms.StageSetting s) => s is { RoleId: Company.Approvers.Person, PersonName: { Length: > 0 } name } ? name : NameOf(s.RoleId);
     /// <summary>沒翻譯的名稱，要存起來的時候用。</summary>
     public string RawName(string? id) => Company.Approvers.All.FirstOrDefault(a => a.Id == id).Name ?? All.FirstOrDefault(r => r.Id == id)?.Name ?? id ?? "";
 

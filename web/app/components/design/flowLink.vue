@@ -60,11 +60,7 @@
               <div class="seg" role="radiogroup" :aria-label="tr('{0}怎麼處理', s.name)">
                 <button v-for="m in MODES" :key="m[0]" type="button" role="radio" class="tool" :aria-checked="setting(s.id).mode === m[0]" @click="setting(s.id).mode = m[0]">{{ m[1] }}</button>
               </div>
-              <label><span class="sr-only">{{ tr("{0}的負責角色", s.name) }}</span>
-                <select class="input input--sm" :value="setting(s.id).roleId ?? ''" :disabled="setting(s.id).mode === 'auto'" @change="setting(s.id).roleId = ($event.target as HTMLSelectElement).value || null">
-                  <option value="">{{ setting(s.id).mode === "auto" ? tr("不需要") : tr("選負責角色") }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option>
-                </select>
-              </label>
+              <DesignHandler :setting="setting(s.id)" :roles="roles" :pickers="pickers" :disabled="setting(s.id).mode === 'auto'" :label="tr('{0}由誰處理', s.name)" :empty="setting(s.id).mode === 'auto' ? tr('不需要') : tr('選由誰處理')" @change="Object.assign(setting(s.id), $event)" />
             </li>
           </ul>
         </section>
@@ -75,7 +71,7 @@
     </div>
     <div v-if="designer.flow" class="link-map"><FlowMap :key="designer.flow.versionId" :flow="designer.flow" :focus="focus" :subs="subs" @pick="scrollTo" /></div>
     <UModal :open="!!editing" fullscreen :dismissible="false" :transition="false" :content="{ onOpenAutoFocus: (e: Event) => e.preventDefault() }" :title="tr('編輯流程')" :description="tr('加關卡、改條件、決定誰來簽')">
-      <template #content><FlowEditor v-if="editing" v-bind="editing" :roles="roles" :fields="fields" @close="editing = null" @saved="saved" /></template>
+      <template #content><FlowEditor v-if="editing" v-bind="editing" :roles="roles" :fields="fields" :pickers="pickers" @close="editing = null" @saved="saved" /></template>
     </UModal>
   </div>
 </template>
@@ -99,6 +95,7 @@ const map = computed(() => designer.draft.binding.fieldMap);
 const known = computed(() => flows.value?.items.some((f) => f.flowVersionList.some((v) => v.versionId === designer.flow?.versionId)));
 const inputs = computed(() => inputsOf(designer.draft.schema));
 const mappable = computed(() => inputs.value.filter((x) => isMappable(x)));
+const pickers = computed(() => pickersOf(designer.draft.schema));
 const component = (field: string) => inputs.value.find((x) => x.key === map.value[field]);
 const unmapped = computed(() => designer.analysis!.fields.filter((f) => !component(f.name)));
 const stages = computed(() => {
@@ -113,7 +110,7 @@ const fieldsOf = (id: string) => inputs.value.filter((c) => c.stages?.includes(i
 const bad = computed(() => new Set(designer.issues?.filter((i) => i.level === "error").map((i) => i.ref)));
 const subs = computed(() => Object.fromEntries(designer.flow!.nodes.map((n) => {
   const s = designer.draft.binding.stages[n.id];
-  return [n.id, n.type !== 1 ? "" : !s || s.mode === "auto" ? tr("自動") : roles.value.find((r) => r.id === s.roleId)?.name ?? tr("沒有負責人")];
+  return [n.id, n.type !== 1 ? "" : !s || s.mode === "auto" ? tr("自動") : handlerName(s, roles.value, pickers.value) ?? tr("沒有負責人")];
 })));
 
 function show(id: string | null, nodes?: string[]) { lit.value = id; focus.value = nodes; }

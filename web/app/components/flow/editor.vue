@@ -33,7 +33,7 @@
         <p v-else class="note">{{ tr("先放在最下面，再從別關的下緣拉線過來。想直接插進流程裡，請點某一關，用出口裡的「在這中間加一關」。") }}</p>
         <div class="seg justify-self-start" role="radiogroup" :aria-label="tr('這一關做什麼')"><button type="button" role="radio" class="tool" :aria-checked="sign" @click="sign = true">{{ tr("有人要簽核") }}</button><button type="button" role="radio" class="tool" :aria-checked="!sign" @click="sign = false">{{ tr("只通知，不停") }}</button></div>
         <label class="f"><span>{{ tr("名稱") }}</span><input ref="nameInput" v-model.trim="name" class="input input--sm" required maxlength="100" :placeholder="sign ? tr('例如：人資確認') : tr('例如：通知總務')"></label>
-        <label v-if="sign" class="f"><span>{{ tr("誰來簽") }}</span><select v-model="role" class="input input--sm" required><option value="" disabled>{{ tr("選負責的人或角色") }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <div v-if="sign" class="f"><span>{{ tr("誰來簽") }}</span><DesignHandler :setting="who" :roles="roles" :pickers="pickers" :label="tr('誰來簽')" :empty="tr('選負責的人或角色')" required @change="who = { ...who, ...$event }" /></div>
         <label v-if="others.length" class="ck"><input v-model="everyone" type="checkbox">{{ tr("從{0}走到「{1}」的，也先經過這一關", others.map((s) => tr("「{0}」", s)).join(tr("、")), between![1]) }}</label>
         <p v-if="sign && between" class="note">{{ tr("核准就往下走，駁回會走到「{0}」。加好之後都能再改。", nameOf(rejectTarget(state))) }}</p>
         <div class="flex gap-2"><button type="submit" class="btn-ink btn-ink--sm">{{ tr("加進去") }}</button><button type="button" class="tool" @click="adding = null">{{ tr("取消") }}</button></div>
@@ -44,7 +44,7 @@
           <label class="f"><span>{{ node.type === START ? tr("開始") : node.type === END ? tr("結束") : tr("關卡名稱") }}</span><input v-model="node.stageName" class="input input--sm" maxlength="100" @change="renamed"></label>
           <template v-if="node.type === STAGE">
             <div class="seg justify-self-start" role="radiogroup" :aria-label="tr('這一關怎麼處理')"><button v-for="m in MODES" :key="m[0]" type="button" role="radio" class="tool" :aria-checked="setting.mode === m[0]" @click="setMode({ mode: m[0] })">{{ m[1] }}</button></div>
-            <label v-if="setting.mode !== 'auto'" class="f"><span>{{ tr("誰來處理") }}</span><select class="input input--sm" :value="setting.roleId ?? ''" @change="setMode({ roleId: ($event.target as HTMLSelectElement).value || null })"><option value="">{{ tr("還沒選") }}</option><option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+            <div v-if="setting.mode !== 'auto'" class="f"><span>{{ tr("誰來處理") }}</span><DesignHandler :setting="setting" :roles="roles" :pickers="pickers" :label="tr('誰來處理')" :empty="tr('還沒選')" @change="setMode" /></div>
           </template>
         </section>
 
@@ -87,10 +87,10 @@
 // 畫流程。所有事情都能在右邊的面板完成，拖曳只是比較快的做法，手機和鍵盤也能用。
 import { Handle, MarkerType, Position, VueFlow, useVueFlow } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
-import type { ConditionField, FlowDraft, FlowSnapshot, Role, StageMode } from "~/types/bpm";
+import type { ConditionField, FlowDraft, FlowSnapshot, Role, StageMode, StageSetting } from "~/types/bpm";
 import { APPROVE, END, REJECT, STAGE, START, addStage, arrange, leavesOf, rejectTarget, removeStage, resultField } from "~/utils/flow";
 
-const props = defineProps<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings; roles: Role[]; fields: ConditionField[]; notes?: string[] }>();
+const props = defineProps<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings; roles: Role[]; fields: ConditionField[]; pickers: { key: string; label: string }[]; notes?: string[] }>();
 const emit = defineEmits<{ saved: [flow: FlowSnapshot, stages: StageSettings]; close: [] }>();
 const notice = useNotice();
 const { state, issues, saving, save, flush, undo, redo, canUndo, canRedo, dirty } = useFlowEditor(props.flow, props.stages, props.versionId, props.revision);
@@ -112,7 +112,7 @@ const bad = computed(() => new Set(issues.value?.filter((i) => i.level === "erro
 const targets = computed(() => state.value.nodes.filter((n) => n.id !== picked.value && n.type !== START));
 const exits = computed(() => state.value.edges.flatMap((edge, i) => (edge.sourceNodeId === picked.value ? [{ edge, i }] : [])));
 
-const subOf = (id: string) => { const s = state.value.stages[id]; return !s || s.mode === "auto" ? tr("自動") : props.roles.find((r) => r.id === s.roleId)?.name ?? tr("還沒選誰處理"); };
+const subOf = (id: string) => { const s = state.value.stages[id]; return !s || s.mode === "auto" ? tr("自動") : handlerName(s, props.roles, props.pickers) ?? tr("還沒選誰處理"); };
 const nodes = computed(() => state.value.nodes.map((n) => ({ id: n.id, type: "stage", position: { x: n.positionX, y: n.positionY }, data: { id: n.id, name: n.stageName, type: n.type, sub: n.type === STAGE ? subOf(n.id) : "" } })));
 const short = (s: string) => (s.length > 22 ? `${s.slice(0, 21)}…` : s);
 const edges = computed(() => state.value.edges.map((e, i) => {
@@ -167,7 +167,7 @@ function renamed() {
 const adding = ref<{ edge: number | null } | null>(null);
 const sign = ref(true);
 const name = ref("");
-const role = ref("");
+const who = ref<Partial<StageSetting>>({});
 const everyone = ref(false);
 /** 還有哪些關卡也走到同一個目標。 */
 const others = computed(() => {
@@ -176,12 +176,12 @@ const others = computed(() => {
 });
 const nameInput = useTemplateRef("nameInput");
 const between = computed(() => { const e = state.value.edges[adding.value?.edge ?? -1]; return e ? [nameOf(e.sourceNodeId), nameOf(e.targetNodeId)] : null; });
-watch(adding, async (a) => { if (!a) return; name.value = ""; role.value = ""; everyone.value = false; await nextTick(); panel.value?.scrollTo(0, 0); nameInput.value?.focus(); });
+watch(adding, async (a) => { if (!a) return; name.value = ""; who.value = {}; everyone.value = false; await nextTick(); panel.value?.scrollTo(0, 0); nameInput.value?.focus(); });
 async function add() {
   flush();
   const n = addStage(state.value, adding.value!.edge, name.value, sign.value, everyone.value);
   fresh.set(n.id, n.stageName);
-  state.value.stages[n.id] = sign.value ? { mode: "manual", roleId: role.value } : { mode: "auto", roleId: null };
+  state.value.stages[n.id] = sign.value ? { ...who.value, mode: "manual" } : { mode: "auto", roleId: null };
   pick(n.id);
   announce.value = tr("已加入{0}", n.stageName);
   await nextTick();

@@ -74,6 +74,13 @@ public static class LeaveService
         return hints;
     }
 
+    /// <summary>退回給申請人改：保留的額度先放掉，重新送出時再檢查一次。</summary>
+    public static async Task ReleaseAsync(BpmDb db, Case item, CancellationToken ct)
+    {
+        db.LeaveRecords.RemoveRange(await db.LeaveRecords.Where(r => r.CaseId == item.Id).ToListAsync(ct));
+        foreach (var r in await db.LeaveRecords.Where(r => r.CancelCaseId == item.Id).ToListAsync(ct)) (r.CancelCaseId, r.State) = (null, LeaveState.Approved);
+    }
+
     /// <summary>案件有進展後更新：走到核准的關卡就生效，沒走到就結束或撤回則退還。</summary>
     public static async Task SettleAsync(BpmDb db, Case item, LeaveSetting? leave, CancellationToken ct)
     {

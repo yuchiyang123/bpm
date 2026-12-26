@@ -1,5 +1,5 @@
 import { tr } from "~/utils/tr";
-import type { ComponentType, FlowBinding, FormComponent, FormSchema, FormValues, InputType } from "~/types/bpm";
+import type { ComponentType, FlowBinding, FormComponent, FormSchema, FormValues, InputType, Role, StageSetting } from "~/types/bpm";
 import { KIT, KITS } from "~/kit";
 import { formatNumber, options } from "~/kit/define";
 import { cellText, sumColumn } from "~/kit/table/cells";
@@ -134,6 +134,7 @@ export function renameRefs({ schema, binding }: { schema: FormSchema; binding: F
   const fix = (g?: FormComponent["visibleWhen"]) => { g?.leaves?.forEach((l) => each(l, "field")); g?.groups?.forEach(fix); };
   each(schema, "titleKey");
   each(binding.fieldMap, ...Object.keys(binding.fieldMap));
+  for (const s of Object.values(binding.stages)) each(s, "fieldKey");
   each(binding.leave, "typeKey", "periodKey", "proofKey", "recordKey");
   for (const c of flatten(schema.components)) {
     fix(c.visibleWhen);
@@ -161,3 +162,11 @@ export function parseSchema(text: string): FormSchema {
   });
   return { titleKey: schema.titleKey ?? null, components: walk(schema.components) };
 }
+
+/** 可以拿來決定「這一關給誰」的員工欄位。 */
+export const pickersOf = (schema: FormSchema) => inputsOf(schema).filter((c) => c.type === "employee").map((c) => ({ key: c.key, label: c.label || c.key }));
+/** 流程圖上這一關寫誰處理；還沒選好就是 undefined。 */
+export const handlerName = (s: StageSetting, roles: Role[], pickers: { key: string; label: string }[]) =>
+  s.roleId === "@person" ? s.personName ?? undefined
+  : s.roleId === "@field" ? ((f) => f && tr("「{0}」選的人", f.label))(pickers.find((p) => p.key === s.fieldKey))
+  : roles.find((r) => r.id === s.roleId)?.name;

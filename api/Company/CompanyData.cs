@@ -7,12 +7,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Company;
 
-/// <summary>關卡可以指定給申請人的主管或申請人本人，寫在 StageSetting.RoleId 裡，和一般角色代號並列。</summary>
+/// <summary>關卡可以指定給申請人的主管、申請人本人、固定的某個人或表單裡選的人，寫在 StageSetting.RoleId 裡，和一般角色代號並列。</summary>
 public static class Approvers
 {
-    public const string Manager = "@manager", Upper = "@manager2", Applicant = "@applicant";
-    public static readonly (string Id, string Name)[] All = [(Manager, "申請人的直屬主管"), (Upper, "申請人的上兩層主管"), (Applicant, "申請人本人")];
+    public const string Manager = "@manager", Upper = "@manager2", Applicant = "@applicant", Person = "@person", Field = "@field";
+    public static readonly (string Id, string Name)[] All = [(Manager, "申請人的直屬主管"), (Upper, "申請人的上兩層主管"), (Applicant, "申請人本人"), (Person, "指定的人"), (Field, "表單裡選的人")];
     public static bool IsManager(string? id) => id is Manager or Upper;
+    /// <summary>指名給某個人的：固定的人、表單裡選的人，或轉給別人之後。</summary>
+    public static bool IsNamed(string? id) => id is Person or Field;
 
     /// <summary>主管不夠兩層時，由最上面那一位處理。</summary>
     public static Employee? Pick(string? id, IReadOnlyList<Employee> managers) =>
@@ -82,8 +84,9 @@ public sealed partial class CompanyData
 
     /// <param name="values">送來的值：裡面提到的員工和日期決定要讀哪些資料。</param>
     /// <param name="left">離職的人也要讀，離職結算才用。</param>
+    /// <param name="people">另外還要讀的員工編號。</param>
     /// <param name="exceptCase">不把這個案件自己保留的假算進去。</param>
-    public static async Task<CompanyData> LoadAsync(BpmDb db, string userId, JsonObject? values, TimeProvider clock, CancellationToken ct, int? exceptCase = null, bool left = false)
+    public static async Task<CompanyData> LoadAsync(BpmDb db, string userId, JsonObject? values, TimeProvider clock, CancellationToken ct, int? exceptCase = null, bool left = false, IEnumerable<string>? people = null)
     {
         var setting = await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new();
         var today = Today_(clock, setting);
@@ -98,11 +101,11 @@ public sealed partial class CompanyData
             next = boss?.ManagerId;
         }
 
-        var ids = Refs(values).ToHashSet();
+        var ids = Refs(values).Concat(people ?? []).ToHashSet();
         if (me?.DelegateId is { } d) ids.Add(d);
-        var people = await db.Employees.AsNoTracking().Where(e => ids.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
-        if (me is not null) people[me.Id] = me;
-        foreach (var m in managers) people[m.Id] = m;
+        var found = await db.Employees.AsNoTracking().Where(e => ids.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
+        if (me is not null) found[me.Id] = me;
+        foreach (var m in managers) found[m.Id] = m;
 
         var shifts = await db.Shifts.AsNoTracking().ToDictionaryAsync(s => s.Id, ct);
         var standard = shifts.GetValueOrDefault(me?.ShiftId ?? "") ?? shifts.GetValueOrDefault(setting.DefaultShiftId)
@@ -125,7 +128,7 @@ public sealed partial class CompanyData
         var dayMinutes = share is { } part ? whole * part : schedule.StandardMinutes;
         return new()
         {
-            Applicant = me, Managers = managers, Today = today, People = people,
+            Applicant = me, Managers = managers, Today = today, People = found,
             Schedule = schedule, LeaveDayMinutes = dayMinutes, PartTime = share, LeaveTypes = types,
             Grants = me is null ? [] : [.. AnnualLeave.Merge(stored, types.SelectMany(t => AnnualLeave.Grants(t, me, dayMinutes, until)))],
             Records = [.. records.Where(r => r.EmployeeId == me?.Id)],

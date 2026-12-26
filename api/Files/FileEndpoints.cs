@@ -51,7 +51,7 @@ public static class FileEndpoints
             if (file?.CaseId is { } caseId)
             {
                 var access = await Access.LoadAsync(db, me, clock, ct);
-                var c = await access.Visible(db.Cases.AsNoTracking().Include(x => x.FormVersion).Include(x => x.Nodes)).FirstOrDefaultAsync(x => x.Id == caseId, ct);
+                var c = await access.Visible(db.Cases.AsNoTracking().Include(x => x.FormVersion).Include(x => x.Nodes).ThenInclude(n => n.Signers)).FirstOrDefaultAsync(x => x.Id == caseId, ct);
                 allowed = c is not null && (allowed || Redaction.For(Json.Read<FormSchema>(c.FormVersion.SchemaJson), c, access).CanSeeFile(Json.Read<JsonObject>(c.DataJson), id));
             }
             var path = Path.Combine(Path.GetFullPath(o.FilesPath), id.ToString("N"));

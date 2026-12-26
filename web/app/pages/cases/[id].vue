@@ -21,35 +21,40 @@
       </div>
 
       <div v-show="tab === 'content'" class="body" role="tabpanel">
-        <section v-for="n in stuck" :key="n.nodeId" class="panel panel--stuck" role="alert">
-          <h2 class="t-h3">{{ tr("卡在「{0}」", n.name) }}</h2>
-          <p class="mt-2">{{ n.reason }}</p>
-          <button v-if="n.canReopen" class="btn-ink btn-ink--sm mt-4" @click="act(`/cases/${c.id}/nodes/${n.nodeId}/reopen`, tr('可以重新填寫這一關了'))">{{ tr("重新填寫這一關") }}</button>
-          <p v-else class="note mt-2">{{ c.isMine ? tr("可以撤回後改內容再送一次。") : tr("請申請人撤回後修正，或請流程管理員調整流程。") }}</p>
-        </section>
+        <div class="min-w-0">
+          <section v-for="n in stuck" :key="n.nodeId" class="panel panel--stuck" role="alert">
+            <h2 class="t-h3">{{ tr("卡在「{0}」", n.name) }}</h2>
+            <p class="mt-2">{{ n.reason }}</p>
+            <button v-if="n.canReopen" class="btn-ink btn-ink--sm mt-4" @click="act(`/cases/${c.id}/nodes/${n.nodeId}/reopen`, tr('可以重新填寫這一關了'))">{{ tr("重新填寫這一關") }}</button>
+            <p v-else class="note mt-2">{{ c.isMine ? tr("可以撤回後改內容再送一次。") : tr("請申請人撤回後修正，或請流程管理員調整流程。") }}</p>
+          </section>
 
-        <section v-for="n in handle" :key="n.nodeId" class="panel">
-          <h2 class="t-h2">{{ tr("輪到你：{0}", n.name) }}</h2>
-          <p v-if="!ownFields(n.nodeId)" class="note mt-2">{{ tr("這一關沒有要填的欄位，確認做完就可以往下走。") }}</p>
-          <FormRenderer :schema="c.schema" :values="drafts[n.nodeId]!" view="stage" :stage="n.nodeId" :server-errors="serverErrors[n.nodeId]" :calc="{ caseId: c.id }" class="mt-5" @submit="complete(n)" @reset="drafts[n.nodeId] = stageValues(n.nodeId)">
-            <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" :disabled="busy" @click="submit">{{ tr("完成這一關") }}</button></template>
-          </FormRenderer>
-        </section>
+          <section v-for="n in handle" :key="n.nodeId" class="panel">
+            <h2 class="t-h2">{{ tr("輪到你：{0}", n.name) }}</h2>
+            <p v-if="!ownFields(n.nodeId)" class="note mt-2">{{ tr("這一關沒有要填的欄位，確認做完就可以往下走。") }}</p>
+            <FormRenderer :schema="c.schema" :values="drafts[n.nodeId]!" view="stage" :stage="n.nodeId" :server-errors="serverErrors[n.nodeId]" :calc="{ caseId: c.id }" class="mt-5" @submit="complete(n)" @reset="drafts[n.nodeId] = stageValues(n.nodeId)">
+              <template #default="{ submit, hasSubmit }"><button v-if="!hasSubmit" type="button" class="btn-ink mt-6" :disabled="busy" @click="submit">{{ tr("完成這一關") }}</button></template>
+            </FormRenderer>
+          </section>
 
-        <section v-if="others.length" class="waiting">
-          <p v-for="n in others" :key="n.nodeId">
-            <span>{{ tr("「{0}」等{1}處理", n.name, n.roleName) }}</span>
-            <button v-for="u in people(n)" :key="u.id" class="tool" @click="session.switchTo(u.id)">{{ tr("切換成{0}", u.name) }}</button>
-          </p>
-        </section>
+          <section v-if="others.length" class="waiting">
+            <p v-for="n in others" :key="n.nodeId">
+              <span>{{ tr("「{0}」等{1}處理", n.name, n.roleName) }}</span>
+              <button v-for="u in people(n)" :key="u.id" class="tool" @click="session.switchTo(u.id)">{{ tr("切換成{0}", u.name) }}</button>
+            </p>
+          </section>
 
-        <section :class="{ 'mt-7': handle.length || stuck.length || others.length }">
-          <FormRenderer :schema="c.schema" :values="c.data" view="read" />
-          <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">{{ tr("請假明細{0}", c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "") }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
-        </section>
+          <section :class="{ 'mt-7': handle.length || stuck.length || others.length }">
+            <FormRenderer :schema="c.schema" :values="c.data" view="read" />
+            <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">{{ tr("請假明細{0}", c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "") }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
+          </section>
+        </div>
+        <aside class="min-w-0">
+          <h2 class="t-h2">{{ tr("經過") }}</h2>
+          <CaseTimeline class="mt-3" :events="c.events" :schema="c.schema" :applicant="c.applicantName" />
+        </aside>
       </div>
       <FlowSheet v-if="tab === 'flow'" class="mt-5" role="tabpanel" :flow="c.flow" :states="states" :taken="c.takenEdges" :subs="subs" />
-      <CaseTimeline v-if="tab === 'history'" class="body" role="tabpanel" :events="c.events" :schema="c.schema" :applicant="c.applicantName" />
     </template>
   </div>
 </template>
@@ -62,7 +67,7 @@ const route = useRoute();
 const c = ref<CaseDetail | null>(null);
 const problem = ref("");
 const busy = ref(false);
-const TABS = [{ id: "content", name: tr("內容") }, { id: "flow", name: tr("流程圖") }, { id: "history", name: tr("經過") }];
+const TABS = [{ id: "content", name: tr("內容") }, { id: "flow", name: tr("流程圖") }];
 const tab = ref(TABS.some((t) => t.id === route.query.tab) ? String(route.query.tab) : "content");
 watch(tab, (t) => window.history.replaceState(window.history.state, "", `${route.path}?tab=${t}`));
 const drafts = reactive<Record<string, FormValues>>({});
@@ -126,7 +131,8 @@ onMounted(load);
 
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem; }
-.body { max-width: 52rem; margin-top: 1.5rem; }
+.body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem 3rem; margin-top: 1.5rem; }
+@media (max-width: 900px) { .body { grid-template-columns: minmax(0, 1fr); } }
 .panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 2px solid var(--ui-primary); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); }
 .panel + .panel, .panel + .waiting { margin-top: 1rem; }
 .panel--stuck { border-color: var(--ui-error); }

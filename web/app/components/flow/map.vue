@@ -1,7 +1,7 @@
 <template>
-  <div class="map" :class="{ 'is-run': !!states, 'is-fixed': view }">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :nodes-draggable="false" :nodes-connectable="false" :elements-selectable="false" :zoom-on-scroll="!view" :zoom-on-pinch="!view" :pan-on-drag="!view" :prevent-scrolling="!view" :default-viewport="view" :zoom-on-double-click="false" @edge-click="pinned = Number($event.edge.id)" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pinned = null" @nodes-initialized="reset(0)">
-      <Background v-if="!view" :gap="26" :size="1" />
+  <div class="map" :class="{ 'is-run': !!states, 'is-roam': roam }">
+    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :nodes-draggable="false" :nodes-connectable="false" :elements-selectable="false" :zoom-on-scroll="!roam" :pan-on-scroll="roam" :translate-extent="extent" :zoom-on-double-click="false" @edge-click="pinned = Number($event.edge.id)" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pinned = null" @nodes-initialized="reset(0)">
+      <Background :gap="26" :size="1" />
       <template #node-stage="{ data }">
         <button type="button" class="node" :class="[`is-${data.state ?? 'none'}`, { 'is-focus': focus?.includes(data.id), 'is-dim': focus?.length && !focus.includes(data.id), 'is-edge': data.type !== 1 }]" @click="emit('pick', data.id)">
           <Handle type="target" :position="Position.Top" /><Handle type="source" :position="Position.Bottom" />
@@ -10,13 +10,13 @@
         </button>
       </template>
     </VueFlow>
-    <div v-if="!view" class="map-tools">
+    <div class="map-tools">
       <button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button>
       <button type="button" class="tool" :aria-label="tr('縮小')" @click="zoomOut({ duration: 200 })">－</button>
       <button type="button" class="tool" @click="fitView({ duration: 400, padding: 0.08 })">{{ tr("全圖") }}</button>
-      <button v-if="states" type="button" class="tool" @click="reset(400)">{{ route ? tr("這條路線") : tr("目前位置") }}</button>
+      <button v-if="states && (route || here.length)" type="button" class="tool" @click="reset(400)">{{ route ? tr("這條路線") : tr("目前位置") }}</button>
     </div>
-    <ul v-if="states && !view" class="legend" aria-hidden="true">
+    <ul v-if="states" class="legend" aria-hidden="true">
       <li class="is-done">{{ tr("走過") }}</li><li class="is-waiting">{{ tr("停在這裡") }}</li><li class="is-joining">{{ tr("等其他分支") }}</li><li class="is-stuck">{{ tr("卡住") }}</li><li class="is-none">{{ tr("未走到") }}</li>
     </ul>
     <p v-if="caption" class="map-caption" role="status">{{ caption }}</p>
@@ -30,11 +30,11 @@ import "@vue-flow/core/dist/style.css";
 import type { FlowSnapshot, NodeState } from "~/types/bpm";
 
 const props = defineProps<{
-  flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; view?: { x: number; y: number; zoom: number }; route?: string[];
+  flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; roam?: boolean; route?: string[];
 }>();
 const emit = defineEmits<{ pick: [id: string] }>();
 const flowId = `map-${useId()}`;
-const { fitView, zoomIn, zoomOut, setCenter, setViewport } = useVueFlow(flowId);
+const { fitView, zoomIn, zoomOut, setCenter, setViewport, dimensions } = useVueFlow(flowId);
 const hovered = ref<number | null>(null);
 const pinned = ref<number | null>(null);
 
@@ -60,15 +60,24 @@ const caption = computed(() => {
   return e ? tr("{0}：{1}", `${name(e.sourceNodeId)} → ${name(e.targetNodeId)}`, describeCondition(e.condition)) : "";
 });
 
-// view：外面決定位置和大小，自己不縮放也不拖曳
-watch(() => props.view, (v) => { if (v) setViewport(v); });
+const here = computed(() => Object.entries(props.states ?? {}).filter(([, s]) => s === "waiting" || s === "stuck").map(([id]) => id));
+// 拖曳有範圍，圖不會被拉到找不到
+const extent = computed<[[number, number], [number, number]] | undefined>(() => {
+  if (!props.roam) return undefined;
+  const xs = props.flow.nodes.map((n) => n.positionX), ys = props.flow.nodes.map((n) => n.positionY);
+  return [[Math.min(...xs) - 600, Math.min(...ys) - 400], [Math.max(...xs) + 760, Math.max(...ys) + 480]];
+});
 
 /** 有進行中的關卡就對準它，不然看全圖。 */
 function reset(duration: number) {
-  if (props.view) return void setViewport(props.view);
-  const here = Object.entries(props.states ?? {}).filter(([, s]) => s === "waiting" || s === "stuck").map(([id]) => id);
+  if (props.roam) {
+    // 照看得清楚的大小打開：停著的關卡放中間，不然從最上面開始，其餘用拖的看
+    const at = props.flow.nodes.find((n) => here.value.includes(n.id)) ?? props.flow.nodes.reduce((a, b) => (b.positionY < a.positionY ? b : a));
+    const { width, height } = dimensions.value;
+    return void setViewport({ x: width / 2 - at.positionX - 80, y: here.value.length ? height / 2 - at.positionY - 26 : 24 - at.positionY, zoom: 1 }, { duration });
+  }
   if (props.route) return void fit(props.route);
-  fitView({ duration, padding: here.length ? 0.6 : 0.08, nodes: here.length ? here : undefined, maxZoom: 1 });
+  fitView({ duration, padding: here.value.length ? 0.6 : 0.08, nodes: here.value.length ? here.value : undefined, maxZoom: 1 });
 }
 function center(id: string) {
   const n = props.flow.nodes.find((x) => x.id === id);
@@ -108,8 +117,6 @@ defineExpose({ center, reset, fit });
 .map .legend .is-none::before { border-style: dashed; background: none; }
 .map-caption { position: absolute; inset: auto 0.6rem 0.6rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-bg-elevated); font-size: 0.875rem; line-height: 1.5; pointer-events: none; }
 .map.is-run .map-caption { bottom: 2.75rem; }
-.map.is-fixed { min-height: 0; }
-.map.is-fixed .node { cursor: default; }
-.map.is-fixed .map-caption { position: fixed; inset: auto auto 1rem 50%; z-index: 20; max-width: calc(100vw - 2rem); transform: translateX(-50%); }
+.map.is-roam .node { cursor: grab; }
 @media (max-width: 640px) { .map.is-run .map-caption { bottom: 4rem; } }
 </style>

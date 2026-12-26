@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bpm.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,8 @@ public static class DevSwitch
 {
     public const string Mode = "DevSwitch";
     public const string Header = "X-Dev-User";
+    /// <summary>匯入以前的紀錄時，說這個動作是什麼時候做的（UTC）。</summary>
+    public const string TimeHeader = "X-Dev-Time";
 
     public sealed record DevUser(string Id, string Name, string Title, string[] Roles);
 
@@ -29,6 +32,8 @@ public static class DevSwitch
         new("cfo", "高雅琪", "財務長", ["cfo"]),
         new("ceo", "陸承恩", "總經理", ["ceo"]),
         new("board", "范書瑋", "董事會秘書", ["board"]),
+        new("it", "羅子晴", "資訊人員", ["it"]),
+        new("warehouse", "江柏宇", "倉管", ["warehouse"]),
         new("audit", "梁庭瑜", "內部稽核", ["audit"]),
         new("hr", "林書妤", "人資", ["hr"]),
         new("designer", "戴明哲", "流程管理員", ["designer"]),
@@ -38,6 +43,7 @@ public static class DevSwitch
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HeaderCurrentUser>();
+        services.AddSingleton<TimeProvider, HeaderClock>();
     }
 
     public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", async (string? q, BpmDb db, CancellationToken ct) =>
@@ -50,6 +56,12 @@ public static class DevSwitch
             .OrderBy(e => e.Id).Take(30).Select(e => new { e.UserId, e.Name, e.Department, e.Title }).ToListAsync(ct);
         return fixedUsers.Where(u => u.Name.Contains(text) || u.Title.Contains(text, StringComparison.OrdinalIgnoreCase)).Concat(staff.Select(e => new DevUser(e.UserId, e.Name, $"{e.Department} {e.Title}".Trim(), [])));
     });
+
+    private sealed class HeaderClock(IHttpContextAccessor http) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() =>
+            DateTimeOffset.TryParse(http.HttpContext?.Request.Headers[TimeHeader].ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at) ? at : base.GetUtcNow();
+    }
 
     private sealed class HeaderCurrentUser(IHttpContextAccessor http, BpmDb db) : ICurrentUser
     {

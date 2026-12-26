@@ -6,7 +6,8 @@ import { cp, mkdir, rm } from "node:fs/promises";
 import { cpus } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { client, must, pool, random, startServer, waitReady } from "./client.mjs";
-import { flow, home } from "./real-data.mjs";
+import { home } from "./real-data.mjs";
+import { travel as travelName } from "./real-flows.mjs";
 
 const levels = process.argv.slice(2).map(Number).filter((n) => n > 0);
 if (!levels.length) levels.push(10, 50, 200, 500, 1000);
@@ -26,10 +27,10 @@ try {
   const call = client(base, Math.max(...levels, 64));
   const staff = (await must(call("hr", "GET", "/api/company/employees"))).items.filter((e) => /^N\d/.test(e.id) && e.managerId).map((e) => ({ ...e, no: e.id, id: e.userId }));
   const forms = await must(call("designer", "GET", "/api/forms"));
-  const travel = forms.find((f) => f.name === flow.name).id;
+  const travel = forms.find((f) => f.name === travelName).id;
   const leave = forms.find((f) => f.name === "請假申請").id;
   const report = (n) => ({ formId: travel, submit: true, values: { 單號: `壓測 ${n}`, 金額: 100, 預算編號: "", 初審方式: "行政初審" } });
-  const approve = { values: { 初審結果: "核准", 要預算負責人: "不用" } };
+  const approve = { values: { 行政初審結果: "核准" } };
 
   // ---- 1. 混合使用：看待辦、翻案件、開案件、送件、簽核 ----
   const rnd = random(20261226);

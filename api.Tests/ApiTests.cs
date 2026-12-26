@@ -57,6 +57,16 @@ public class ApiTests(ApiFactory app) : IClassFixture<ApiFactory>
         return v;
     }
 
+    [Fact]
+    public async Task Old_records_keep_their_dates_only_when_switching_users_is_on()
+    {
+        var c = app.As("applicant");
+        c.DefaultRequestHeaders.Add("X-Dev-Time", "2018-03-05T09:30:00+01:00");
+        var form = (await c.GetFromJsonAsync<JsonArray>("/api/apply"))![0]!["id"]!.GetValue<int>();
+        var id = (await (await c.PostAsJsonAsync("/api/cases", new { formId = form, submit = false, values = new { } })).Content.ReadFromJsonAsync<JsonNode>())!["id"];
+        Assert.Equal("2018-03-05T08:30:00Z", (await app.As("applicant").GetFromJsonAsync<JsonNode>($"/api/cases/{id}"))!["createdAt"]!.ToString()[..19] + "Z");
+    }
+
     private async Task<int> Submit(JsonObject values, string user = "applicant")
     {
         var res = await app.As(user).PostAsJsonAsync("/api/cases", new { formId = 1, values, submit = true });

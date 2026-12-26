@@ -17,10 +17,11 @@ export function startServer(store, base, extra = {}) {
 export const client = (base, connections = 64) => {
   const agent = new http.Agent({ keepAlive: true, maxSockets: connections });
   const { hostname, port } = new URL(base);
-  /** 不丟例外：連線失敗回 status 0，讓呼叫的人自己算進失敗。 */
-  return (user, method, path, body) => new Promise((done) => {
+  /** at 是這個動作原本發生的時間，匯入舊紀錄才需要。
+   *  不丟例外：連線失敗回 status 0，讓呼叫的人自己算進失敗。 */
+  return (user, method, path, body, at) => new Promise((done) => {
     const raw = body === undefined ? undefined : Buffer.isBuffer(body?.raw) ? body.raw : Buffer.from(JSON.stringify(body));
-    const req = http.request({ agent, hostname, port, method, path, timeout: 60_000, headers: { "X-Dev-User": user, ...(raw && { "Content-Type": body.type ?? "application/json", "Content-Length": raw.length }) } }, (res) => {
+    const req = http.request({ agent, hostname, port, method, path, timeout: 60_000, headers: { "X-Dev-User": user, ...(at && { "X-Dev-Time": new Date(at).toISOString() }), ...(raw && { "Content-Type": body.type ?? "application/json", "Content-Length": raw.length }) } }, (res) => {
       const chunks = [];
       res.on("data", (c) => chunks.push(c));
       res.on("error", (e) => done({ status: 0, data: e.message }));

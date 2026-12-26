@@ -1,10 +1,16 @@
 import { lang, tr } from "~/utils/tr";
 import type { CaseStatus } from "~/types/bpm";
 
-const full = new Intl.DateTimeFormat(lang, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const time = { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false } as const;
+const full = new Intl.DateTimeFormat(lang, time), withYear = new Intl.DateTimeFormat(lang, { year: "numeric", ...time });
 const day = new Intl.DateTimeFormat(lang, { year: "numeric", month: "2-digit", day: "2-digit" });
 
-export const formatTime = (iso?: string) => (iso ? full.format(new Date(iso)) : "");
+/** 不是今年的才寫年份。 */
+export function formatTime(iso?: string) {
+  if (!iso) return "";
+  const at = new Date(iso);
+  return (at.getFullYear() === new Date().getFullYear() ? full : withYear).format(at);
+}
 export const formatDay = (iso?: string) => (iso ? day.format(new Date(iso)) : "");
 export function timeAgo(iso: string) {
   const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);

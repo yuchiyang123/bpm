@@ -86,7 +86,10 @@ export type CaseSummary = {
 export type CaseForm = { id: number; name: string; category: string; categoryName: string; count: number };
 export type CasePage = { forms: CaseForm[]; items: CaseSummary[]; total: number; page: number; pageSize: number; counts: Partial<Record<CaseStatus, number>> };
 export type Todo = { caseId: number; no: string; title: string; formName: string; applicantName: string; nodeId: string; stageName: string; roleName: string; since: string; kind: "handle" | "sign" | "revise" };
-export type CaseSigner = { id: number; userId: string; name: string; state: "asked" | "agreed" | "objected"; reason: string; comment: string; askedBy?: string; answeredAt?: string; canAnswer: boolean };
+export type CaseSigner = { id: number; userId: string; name: string; state: "asked" | "agreed" | "objected"; reason: string; comment: string; askedBy?: string; answeredAt?: string; canAnswer: boolean; askFiles: FileValue[]; files: FileValue[] };
+/** 案件歷程裡的人，用登入帳號對。id 是員工編號。 */
+export type CasePerson = { id: string; department: string; title: string; photoId?: string | null };
+export type PersonCard = CasePerson & { name: string; email: string; extension: string; active: boolean; online: boolean; loginAt?: string | null };
 /** 送出前推算的路線。until 是推算到哪一關為止，沒有代表走得到結束。 */
 export type RoutePlan = { flow: FlowSnapshot; nodes: string[]; edges: number[]; handlers: Record<string, string>; until?: string | null };
 export type CaseNode = {
@@ -98,11 +101,12 @@ export type CaseEvent = {
   id: number; at: string; type: "submitted" | "waiting" | "completed" | "autoPassed" | "joining" | "notice" | "stuck" | "finished" | "withdrawn" | "reopened"
     | "transferred" | "signerAsked" | "signerAgreed" | "signerObjected" | "signerCancelled" | "returned" | "resubmitted";
   nodeId?: string; nodeName?: string; actorName?: string; roleName?: string; message?: string; actionType?: number; data?: FormValues;
+  actorId?: string; personId?: string; files: FileValue[];
 };
 export type CaseDetail = {
   id: number; no: string; title: string; formId: number; formName: string; formNumber: number; applicantName: string; isMine: boolean;
   status: CaseStatus; outcome?: string; createdAt: string; submittedAt?: string; finishedAt?: string; data: FormValues; schema: FormSchema;
-  flow: FlowSnapshot; stageRoles: Record<string, string>; nodes: CaseNode[]; takenEdges: number[]; events: CaseEvent[]; canWithdraw: boolean;
+  flow: FlowSnapshot; stageRoles: Record<string, string>; nodes: CaseNode[]; takenEdges: number[]; events: CaseEvent[]; people: Record<string, CasePerson>; canWithdraw: boolean;
   leaveParts?: DayPart[]; leaveState?: "held" | "approved" | "cancelled";
 };
 
@@ -125,7 +129,7 @@ export type LeaveType = { id: string; name: string; unit: LeaveUnit; usesQuota: 
 export type CompanySetting = { weeklyOff: string; defaultShiftId: string; utcOffsetMinutes: number };
 export type Company = { setting: CompanySetting; shifts: Shift[]; leaveTypes: LeaveType[]; employees: number };
 export type Employee = {
-  id: string; userId: string; name: string; department: string; title: string; email: string; managerId?: string | null; managerName?: string;
+  id: string; userId: string; name: string; department: string; title: string; email: string; extension: string; photoId?: string | null; managerId?: string | null; managerName?: string;
   delegateId?: string | null; delegateName?: string; delegateFrom?: string | null; delegateTo?: string | null; hireDate?: string | null; seniorityDate?: string | null; endDate?: string | null; weeklyHours?: number | null; shiftId?: string | null; active: boolean; custom: Record<string, string>;
 };
 export type Settlement = { name: string; lastDay: string; seniority: string; dayWage?: number | null; lines: { typeName: string; days: number; hours: number; pay?: number | null; how: string }[]; notes: string[] };

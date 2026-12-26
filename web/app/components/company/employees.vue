@@ -18,6 +18,11 @@
     <UModal v-model:open="open" :title="isNew ? tr('新增員工') : form.name" :description="tr('主管用來決定請假由誰簽。代理人在主管請假期間，或你指定的日期內，可以代簽。')">
       <template #body>
         <form id="employee" class="grid2" @submit.prevent="save">
+          <div class="photo wide">
+            <PersonAvatar :user="form.userId" :name="form.name || '?'" :photo-id="form.photoId" :preview="preview" :size="56" />
+            <label class="btn-ink btn-ink--ghost btn-ink--sm pickphoto">{{ tr("選頭像") }}<input type="file" accept="image/*" :disabled="busy" @change="pickPhoto"></label>
+            <button v-if="form.photoId" type="button" class="tool" @click="form.photoId = null; preview = ''">{{ tr("移除") }}</button>
+          </div>
           <label class="f"><span>{{ tr("員工編號") }}</span><input v-model.trim="form.id" class="input input--sm" :disabled="!isNew" required maxlength="50"></label>
           <label class="f"><span>{{ tr("姓名") }}</span><input v-model.trim="form.name" class="input input--sm" required maxlength="100"></label>
           <label class="f"><span>{{ tr("部門") }}</span><input v-model.trim="form.department" class="input input--sm" maxlength="100"></label>
@@ -33,6 +38,7 @@
           <label class="f"><span>{{ tr("固定班別") }}</span><select v-model="form.shiftId" class="input input--sm"><option :value="null">{{ tr("公司預設") }}</option><option v-for="s in company.shifts" :key="s.id" :value="s.id">{{ s.name }}</option></select></label>
           <label class="f"><span>{{ tr("登入帳號") }}</span><input v-model.trim="form.userId" class="input input--sm" :placeholder="tr('空白就用員工編號')" maxlength="100"></label>
           <label class="f"><span>Email</span><input v-model.trim="form.email" type="email" class="input input--sm" maxlength="200"></label>
+          <label class="f"><span>{{ tr("分機") }}</span><input v-model.trim="form.extension" class="input input--sm" maxlength="20"></label>
           <label class="ck"><input v-model="form.active" type="checkbox">{{ tr("在職") }}</label>
           <p v-if="form.weeklyHours" class="note wide">{{ tr("特休照每週工時的比例給。固定班別要選他實際上班的時間；不是每天都上班的人，要在班表排休，請假天數才會對。") }}</p>
           <dl v-if="Object.keys(form.custom).length" class="extra"><template v-for="(v, k) in form.custom" :key="k"><dt>{{ k }}</dt><dd>{{ v }}</dd></template></dl>
@@ -46,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Company, Employee } from "~/types/bpm";
+import type { Company, Employee, FileValue } from "~/types/bpm";
 import type { RefValue } from "~/kit/define";
 defineProps<{ company: Company }>();
 const session = useSession();
@@ -58,8 +64,25 @@ const settling = ref(false);
 const isNew = ref(false);
 const busy = ref(false);
 const problem = ref("");
-const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, seniorityDate: null, endDate: null, weeklyHours: null, shiftId: null });
+const blank = (): Employee => ({ id: "", userId: "", name: "", department: "", title: "", email: "", extension: "", photoId: null, active: true, custom: {}, managerId: null, delegateId: null, delegateFrom: null, delegateTo: null, hireDate: null, seniorityDate: null, endDate: null, weeklyHours: null, shiftId: null });
 const form = ref<Employee>(blank());
+
+const preview = ref("");
+async function pickPhoto(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  busy.value = true;
+  problem.value = "";
+  try {
+    const small = await squarePhoto(file).catch(() => { throw new Error(tr("看不懂這張圖片，請換 JPG 或 PNG。")); });
+    const body = new FormData();
+    body.append("file", small);
+    form.value.photoId = (await session.api<FileValue>("/files", { method: "POST", body })).id;
+    preview.value = URL.createObjectURL(small);
+  } catch (x) { problem.value = (x as Error).message; } finally { busy.value = false; }
+}
 
 let ticket = 0;
 async function load() {
@@ -73,6 +96,7 @@ function edit(e?: Employee) {
   isNew.value = !e;
   form.value = { ...blank(), ...(e ? JSON.parse(JSON.stringify(e)) : {}) };
   problem.value = "";
+  preview.value = "";
   open.value = true;
 }
 const ref_ = (k: "manager" | "delegate"): RefValue | null => (form.value[`${k}Id`] ? { id: form.value[`${k}Id`]!, name: form.value[`${k}Name`] ?? form.value[`${k}Id`]! } : null);
@@ -96,6 +120,10 @@ async function save() {
 .line { width: 100%; grid-template-columns: 5rem minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); text-align: left; cursor: pointer; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1rem; }
 .wide { grid-column: 1 / -1; }
+.photo { display: flex; align-items: center; gap: 0.75rem; }
+.pickphoto { position: relative; }
+.pickphoto:has(:focus-visible) { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+.pickphoto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .extra { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ui-border); font-size: 0.875rem; }
 .extra dt { color: var(--ui-text-muted); }
 @media (max-width: 700px) { .line { grid-template-columns: 4rem minmax(0, 1fr); } .line > :nth-child(n + 3) { grid-column: 2; } .line > :empty { display: none; } }

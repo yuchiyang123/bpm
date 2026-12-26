@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Bpm.Api.Company;
+using Bpm.Api.Components;
 using Bpm.Api.Data;
 using Bpm.Api.Flow;
 using Bpm.Api.Forms;
@@ -12,8 +13,8 @@ public sealed record SubmitCase(int FormId, JsonObject Values, bool Submit);
 public sealed record DraftValues(JsonObject Values, bool Submit);
 public sealed record StageValues(JsonObject Values);
 public sealed record TransferTo(string? PersonId, string? Reason);
-public sealed record AskSigners(List<string>? People, string? Reason);
-public sealed record SignerAnswer(bool Agree, string? Comment);
+public sealed record AskSigners(List<string>? People, string? Reason, List<Guid>? Files = null);
+public sealed record SignerAnswer(bool Agree, string? Comment, List<Guid>? Files = null);
 /// <param name="To">退回到哪一關；空的是申請人。</param>
 public sealed record ReturnTo(string? To, string? Reason);
 public sealed record CaseSummary(int Id, string No, string Title, string FormName, string ApplicantName, CaseStatus Status, string? Outcome, List<string> CurrentStages, DateTime UpdatedAt, DateTime? SubmittedAt);
@@ -22,14 +23,16 @@ public sealed record CaseForm(int Id, string Name, string Category, string Categ
 public sealed record CasePage(List<CaseSummary> Items, int Total, int Page, int PageSize, Dictionary<string, int> Counts, List<CaseForm> Forms);
 public sealed record Todo(int CaseId, string No, string Title, string FormName, string ApplicantName, string NodeId, string StageName, string RoleName, DateTime Since, TodoKind Kind = TodoKind.Handle);
 public enum TodoKind { Handle, Sign, Revise }
-public sealed record SignerView(int Id, string UserId, string Name, SignerState State, string Reason, string Comment, string? AskedBy, DateTime? AnsweredAt, bool CanAnswer);
+public sealed record SignerView(int Id, string UserId, string Name, SignerState State, string Reason, string Comment, string? AskedBy, DateTime? AnsweredAt, bool CanAnswer, List<FileRef> AskFiles, List<FileRef> Files);
+/// <summary>歷程裡出現的人。Id 是員工編號。</summary>
+public sealed record CasePerson(string Id, string Department, string Title, Guid? PhotoId);
 public sealed record StageRef(string NodeId, string Name);
 public sealed record CaseNodeView(string NodeId, string Name, NodeState State, string? RoleId, string? RoleName, string? AssigneeId, string? Reason, DateTime ArrivedAt, DateTime? CompletedAt, string? CompletedBy, bool CanHandle, bool CanReopen,
     bool CanManage, bool CanTransfer, List<SignerView> Signers, List<StageRef> ReturnTo);
-public sealed record CaseEventView(int Id, DateTime At, CaseEventType Type, string? NodeId, string? NodeName, string? ActorName, string? RoleName, string? Message, int? ActionType, JsonObject? Data);
+public sealed record CaseEventView(int Id, DateTime At, CaseEventType Type, string? NodeId, string? NodeName, string? ActorName, string? RoleName, string? Message, int? ActionType, JsonObject? Data, string? ActorId, string? PersonId, List<FileRef> Files);
 public sealed record CaseDetail(int Id, string No, string Title, int FormId, string FormName, int FormNumber, string ApplicantName, bool IsMine, CaseStatus Status, string? Outcome,
     DateTime CreatedAt, DateTime? SubmittedAt, DateTime? FinishedAt, JsonObject Data, FormSchema Schema, FlowSnapshot Flow, Dictionary<string, string> StageRoles,
-    List<CaseNodeView> Nodes, List<int> TakenEdges, List<CaseEventView> Events, bool CanWithdraw, List<DayPart>? LeaveParts, string? LeaveState);
+    List<CaseNodeView> Nodes, List<int> TakenEdges, List<CaseEventView> Events, bool CanWithdraw, List<DayPart>? LeaveParts, string? LeaveState, Dictionary<string, CasePerson> People);
 
 public static class CaseEndpoints
 {
@@ -121,6 +124,15 @@ public static class CaseEndpoints
             var graph = new FlowGraph(snapshot);
             var flow = hide.Flow(snapshot, binding);
             var shown = hide.Schema(schema, data);
+            static List<FileRef> Files(string? json) => json is null ? [] : Json.Read<List<FileRef>>(json);
+            // 以前的紀錄只有名字，從這個案件裡經手過的人找回是誰；同名的分不出來就不猜
+            var known = c.Nodes.SelectMany(n => new[] { (Name: n.CompletedBy, Id: n.CompletedById), (Name: n.AssigneeName, Id: n.AssigneeId) }.Concat(n.Signers.Select(s => (Name: (string?)s.Name, Id: (string?)s.UserId))))
+                .Append((Name: (string?)c.ApplicantName, Id: (string?)c.ApplicantId)).Where(x => x is { Name: not null, Id: not null }).Distinct().ToLookup(x => x.Name!, x => x.Id!);
+            string? Known(string? name) => name is not null && known[name].ToList() is [var only] ? only : null;
+            string? Actor(CaseEvent e) => e.ActorId ?? Known(e.ActorName);
+            string? Person(CaseEvent e) => e.PersonId ?? (e.Type is CaseEventType.Transferred or CaseEventType.SignerAsked or CaseEventType.SignerCancelled ? Known(e.RoleName) : null);
+            var ids = c.Events.SelectMany(e => new[] { Actor(e), Person(e) }).Concat(c.Nodes.SelectMany(n => n.Signers).Select(s => s.UserId)).OfType<string>().Distinct().ToList();
+            var people = await db.Employees.AsNoTracking().Where(e => ids.Contains(e.UserId)).ToDictionaryAsync(e => e.UserId, e => new CasePerson(e.Id, e.Department, e.Title, e.PhotoId), ct);
             return new CaseDetail(c.Id, No(c.Id), L.T(c.Title), c.FormId, L.T(v.Name), v.Number, c.ApplicantName, mine, c.Status, L.T(c.Outcome), c.CreatedAt, c.SubmittedAt, c.FinishedAt,
                 Translate.Data(schema, hide.Data(data)), Translate.Form(shown), Translate.Flow(flow.Flow),
                 binding.Stages.Where(s => s.Value.Mode != StageMode.Auto).ToDictionary(s => s.Key, s => roles.NameOf(s.Value)),
@@ -134,13 +146,13 @@ public static class CaseEndpoints
                         manage, manage || (waiting && n.RoleId != Approvers.Applicant && me.IsDesigner() && !mine),
                         // 只列這一輪的，退回重走之前的在經過裡看
                         [.. n.Signers.Where(s => s.State is not (SignerState.Handed or SignerState.Cancelled) && s.AskedAt >= n.ArrivedAt).OrderBy(s => s.Id)
-                            .Select(s => new SignerView(s.Id, s.UserId, s.Name, s.State, s.Reason, s.Comment, L.Show(s.AskedBy), s.AnsweredAt, waiting && access.CanSign(c.ApplicantId, s)))],
+                            .Select(s => new SignerView(s.Id, s.UserId, s.Name, s.State, s.Reason, s.Comment, L.Show(s.AskedBy), s.AnsweredAt, waiting && access.CanSign(c.ApplicantId, s), Files(s.AskFilesJson), Files(s.FilesJson)))],
                         manage ? [.. CaseService.ReturnTargets(c, n, graph, binding).Select(t => new StageRef(t.NodeId, L.T(t.Name)))] : []);
                 })],
                 Json.Read<List<int>>(c.TakenEdgesJson),
-                [.. c.Events.Where(e => e.Type != CaseEventType.Notice || !flow.Messages.Contains((e.NodeId ?? "", e.Message))).OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, L.T(e.NodeName), L.Show(e.ActorName), L.Show(e.RoleName), e.Type == CaseEventType.Stuck ? flow.Reason(e.NodeId, e.Message) : L.Show(e.Message), e.ActionType, e.DataJson is null ? null : Translate.Data(schema, hide.Data(Json.Read<JsonObject>(e.DataJson)))))],
+                [.. c.Events.Where(e => e.Type != CaseEventType.Notice || !flow.Messages.Contains((e.NodeId ?? "", e.Message))).OrderBy(e => e.Id).Select(e => new CaseEventView(e.Id, e.At, e.Type, e.NodeId, L.T(e.NodeName), L.Show(e.ActorName), L.Show(e.RoleName), e.Type == CaseEventType.Stuck ? flow.Reason(e.NodeId, e.Message) : L.Show(e.Message), e.ActionType, e.DataJson is null ? null : Translate.Data(schema, hide.Data(Json.Read<JsonObject>(e.DataJson))), Actor(e), Person(e), Files(e.FilesJson)))],
                 mine && (active || c.Status == CaseStatus.Returned), leave is null || hide.Keys.Contains(binding.Leave?.PeriodKey ?? "") ? null : Translate.Days(Json.Read<List<DayPart>>(leave.PartsJson)),
-                leave?.State switch { LeaveState.Held => "held", LeaveState.Approved => "approved", LeaveState.Cancelled => "cancelled", _ => null });
+                leave?.State switch { LeaveState.Held => "held", LeaveState.Approved => "approved", LeaveState.Cancelled => "cancelled", _ => null }, people);
         });
 
         g.MapPut("/{id:int}/draft", async (int id, DraftValues body, CaseService service, CancellationToken ct) =>
@@ -152,9 +164,9 @@ public static class CaseEndpoints
         g.MapPost("/{id:int}/nodes/{nodeId}/complete", async (int id, string nodeId, StageValues body, CaseService service, CancellationToken ct) => { await service.CompleteAsync(id, nodeId, AppException.Need(body.Values), ct); return Results.NoContent(); });
         g.MapPost("/{id:int}/nodes/{nodeId}/reopen", async (int id, string nodeId, CaseService service, CancellationToken ct) => { await service.ReopenAsync(id, nodeId, ct); return Results.NoContent(); });
         g.MapPost("/{id:int}/nodes/{nodeId}/transfer", async (int id, string nodeId, TransferTo body, CaseService service, CancellationToken ct) => { await service.TransferAsync(id, nodeId, body.PersonId ?? "", body.Reason ?? "", ct); return Results.NoContent(); });
-        g.MapPost("/{id:int}/nodes/{nodeId}/signers", async (int id, string nodeId, AskSigners body, CaseService service, CancellationToken ct) => { await service.AskAsync(id, nodeId, body.People ?? [], body.Reason ?? "", ct); return Results.NoContent(); });
+        g.MapPost("/{id:int}/nodes/{nodeId}/signers", async (int id, string nodeId, AskSigners body, CaseService service, CancellationToken ct) => { await service.AskAsync(id, nodeId, body.People ?? [], body.Reason ?? "", body.Files, ct); return Results.NoContent(); });
         g.MapPost("/{id:int}/nodes/{nodeId}/return", async (int id, string nodeId, ReturnTo body, CaseService service, CancellationToken ct) => { await service.ReturnAsync(id, nodeId, body.To, body.Reason ?? "", ct); return Results.NoContent(); });
-        g.MapPost("/{id:int}/signers/{signerId:int}/answer", async (int id, int signerId, SignerAnswer body, CaseService service, CancellationToken ct) => { await service.AnswerAsync(id, signerId, body.Agree, body.Comment, ct); return Results.NoContent(); });
+        g.MapPost("/{id:int}/signers/{signerId:int}/answer", async (int id, int signerId, SignerAnswer body, CaseService service, CancellationToken ct) => { await service.AnswerAsync(id, signerId, body.Agree, body.Comment, body.Files, ct); return Results.NoContent(); });
         g.MapDelete("/{id:int}/signers/{signerId:int}", async (int id, int signerId, CaseService service, CancellationToken ct) => { await service.CancelAskAsync(id, signerId, ct); return Results.NoContent(); });
         g.MapPost("/{id:int}/withdraw", async (int id, CaseService service, CancellationToken ct) => { await service.WithdrawAsync(id, ct); return Results.NoContent(); });
     }

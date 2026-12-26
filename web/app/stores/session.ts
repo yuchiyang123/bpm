@@ -47,13 +47,13 @@ export const useSession = defineStore("session", () => {
     await load();
   }
 
+  const blob = (path: string) => $fetch<Blob>(`/api${path}`, { headers: headers(), responseType: "blob" });
   async function download(path: string, name: string) {
-    const blob = await $fetch<Blob>(`/api${path}`, { headers: headers(), responseType: "blob" });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await blob(path)), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
 
   const title = computed(() => users.value.find((u) => u.id === me.value?.id)?.title ?? "");
-  return { me, users, todos, failed, userId, title, api, load, switchTo, refreshTodos, download };
+  return { me, users, todos, failed, userId, title, api, load, switchTo, refreshTodos, blob, download };
 });

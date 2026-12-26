@@ -23,6 +23,7 @@ const session = useSession();
 const over = ref(false);
 const busy = ref(0);
 const problem = ref("");
+defineExpose({ busy });
 const accept = computed(() => props.c.props?.accept?.map((x) => `.${x}`).join(","));
 
 async function add(picked?: FileList | null) {

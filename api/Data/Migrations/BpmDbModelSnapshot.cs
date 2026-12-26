@@ -95,6 +95,11 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("HireDate")
                         .HasColumnType("TEXT");
 
@@ -105,6 +110,9 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PhotoId")
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("SeniorityDate")
@@ -313,6 +321,23 @@ namespace Bpm.Api.Data.Migrations
                     b.ToTable("LeaveTypes");
                 });
 
+            modelBuilder.Entity("Bpm.Api.Company.Presence", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LoginAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SeenAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Presences");
+                });
+
             modelBuilder.Entity("Bpm.Api.Company.RosterDay", b =>
                 {
                     b.Property<string>("EmployeeId")
@@ -446,6 +471,10 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<int?>("ActionType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ActorId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ActorName")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
@@ -459,6 +488,9 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<string>("DataJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FilesJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Message")
                         .HasColumnType("TEXT");
 
@@ -468,6 +500,10 @@ namespace Bpm.Api.Data.Migrations
 
                     b.Property<string>("NodeName")
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PersonId")
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("RoleName")
@@ -569,6 +605,9 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<DateTime?>("AnsweredAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AskFilesJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("AskedAt")
                         .HasColumnType("TEXT");
 
@@ -586,6 +625,9 @@ namespace Bpm.Api.Data.Migrations
                     b.Property<string>("Comment")
                         .IsRequired()
                         .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FilesJson")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")

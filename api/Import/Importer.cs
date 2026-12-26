@@ -47,6 +47,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             new("delegate", "簽核代理人", false, ["代理人", "代理人編號", "代理人工號", "職務代理人", "delegate"], ""),
             new("hireDate", "到職日", false, ["到職日期", "入職日", "入職日期", "報到日", "報到日期", "受僱日", "任職日", "入廠日", "hiredate", "startdate", "dateofjoining", "joiningdate", "joindate", "datehired", "dateofhire", "doj", "入社日", "入社年月日", "入职日期", "入职时间", "入职日", "입사일", "입사일자", "eintrittsdatum", "eintritt", "dateembauche", "datedembauche", "fechadeingreso", "fechaingreso", "fechadecontratacion"], "113/3/1"),
             new("email", "Email", false, ["電子郵件", "信箱", "公司信箱", "電子信箱", "mail", "workemail", "emailaddress", "emailid", "companyemail", "メールアドレス", "メール", "邮箱", "工作邮箱", "电子邮箱", "公司邮箱", "이메일", "emailprofessionnel", "correo", "correoelectronico"], "ming@example.com"),
+            new("extension", "分機", false, ["分機號碼", "公司分機", "電話分機", "extension", "ext", "extno", "phoneextension", "内線", "内線番号", "分机", "分机号", "내선", "내선번호"], "1234"),
             new("userId", "登入帳號", false, ["帳號", "使用者帳號", "ad帳號", "account", "userid", "username", "login", "登录账号", "账号", "アカウント"], ""),
             new("shift", "固定班別", false, ["班別", "預設班別", "shift"], ""),
             new("status", "在職狀態", false, ["狀態", "是否在職", "在職", "任職狀態", "員工狀態", "人員狀態", "status", "employeestatus", "employmentstatus", "在籍状況", "在籍区分", "状态", "在职状态", "员工状态", "재직상태", "재직여부", "statut", "estado"], "在職"),
@@ -345,6 +346,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             Set("title", L.T("職稱"), 100, v => e!.Title = v);
             // Email 不影響簽核，寫錯就先留空，不要擋住整個人
             Set("email", "Email", 200, v => { if (CompanyEndpoints.IsEmail(v)) e!.Email = v; else badMails.Add(r.Number); });
+            Set("extension", L.T("分機"), 20, v => e!.Extension = v);
             Set("userId", L.T("登入帳號"), 100, v => e!.UserId = v);
             void SetDate(string key, string name, Action<DateOnly> set) { if (!r.Has(key)) return; if (DateOf(r[key]) is { } d) set(d); else Fail(r, name, L.T($"看不懂日期「{r[key]}」")); }
             SetDate("hireDate", L.T("到職日"), d => { if (CompanyEndpoints.Plausible(d, today)) e!.HireDate = d; else Fail(r, L.T("到職日"), L.T($"「{r["hireDate"]}」不合理，請檢查年份")); });
@@ -403,7 +405,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             Count(r, isNew, db.Entry(e).Properties.Any(p => p.IsModified),
                 [.. Kinds["employees"].Fields.Where(f => _mapped.Contains(f.Key) && f.Key is not ("lastName" or "firstName")).Select(f => f.Key switch
                 {
-                    "id" => e.Id, "name" => e.Name, "department" => e.Department, "title" => e.Title, "email" => e.Email, "userId" => e.UserId,
+                    "id" => e.Id, "name" => e.Name, "department" => e.Department, "title" => e.Title, "email" => e.Email, "extension" => e.Extension, "userId" => e.UserId,
                     "manager" => e.ManagerId is { } m ? all[m].Name : "", "delegate" => e.DelegateId is { } d ? all[d].Name : "",
                     "hireDate" => e.HireDate?.ToString("yyyy-MM-dd") ?? "", "shift" => e.ShiftId ?? "", "seniorityDate" => e.SeniorityDate?.ToString("yyyy-MM-dd") ?? "", "endDate" => e.EndDate?.ToString("yyyy-MM-dd") ?? "", "weeklyHours" => e.WeeklyHours?.ToString("0.##") ?? "", _ => e.Active ? L.T("在職") : L.T("離職"),
                 })]);

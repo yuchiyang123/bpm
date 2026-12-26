@@ -60,7 +60,7 @@
         </section>
 
         <section v-if="node.type === STAGE" class="grid gap-3">
-          <div><h2 class="t-h3">{{ tr("通知與指派") }}</h2><p class="note">{{ tr("走到這一關時觸發，會寫在案件的經過裡，目前不會寄信。") }}</p></div>
+          <div><h2 class="t-h3">{{ tr("通知與指派") }}</h2><p class="note">{{ tr("走到這一關時觸發，會寫在案件的歷程記錄裡，目前不會寄信。") }}</p></div>
           <div v-for="(r, i) in node.rules" :key="i" class="exit">
             <label class="f"><span>{{ tr("做什麼") }}</span><select v-model="r.action!.type" class="input input--sm"><option :value="1">{{ tr("通知") }}</option><option :value="2">{{ tr("傳訊息") }}</option><option :value="3">{{ tr("指派（「有指派才停」會看這個）") }}</option></select></label>
             <label class="f"><span>{{ tr("內容") }}</span><input v-model="r.action!.message" class="input input--sm" maxlength="500"></label>

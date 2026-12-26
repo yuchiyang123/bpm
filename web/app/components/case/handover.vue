@@ -23,14 +23,15 @@
         <p class="note">{{ to ? tr("那一關和它後面的都要重新處理。") : tr("申請人改好重新送出後，會從第一關開始走。") }}</p>
       </template>
       <label class="f"><span>{{ open === "ask" ? tr("請他們看什麼") : tr("原因") }}</span><textarea v-model.trim="reason" class="input" rows="2" maxlength="500" required /></label>
-      <div class="flex flex-wrap gap-2"><button type="submit" class="btn-ink btn-ink--sm" :disabled="busy || !ready">{{ actions.find((a) => a.id === open)?.name }}</button><button type="button" class="tool" @click="open = null">{{ tr("取消") }}</button></div>
+      <CaseAttach v-if="open === 'ask'" v-model="files" v-model:busy="uploading" />
+      <div class="flex flex-wrap gap-2"><button type="submit" class="btn-ink btn-ink--sm" :disabled="busy || uploading || !ready">{{ actions.find((a) => a.id === open)?.name }}</button><button type="button" class="tool" @click="open = null">{{ tr("取消") }}</button></div>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
 // 不直接處理這一關時的三個選擇：轉給別人、加簽、退回。
-import type { CaseNode } from "~/types/bpm";
+import type { CaseNode, FileValue } from "~/types/bpm";
 import type { RefValue } from "~/kit/define";
 type Action = "transfer" | "ask" | "return";
 const props = defineProps<{ node: CaseNode; busy: boolean }>();
@@ -46,12 +47,14 @@ const person = ref<RefValue | null>(null);
 const people = ref<RefValue[]>([]);
 const to = ref("");
 const reason = ref("");
+const files = ref<FileValue[]>([]);
+const uploading = ref(false);
 const ready = computed(() => !!reason.value && (open.value !== "transfer" || !!person.value) && (open.value !== "ask" || people.value.length > 0));
-function toggle(id: Action) { open.value = open.value === id ? null : id; person.value = null; people.value = []; to.value = ""; reason.value = ""; }
+function toggle(id: Action) { open.value = open.value === id ? null : id; person.value = null; people.value = []; files.value = []; uploading.value = false; to.value = ""; reason.value = ""; }
 function add(p?: RefValue | null) { if (p && people.value.every((x) => x.id !== p.id)) people.value = [...people.value, { id: p.id, name: p.name }]; }
 function send() {
   if (open.value === "transfer") emit("send", "transfer", tr("轉給{0}了", person.value!.name), { personId: person.value!.id, reason: reason.value });
-  else if (open.value === "ask") emit("send", "signers", tr("已經請他們加簽"), { people: people.value.map((p) => p.id), reason: reason.value });
+  else if (open.value === "ask") emit("send", "signers", tr("已經請他們加簽"), { people: people.value.map((p) => p.id), reason: reason.value, files: files.value.map((f) => f.id) });
   else emit("send", "return", tr("已退回"), { to: to.value || null, reason: reason.value });
 }
 // 送出成功後案件會重新讀取，表單就收起來

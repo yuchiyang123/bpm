@@ -34,6 +34,8 @@ builder.Services.AddSingleton<Features>();
 builder.Services.AddScoped<CaseService>();
 builder.Services.AddScoped<Importer>();
 builder.Services.AddHostedService<Leavers>();
+builder.Services.AddSingleton(s => new PresenceBoard(s.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, s.GetRequiredService<ILogger<PresenceBoard>>()));
+builder.Services.AddHostedService(s => s.GetRequiredService<PresenceBoard>());
 builder.Services.AddHttpClient<FlowSource>(c =>
 {
     c.BaseAddress = new Uri(config["FlowApi:BaseUrl"]!);
@@ -99,7 +101,12 @@ app.UseStaticFiles(new StaticFileOptions
 app.MapGet("/healthz", async (BpmDb db) => await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503));
 
 var api = app.MapGroup("").AddEndpointFilter(async (ctx, next) =>
-    ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>().IsAuthenticated ? await next(ctx) : throw new AppException(401, L.T("請先登入。")));
+{
+    var me = ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>();
+    if (!me.IsAuthenticated) throw new AppException(401, L.T("請先登入。"));
+    ctx.HttpContext.RequestServices.GetRequiredService<PresenceBoard>().Touch(me.Id);
+    return await next(ctx);
+});
 api.MapForms();
 api.MapOwnFlows();
 api.MapCases();

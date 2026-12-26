@@ -3,6 +3,7 @@
     <li v-for="s in node.signers" :key="s.id">
       <span>{{ s.state === "asked" ? tr("等{0}加簽", s.name) : s.state === "agreed" ? tr("{0}加簽：同意", s.name) : tr("{0}加簽：不同意", s.name) }}</span>
       <span v-if="s.comment" class="text">{{ s.comment }}</span>
+      <CaseFiles class="basis-full" :files="s.state === 'asked' ? s.askFiles : s.files" />
       <button v-if="s.state === 'asked' && node.canTransfer" type="button" class="tool" :disabled="busy" @click="emit('cancel', s.id)">{{ tr("取消加簽") }}</button>
     </li>
   </ul>

@@ -13,6 +13,10 @@ public sealed class Employee
     [MaxLength(100)] public string Department { get; set; } = "";
     [MaxLength(100)] public string Title { get; set; } = "";
     [MaxLength(200)] public string Email { get; set; } = "";
+    /// <summary>公司電話的分機。</summary>
+    [MaxLength(20)] public string Extension { get; set; } = "";
+    /// <summary>頭像，指到上傳的檔案。</summary>
+    public Guid? PhotoId { get; set; }
     [MaxLength(50)] public string? ManagerId { get; set; }
     /// <summary>不在時替他簽核的人。請假核准期間自動生效；其他時候用 DelegateFrom／To 指定。</summary>
     [MaxLength(50)] public string? DelegateId { get; set; }
@@ -31,6 +35,14 @@ public sealed class Employee
     public bool Active { get; set; } = true;
     /// <summary>公司自己多出來的欄位，匯入時可以保留。</summary>
     public string CustomJson { get; set; } = "{}";
+}
+
+/// <summary>某個人最近一次登入和最近一次有動作的時間。</summary>
+public sealed class Presence
+{
+    [Key, MaxLength(100)] public string UserId { get; set; } = "";
+    public DateTime LoginAt { get; set; }
+    public DateTime SeenAt { get; set; }
 }
 
 /// <summary>班別。時間是當天零點起的分鐘數，下班早於上班代表跨到隔天。</summary>

@@ -29,6 +29,8 @@ public sealed class BpmDb : DbContext
     public DbSet<LeaveRecord> LeaveRecords => Set<LeaveRecord>();
     public DbSet<ImportMapping> ImportMappings => Set<ImportMapping>();
 
+    public DbSet<Presence> Presences => Set<Presence>();
+
     public DbSet<Word> Words => Set<Word>();
 
     protected override void OnModelCreating(ModelBuilder b)

@@ -24,6 +24,10 @@ public static class CompanySeed
         await db.SaveChangesAsync();
         if (!demo) return;
         if (!await db.Employees.AnyAsync()) { await DemoAsync(db, clock); return; }
+        // 舊版的示範員工沒有分機和 Email
+        foreach (var e in (await db.Employees.Where(e => e.Extension == "" && e.Email == "").ToListAsync()).Where(e => People.Any(p => (p.Id, p.User, p.Name) == (e.Id, e.UserId, e.Name))))
+            (e.Extension, e.Email) = Contact(e.Id, e.UserId);
+        await db.SaveChangesAsync();
         // 舊版示範資料每人固定 7 天特休；換成依年資算。只動系統自己放的示範額度
         var fixedDays = db.LeaveGrants.Where(g => g.LeaveTypeId == "annual" && g.CreatedBy == "系統" && g.Note == "示範額度");
         if (await db.LeaveTypes.FirstOrDefaultAsync(t => t.Id == "annual" && t.Grant == GrantRule.Manual) is { } annual && await fixedDays.AnyAsync())
@@ -61,27 +65,31 @@ public static class CompanySeed
         ];
     }
 
+    private static readonly (string Id, string User, string Name, string Dept, string Title, string? Boss)[] People =
+    [
+        ("A001", "ceo", "陸承恩", "總經理室", "總經理", null), ("A002", "director", "邱振宇", "營運處", "處長", "A001"), ("A003", "cfo", "高雅琪", "財務處", "財務長", "A001"),
+        ("A010", "manager", "許文柏", "業務部", "經理", "A002"), ("A011", "manager2", "葉佳穎", "採購部", "經理", "A002"), ("A012", "legal", "沈柏勳", "法務部", "法務", "A002"),
+        ("A013", "compliance", "方詠晴", "法務部", "法遵", "A002"), ("A014", "hr", "林書妤", "人資部", "人資", "A002"), ("A015", "designer", "戴明哲", "資訊部", "流程管理員", "A002"),
+        ("A020", "applicant", "周以安", "業務部", "專員", "A010"), ("A021", "intake", "江宜庭", "業務部", "助理", "A010"), ("A022", "procurement", "簡立群", "採購部", "採購", "A011"),
+        ("A023", "security", "魏子軒", "資訊部", "資安值班", "A015"), ("A024", "finance", "蘇曼如", "財務處", "會計", "A003"), ("A025", "board", "范書瑋", "總經理室", "董事會秘書", "A001"), ("A026", "audit", "梁庭瑜", "稽核室", "稽核", "A001"),
+    ];
+
+    private static (string Extension, string Email) Contact(string id, string user) => ($"2{id[1..]}", $"{user}@example.com");
+
     /// <summary>登入帳號對應角色切換裡的人。特休依年資算，補休是示範數字。</summary>
     private static async Task DemoAsync(BpmDb db, TimeProvider clock)
     {
-        (string Id, string User, string Name, string Dept, string Title, string? Boss)[] people =
-        [
-            ("A001", "ceo", "陸承恩", "總經理室", "總經理", null), ("A002", "director", "邱振宇", "營運處", "處長", "A001"), ("A003", "cfo", "高雅琪", "財務處", "財務長", "A001"),
-            ("A010", "manager", "許文柏", "業務部", "經理", "A002"), ("A011", "manager2", "葉佳穎", "採購部", "經理", "A002"), ("A012", "legal", "沈柏勳", "法務部", "法務", "A002"),
-            ("A013", "compliance", "方詠晴", "法務部", "法遵", "A002"), ("A014", "hr", "林書妤", "人資部", "人資", "A002"), ("A015", "designer", "戴明哲", "資訊部", "流程管理員", "A002"),
-            ("A020", "applicant", "周以安", "業務部", "專員", "A010"), ("A021", "intake", "江宜庭", "業務部", "助理", "A010"), ("A022", "procurement", "簡立群", "採購部", "採購", "A011"),
-            ("A023", "security", "魏子軒", "資訊部", "資安值班", "A015"), ("A024", "finance", "蘇曼如", "財務處", "會計", "A003"), ("A025", "board", "范書瑋", "總經理室", "董事會秘書", "A001"), ("A026", "audit", "梁庭瑜", "稽核室", "稽核", "A001"),
-        ];
         var now = clock.GetUtcNow().UtcDateTime;
         var today = DateOnly.FromDateTime(now.AddHours(8));
         // 年資有長有短，特休天數才看得出差別
-        var hired = people.Select((p, i) => (p.Id, Date: new DateOnly(2003 + i * 5 % 22, 1 + i * 7 % 12, 1 + i * 11 % 28))).ToDictionary(x => x.Id, x => x.Date);
+        var hired = People.Select((p, i) => (p.Id, Date: new DateOnly(2003 + i * 5 % 22, 1 + i * 7 % 12, 1 + i * 11 % 28))).ToDictionary(x => x.Id, x => x.Date);
         (hired["A020"], hired["A021"]) = (new(2024, 6, 3), today.AddMonths(-4));
-        foreach (var p in people)
+        foreach (var p in People)
         {
+            var (extension, email) = Contact(p.Id, p.User);
             db.Add(new Employee
             {
-                Id = p.Id, UserId = p.User, Name = p.Name, Department = p.Dept, Title = p.Title, ManagerId = p.Boss, HireDate = hired[p.Id],
+                Id = p.Id, UserId = p.User, Name = p.Name, Department = p.Dept, Title = p.Title, Extension = extension, Email = email, ManagerId = p.Boss, HireDate = hired[p.Id],
                 DelegateId = p.Id switch { "A010" => "A011", "A011" => "A010", "A002" => "A003", _ => null }, ShiftId = p.Id == "A023" ? "N" : null,
             });
         }

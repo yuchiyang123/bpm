@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Bpm.Api.Cases;
 using Bpm.Api.Data;
+using Bpm.Api.Files;
 using Bpm.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +11,9 @@ public sealed record PersonItem(string Id, string Name, string Department, strin
 public sealed record MyLeaveType(string Id, string Name, LeaveUnit Unit, bool NeedsProof, string Note, int? LeftMinutes, decimal? LeftDays);
 public sealed record MyLeaveRecord(string Id, string Name);
 public sealed record EmployeeBody(string Id, string UserId, string Name, string? Department, string? Title, string? Email, string? ManagerId, string? DelegateId,
-    DateOnly? DelegateFrom, DateOnly? DelegateTo, DateOnly? HireDate, string? ShiftId, bool Active, JsonObject? Custom, DateOnly? SeniorityDate = null, DateOnly? EndDate = null, decimal? WeeklyHours = null);
+    DateOnly? DelegateFrom, DateOnly? DelegateTo, DateOnly? HireDate, string? ShiftId, bool Active, JsonObject? Custom, DateOnly? SeniorityDate = null, DateOnly? EndDate = null, decimal? WeeklyHours = null, string? Extension = null, Guid? PhotoId = null);
+/// <param name="Online">現在有沒有開著系統。</param>
+public sealed record PersonCard(string Id, string Name, string Department, string Title, string Email, string Extension, Guid? PhotoId, bool Active, bool Online, DateTime? LoginAt);
 public sealed record SettingBody(string WeeklyOff, string DefaultShiftId, int UtcOffsetMinutes);
 public sealed record GrantBody(string EmployeeId, string LeaveTypeId, decimal Days, DateOnly ValidFrom, DateOnly ValidTo, string? Note);
 public sealed record RosterBody(string EmployeeId, DateOnly Date, string? ShiftId, bool Clear);
@@ -29,6 +32,20 @@ public static class CompanyEndpoints
             var list = db.Employees.AsNoTracking().Where(e => e.Active);
             if (q?.Trim() is { Length: > 0 } text) list = list.Where(e => e.Name.Contains(text) || e.Id.Contains(text) || e.Department.Contains(text));
             return await list.OrderBy(e => e.Department).ThenBy(e => e.Id).Take(50).Select(e => new PersonItem(e.Id, e.Name, e.Department, e.Title)).ToListAsync(ct);
+        });
+
+        // 滑到名字上看到的資料。帳號放在查詢字串，因為裡面可能有斜線
+        app.MapGet("/api/people/card", async (string user, BpmDb db, PresenceBoard board, CancellationToken ct) =>
+        {
+            var e = await db.Employees.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == user, ct) ?? throw AppException.NotFound(L.T("這位員工"));
+            var (online, login) = board.Of(user);
+            return new PersonCard(e.Id, e.Name, e.Department, e.Title, e.Email, e.Extension, e.PhotoId, e.Active, online, login);
+        });
+        app.MapGet("/api/people/photo", async (string user, BpmDb db, StorageOptions o, CancellationToken ct) =>
+        {
+            var id = await db.Employees.Where(e => e.UserId == user).Select(e => e.PhotoId).FirstOrDefaultAsync(ct);
+            var path = Path.Combine(Path.GetFullPath(o.FilesPath), id?.ToString("N") ?? "-");
+            return File.Exists(path) ? Results.File(path, "application/octet-stream", "photo") : throw AppException.NotFound(L.T("這個檔案"));
         });
 
         app.MapGet("/api/leave/mine", async (BpmDb db, ICurrentUser me, Features features, TimeProvider clock, CancellationToken ct) =>
@@ -92,13 +109,13 @@ public static class CompanyEndpoints
                 Total = total,
                 Items = rows.Select(e => new
                 {
-                    e.Id, e.UserId, e.Name, e.Department, e.Title, e.Email, e.ManagerId, ManagerName = names.GetValueOrDefault(e.ManagerId ?? ""),
+                    e.Id, e.UserId, e.Name, e.Department, e.Title, e.Email, e.Extension, e.PhotoId, e.ManagerId, ManagerName = names.GetValueOrDefault(e.ManagerId ?? ""),
                     e.DelegateId, DelegateName = names.GetValueOrDefault(e.DelegateId ?? ""), e.DelegateFrom, e.DelegateTo, e.HireDate, e.SeniorityDate, e.EndDate, e.WeeklyHours, e.ShiftId, e.Active, Custom = Json.Read<JsonObject>(e.CustomJson),
                 }),
             };
         });
 
-        g.MapPut("/employees/{id}", async (string id, EmployeeBody body, BpmDb db, CaseService cases, TimeProvider clock, CancellationToken ct) =>
+        g.MapPut("/employees/{id}", async (string id, EmployeeBody body, BpmDb db, ICurrentUser me, StorageOptions storage, CaseService cases, TimeProvider clock, CancellationToken ct) =>
         {
             if (id != body.Id || string.IsNullOrWhiteSpace(id) || id.Length > 50) throw AppException.Invalid(L.T("員工編號不對。"));
             if (string.IsNullOrWhiteSpace(body.Name)) throw AppException.Invalid(L.T("姓名必填。"), new Dictionary<string, string> { ["name"] = L.T("必填") });
@@ -121,14 +138,24 @@ public static class CompanyEndpoints
             (e.UserId, e.Name, e.Department, e.Title, e.Email) = (userId, Clip(body.Name, 100), Clip(body.Department, 100), Clip(body.Title, 100), Clip(body.Email, 200));
             (e.ManagerId, e.DelegateId, e.DelegateFrom, e.DelegateTo, e.HireDate, e.ShiftId, e.Active) = (body.ManagerId, body.DelegateId, body.DelegateFrom, body.DelegateTo, body.HireDate, body.ShiftId, body.Active);
             (e.SeniorityDate, e.EndDate, e.WeeklyHours, e.Active) = (body.SeniorityDate, body.EndDate, body.WeeklyHours, body.Active && !(body.EndDate < today));
+            e.Extension = Clip(body.Extension, 20);
+            var old = e.PhotoId;
+            // 只能換成自己剛上傳的圖片，不然會把別人的附件變成大家都看得到
+            if (body.PhotoId is { } photo && photo != old && !await db.Files.AnyAsync(f => f.Id == photo && f.UploaderId == me.Id && f.CaseId == null && f.Size <= MaxPhoto && (f.Name.EndsWith(".jpg") || f.Name.EndsWith(".png")), ct))
+                throw AppException.Invalid(L.T("頭像要是 1 MB 以內的 JPG 或 PNG。"));
+            e.PhotoId = body.PhotoId;
+            if (old is not null && old != e.PhotoId) await db.Files.Where(f => f.Id == old).ExecuteDeleteAsync(ct);
             if (body.Custom is not null) e.CustomJson = Json.Write(body.Custom);
             await db.SaveChangesAsync(ct);
             CheckLoops(await db.Employees.Where(x => x.ManagerId != null).ToDictionaryAsync(x => x.Id, x => x.ManagerId!, ct));
             await cases.ReassignAsync(ct);
             await tx.CommitAsync(ct);
+            if (old is { } gone && old != e.PhotoId) File.Delete(Path.Combine(storage.FilesPath, gone.ToString("N")));
             return Results.NoContent();
         });
     }
+
+    private const long MaxPhoto = 1024 * 1024;
 
     /// <summary>1920 年以前或超過一年以後的到職日，多半是民國、西元弄錯。</summary>
     public static bool Plausible(DateOnly d, DateOnly today) => d.Year >= 1920 && d <= today.AddYears(1);

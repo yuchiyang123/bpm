@@ -26,6 +26,7 @@ public sealed class Connections(string path, WriteQueue queue) : IDisposable
     {
         queue.Release(connection);
         if (_closed || _idle.Count >= Idle) connection.Dispose(); else _idle.Add(connection);
+        if (_closed) Dispose(); // 剛好在關閉的同時放進來的，也要關掉
     }
 
     public void Dispose()

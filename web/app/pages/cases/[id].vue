@@ -37,7 +37,7 @@
 
           <template v-for="n in c.nodes" :key="n.nodeId">
             <section v-for="s in n.signers.filter((x) => x.canAnswer)" :key="s.id" class="panel">
-              <CaseAnswer :node="n" :signer="s" :busy="busy" @answer="(agree, comment) => act(`/cases/${c!.id}/signers/${s.id}/answer`, tr('已回覆'), { agree, comment })" />
+              <CaseAnswer :node="n" :signer="s" :busy="busy" @answer="(body) => act(`/cases/${c!.id}/signers/${s.id}/answer`, tr('已回覆'), body)" />
             </section>
           </template>
 
@@ -71,8 +71,8 @@
           </section>
         </div>
         <aside class="min-w-0">
-          <h2 class="t-h2">{{ tr("經過") }}</h2>
-          <CaseTimeline class="mt-3" :events="c.events" :schema="c.schema" :applicant="c.applicantName" />
+          <h2 class="t-h2">{{ tr("歷程記錄") }}</h2>
+          <CaseTimeline class="mt-3" :events="c.events" :nodes="c.nodes" :schema="c.schema" :people="c.people" />
         </aside>
       </div>
       <FlowSheet v-if="tab === 'flow'" class="mt-5" role="tabpanel" :flow="c.flow" :states="states" :taken="c.takenEdges" :subs="subs" />

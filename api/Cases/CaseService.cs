@@ -136,14 +136,14 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         if (handler) seen[me.Id] = me.Name;
         foreach (var (user, name) in seen) node.Signers.Add(new() { CaseId = item.Id, UserId = user, Name = name, State = SignerState.Handed, AskedBy = by, AskedAt = Now });
         (node.RoleId, node.AssigneeId, node.AssigneeName) = (Approvers.Person, to.UserId, to.Name);
-        Tell(item, CaseEventType.Transferred, node, by, to.Name, why);
+        Tell(item, CaseEventType.Transferred, node, by, to.Name, why, to.UserId);
         await SaveOrConflictAsync(item, L.T("這個案件剛剛被別人更新了，請重新整理。"), ct);
     }
 
     public const int MaxSigners = 10;
 
     /// <summary>請別人先看過、給意見。全部回覆之後回到原本負責的人，由他決定。</summary>
-    public async Task AskAsync(int id, string nodeId, List<string> people, string reason, CancellationToken ct)
+    public async Task AskAsync(int id, string nodeId, List<string> people, string reason, List<Guid>? files, CancellationToken ct)
     {
         var why = Need(reason, L.T("請填要請他們看什麼。"));
         var ids = people.Distinct().ToList();
@@ -152,24 +152,25 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         var asked = node.Signers.Where(s => s.State == SignerState.Asked).ToList();
         if (ids.Count + asked.Count > MaxSigners) throw AppException.Invalid(L.T($"一關最多同時請 {MaxSigners} 個人加簽。"));
         var by = _access!.SignAs(node);
+        var attached = await TakeFilesAsync(item, files, ct);
         foreach (var x in ids)
         {
             var who = await PickAsync(item, node, x, ct);
             if (asked.Any(s => s.UserId == who.UserId)) throw AppException.Invalid(L.T($"已經請{who.Name}加簽了。"));
-            node.Signers.Add(new() { CaseId = item.Id, UserId = who.UserId, Name = who.Name, State = SignerState.Asked, Reason = why, AskedBy = by, AskedAt = Now });
-            Tell(item, CaseEventType.SignerAsked, node, by, who.Name, why);
+            node.Signers.Add(new() { CaseId = item.Id, UserId = who.UserId, Name = who.Name, State = SignerState.Asked, Reason = why, AskFilesJson = attached, AskedBy = by, AskedAt = Now });
+            Tell(item, CaseEventType.SignerAsked, node, by, who.Name, why, who.UserId).FilesJson = attached;
         }
         await SaveOrConflictAsync(item, L.T("這個案件剛剛被別人更新了，請重新整理。"), ct);
     }
 
-    public async Task AnswerAsync(int id, int signerId, bool agree, string? comment, CancellationToken ct)
+    public async Task AnswerAsync(int id, int signerId, bool agree, string? comment, List<Guid>? files, CancellationToken ct)
     {
         var (item, node, signer) = await SignerAsync(id, signerId, ct);
         if (item.ApplicantId == me.Id || !_access!.ActsFor.Contains(signer.UserId)) throw AppException.Forbidden(L.T($"這是請{signer.Name}加簽的，你不能回覆。"));
         if (signer.State != SignerState.Asked) throw AppException.Conflict(L.T("這筆加簽已經回覆或取消了。"));
         var text = agree ? Clip(comment) : Need(comment, L.T("不同意時請寫原因。"));
-        (signer.State, signer.Comment, signer.AnsweredAt) = (agree ? SignerState.Agreed : SignerState.Objected, text, Now);
-        Tell(item, agree ? CaseEventType.SignerAgreed : CaseEventType.SignerObjected, node, _access.SignAs(signer), null, text);
+        (signer.State, signer.Comment, signer.AnsweredAt, signer.FilesJson) = (agree ? SignerState.Agreed : SignerState.Objected, text, Now, await TakeFilesAsync(item, files, ct));
+        Tell(item, agree ? CaseEventType.SignerAgreed : CaseEventType.SignerObjected, node, _access.SignAs(signer), null, text).FilesJson = signer.FilesJson;
         await SaveOrConflictAsync(item, L.T("這個案件剛剛被別人更新了，請重新整理。"), ct);
     }
 
@@ -179,7 +180,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         if (!Admin(item)) await RequireHandlerAsync(item, node, ct);
         if (signer.State != SignerState.Asked) throw AppException.Conflict(L.T("這筆加簽已經回覆或取消了。"));
         signer.State = SignerState.Cancelled;
-        Tell(item, CaseEventType.SignerCancelled, node, _access!.CanHandle(item.ApplicantId, node) ? _access.SignAs(node) : me.Name, signer.Name, null);
+        Tell(item, CaseEventType.SignerCancelled, node, _access!.CanHandle(item.ApplicantId, node) ? _access.SignAs(node) : me.Name, signer.Name, null, signer.UserId);
         await SaveOrConflictAsync(item, L.T("這個案件剛剛被別人更新了，請重新整理。"), ct);
     }
 
@@ -258,11 +259,12 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         foreach (var s in item.Nodes.Where(n => over || n.State != NodeState.Waiting).SelectMany(n => n.Signers).Where(s => s.State == SignerState.Asked)) s.State = SignerState.Cancelled;
     }
 
-    private void Tell(Case item, CaseEventType type, CaseNode node, string by, string? whom, string? message)
+    private CaseEvent Tell(Case item, CaseEventType type, CaseNode node, string by, string? whom, string? message, string? personId = null)
     {
         var e = AddEvent(item, type, node.NodeId, node.Name, null);
-        (e.ActorName, e.RoleName, e.Message) = (by, whom, string.IsNullOrEmpty(message) ? null : message);
+        (e.ActorName, e.RoleName, e.Message, e.PersonId) = (by, whom, string.IsNullOrEmpty(message) ? null : message, personId);
         item.UpdatedAt = Now;
+        return e;
     }
 
     private const int MaxText = 500;
@@ -458,6 +460,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             (ev.Message, ev.ActionType) = (e.Message, e.ActionType);
             var at = item.Nodes.First(n => n.NodeId == e.NodeId);
             if (t == CaseEventType.Completed) ev.ActorName = signers.GetValueOrDefault(e.NodeId) ?? me.Name;
+            if (t == CaseEventType.Waiting) ev.PersonId = at.AssigneeId;
             if (t is CaseEventType.Waiting or CaseEventType.Completed)
                 ev.RoleName = at.AssigneeName is { } who ? Approvers.IsNamed(at.RoleId) ? who : L.Keep(() => L.T($"{who}（{(Approvers.IsManager(at.RoleId) ? L.T("主管") : roles.NameOf(at.RoleId))}）")) : roles.RawName(v.Binding.Stages.GetValueOrDefault(e.NodeId)?.RoleId);
         }
@@ -474,7 +477,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
 
     private CaseEvent AddEvent(Case item, CaseEventType type, string? nodeId, string? nodeName, JsonObject? data, bool byMe = true)
     {
-        var e = new CaseEvent { At = Now, Type = type, NodeId = nodeId, NodeName = nodeName, ActorName = byMe ? me.Name : null, DataJson = data is null ? null : Json.Write(data) };
+        var e = new CaseEvent { At = Now, Type = type, NodeId = nodeId, NodeName = nodeName, ActorId = byMe ? me.Id : null, ActorName = byMe ? me.Name : null, DataJson = data is null ? null : Json.Write(data) };
         item.Events.Add(e);
         return e;
     }
@@ -509,6 +512,20 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     {
         var ids = FileIds(Json.Read<JsonObject>(item.DataJson)).ToList();
         if (ids.Count > 0) await db.Files.Where(f => ids.Contains(f.Id) && f.CaseId == null).ExecuteUpdateAsync(s => s.SetProperty(f => f.CaseId, item.Id), ct);
+    }
+
+    public const int MaxFiles = 5;
+
+    /// <summary>把加簽附上的檔案綁到案件。只能用自己剛上傳、還沒用在別處的。</summary>
+    private async Task<string?> TakeFilesAsync(Case item, List<Guid>? ids, CancellationToken ct)
+    {
+        var wanted = (ids ?? []).Distinct().ToList();
+        if (wanted.Count == 0) return null;
+        if (wanted.Count > MaxFiles) throw AppException.Invalid(L.T($"最多 {MaxFiles} 個檔案"));
+        var files = await db.Files.Where(f => wanted.Contains(f.Id) && f.CaseId == null && f.UploaderId == me.Id).ToListAsync(ct);
+        if (files.Count != wanted.Count) throw AppException.Invalid(L.T("找不到附件，請重新上傳。"));
+        foreach (var f in files) f.CaseId = item.Id;
+        return Json.Write(wanted.Select(id => files.First(f => f.Id == id)).Select(f => new FileRef(f.Id, f.Name, f.Size)));
     }
 
     private static IEnumerable<Guid> FileIds(JsonObject values) => values.Select(v => v.Value).OfType<JsonArray>()

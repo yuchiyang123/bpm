@@ -137,6 +137,9 @@ public sealed class CaseSigner
     [MaxLength(500)] public string Reason { get; set; } = "";
     /// <summary>他的意見。</summary>
     [MaxLength(500)] public string Comment { get; set; } = "";
+    /// <summary>請他看的附件，和他回覆時附上的（List&lt;FileRef&gt;）。</summary>
+    public string? AskFilesJson { get; set; }
+    public string? FilesJson { get; set; }
     [MaxLength(100)] public string AskedBy { get; set; } = "";
     public DateTime AskedAt { get; set; }
     public DateTime? AnsweredAt { get; set; }
@@ -157,13 +160,19 @@ public sealed class CaseEvent
     public CaseEventType Type { get; set; }
     [MaxLength(100)] public string? NodeId { get; set; }
     [MaxLength(200)] public string? NodeName { get; set; }
+    /// <summary>誰做的（登入帳號）。加這一欄以前的紀錄是空的。</summary>
+    [MaxLength(100)] public string? ActorId { get; set; }
     [MaxLength(100)] public string? ActorName { get; set; }
+    /// <summary>對象是人的時候，那個人的登入帳號：轉給誰、請誰加簽、等誰處理。</summary>
+    [MaxLength(100)] public string? PersonId { get; set; }
     [MaxLength(100)] public string? RoleName { get; set; }
     public string? Message { get; set; }
     /// <summary>通知類事件的動作類型（1 通知、2 傳送訊息、3 指派）。</summary>
     public int? ActionType { get; set; }
     /// <summary>這個人這一次填的值。</summary>
     public string? DataJson { get; set; }
+    /// <summary>加簽時附上的檔案（List&lt;FileRef&gt;）。看得到案件的人都能下載。</summary>
+    public string? FilesJson { get; set; }
 }
 
 public sealed class StoredFile

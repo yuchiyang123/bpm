@@ -52,7 +52,8 @@ public static class FileEndpoints
             {
                 var access = await Access.LoadAsync(db, me, clock, ct);
                 var c = await access.Visible(db.Cases.AsNoTracking().Include(x => x.FormVersion).Include(x => x.Nodes).ThenInclude(n => n.Signers)).FirstOrDefaultAsync(x => x.Id == caseId, ct);
-                allowed = c is not null && (allowed || Redaction.For(Json.Read<FormSchema>(c.FormVersion.SchemaJson), c, access).CanSeeFile(Json.Read<JsonObject>(c.DataJson), id));
+                allowed = c is not null && (allowed || Redaction.For(Json.Read<FormSchema>(c.FormVersion.SchemaJson), c, access).CanSeeFile(Json.Read<JsonObject>(c.DataJson), id)
+                    || await db.CaseEvents.AnyAsync(e => e.CaseId == caseId && e.FilesJson != null && e.FilesJson.Contains(id.ToString()), ct));
             }
             var path = Path.Combine(Path.GetFullPath(o.FilesPath), id.ToString("N"));
             if (!allowed || !File.Exists(path)) throw AppException.NotFound(L.T("這個檔案"));

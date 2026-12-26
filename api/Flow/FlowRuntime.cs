@@ -27,7 +27,7 @@ public enum FlowStatus { Running, Completed, Stuck }
 
 public enum FlowEventType { Entered, Waiting, AutoPassed, Completed, Joining, Rule, Stuck, Finished }
 
-public sealed record FlowEvent(FlowEventType Type, string NodeId, string? Message = null, int? ActionType = null);
+public sealed record FlowEvent(FlowEventType Type, string NodeId, string? Message = null, int? ActionType = null, Recipient? To = null);
 
 /// <summary>引擎要知道的表單設定：每關怎麼停、每個流程欄位由哪幾關填（不在表裡代表申請人填）。</summary>
 public sealed record FlowPolicy(
@@ -274,7 +274,7 @@ public sealed class FlowRuntime(FlowGraph graph, FlowPolicy policy)
         foreach (var r in (node.Rules ?? []).Where(when).OrderBy(r => r.Sort))
         {
             if (r.Action is null || !Conditions.Evaluate(r.Condition, _get)) continue;
-            Events.Add(new(FlowEventType.Rule, node.Id, r.Action.Message, r.Action.Type));
+            Events.Add(new(FlowEventType.Rule, node.Id, r.Action.Message, r.Action.Type, r.Action.To));
             assigned |= r.Action.Type == RuleAction.Assign;
         }
         return assigned;

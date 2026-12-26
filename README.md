@@ -55,6 +55,7 @@ npm start
 - 「在這中間加一關」會把核准和駁回都接好；存檔後，表單自動多出這一關要填的簽核結果。
 - 刪掉一關，前後會自動接起來。原本給那一關填的欄位會列出來，讓你決定要不要一起刪。
 - 按「儲存並套用」只影響這份設計中的表單，發布後新的申請才會照新流程走。其他用同一張流程的表單，要各自「重新讀取流程圖」。
+- 關卡的位置和線都是自動排的：由上往下，線走直角、不會穿過關卡。指著一關，和它有關的線會標出來。
 - 不再使用的流程可以在「表單設計」最下面刪除。
 - 「匯入 BPMN」可以讀別的軟體（Camunda、Signavio、Bizagi 等）匯出的 `.bpmn`／`.xml`。轉好先開在編輯器裡，右邊會列出改了什麼，存檔才算數。退回前面重做的路線會保留。子流程內容、逾時和流程之間的訊息帶不進來；看不出由誰簽的關卡要自己選。
 
@@ -103,6 +104,37 @@ npm start
 - 案件經過哪些關卡、關卡名稱大家都看得到，所以關卡不要取「列入黑名單」這種名字；走哪條路本身也會透露決定。
 - 案件標題會出現在列表上，不能拿限制誰看的欄位當標題。用限制欄位去計算，或決定另一欄要不要出現，發布前會提醒。
 - 轉過、加簽過的人之後都看得到那個案件，除非表單設了處理完就不能再查；取消的加簽就看不到了。
+
+## 通知信
+
+平常是**模擬**：信照寫，但不會真的寄。流程管理員在「通知信」看得到每一封寄給誰、寫什麼。
+
+| 什麼時候 | 寄給誰 |
+| --- | --- |
+| 輪到某一關、轉給別人、主管異動改派 | 能處理的人；指名給一個人時，也寄給他現在的代理人 |
+| 請人加簽；加簽有回覆 | 被請的人；請他的那一關 |
+| 退回給申請人、結案 | 申請人 |
+| 流程停住了（沒有出口可走） | 流程管理員 |
+| 流程裡設的「通知」「傳訊息」 | 編輯流程時選的人，沒選就是申請人 |
+
+同一個人一次有好幾件事會合成一封。通知的條件用到申請人看不到的欄位時，不會寄給申請人。通知的收件人不會因此多出查詢權限，要讓他打得開案件，請在「誰可以查詢案件」加上他。
+
+要真的寄，設定公司的 SMTP 再重開：
+
+```
+Mail__Mode=Smtp
+Mail__Host=smtp.example.com
+Mail__From=bpm@example.com
+Mail__User=…
+Mail__Password=…
+Mail__SiteUrl=https://bpm.example.com
+```
+
+- 第一次先加 `Mail__RedirectTo=你的信箱`，所有信都會改寄給你，再到「通知信」按「寄測試信給自己」。沒問題再拿掉。
+- 密碼用環境變數，不要寫進 `appsettings.json`。
+- 用 STARTTLS（預設 587 port），不支援 465。寄信伺服器不用帳密就把 `User` 留空，不加密就設 `Mail__Tls=false`。
+- 信和案件一起存進資料庫，再由背景寄，所以寄信伺服器壞掉不會擋住簽核。失敗會在 1 分、5 分、30 分、3 小時後再試，還是不行就列在「沒寄出」，可以按「重寄」。放超過三天的不寄。紀錄留 90 天。
+- 要接別的寄信服務：實作 `api/Mail/MailSender.cs` 的 `IMailSender`（只有一個方法），在同一個檔案的 `AddMail` 加一個 case。
 
 ## 語系
 
@@ -190,6 +222,7 @@ npm start
 | `Storage__Root` | `../data` | 資料庫與檔案的位置，在網站根目錄之外 |
 | `Storage__MaxFileMb`、`Storage__TotalMb` | 10、1024 | 單檔與全部檔案的上限 |
 | `Seed__Demo` | `true` | 啟動時補上示範公司和示範表單（採購、請假、銷假） |
+| `Mail` | 模擬 | 寄信，見上面「通知信」。`Mail__Lang` 是信的語系，預設繁體中文 |
 | `FlowApi__BaseUrl` | toolAPI 正式站 | 只會送 GET |
 | `Features` | 全開 | 開通的功能，見上面「功能開關」 |
 | `Roles` | 見設定檔 | 角色代號、名稱、用來猜負責人的關鍵字 |
@@ -246,7 +279,7 @@ npm run real -- --into http://127.0.0.1:3240 500
 ## 接 Mini-SSO
 
 1. 實作 `api/Identity/CurrentUser.cs` 的 `ICurrentUser`。`Id` 要固定不變，案件用它記錄是誰；`Roles` 放設定檔裡的角色代號。
-2. 實作 `api/Identity/RoleMembers.cs` 的 `IRoleMembers`：每個角色有哪些人，畫面用它寫「會送給誰」。沒做也能簽核，只是只寫得出角色名稱。
+2. 實作 `api/Identity/RoleMembers.cs` 的 `IRoleMembers`：每個角色有哪些人，畫面用它寫「會送給誰」，通知信也靠它找收件人。沒做也能簽核，但只寫得出角色名稱，寄給角色的信也寄不出去。
 3. 在 `api/Program.cs` 的 `switch (authMode)` 加一個 case 註冊這兩個。
 4. 前端改 `web/app/stores/session.ts` 的 `headers()`，帶上登入憑證。
 5. 刪掉 `api/Identity/DevSwitch.cs` 和 `web/app/components/shell/identity.vue` 裡的切換清單。
@@ -272,6 +305,8 @@ BPM_AUTH_MODE=DevSwitch docker compose up -d --build
 
 樣式都在 `web/app/assets/css/main.css`：系統字型、白底灰線。藍色是可以按的，紅色只給錯誤和必填。沒有裝飾和動畫。
 
+流程圖的排版用 [elkjs](https://github.com/kieler/elkjs)（EPL-2.0，原封不動使用），打開流程圖時才載入。
+
 ## 目錄
 
 ```
@@ -281,6 +316,7 @@ api/Components 每種表單元件一個類別
 api/Company   員工、日曆、班表、假別、額度、功能開關
 api/Import    讀 Excel／CSV、清洗、檢查、匯入
 api/Cases     送件、處理關卡、時間軸、待辦
+api/Mail      通知信：寫給誰、排隊、寄出
 api/Identity  目前是誰；角色切換全部在 DevSwitch.cs
 api.Tests     引擎、權限、並行、檔案的測試
 web/app/kit   每種表單元件一個資料夾

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Bpm.Api.Flow;
 
 namespace Bpm.Api.Data;
@@ -173,6 +174,8 @@ public sealed class CaseEvent
     public string? DataJson { get; set; }
     /// <summary>加簽時附上的檔案（List&lt;FileRef&gt;）。看得到案件的人都能下載。</summary>
     public string? FilesJson { get; set; }
+    /// <summary>通知要寄給誰。只有剛發生、還沒寄信的時候用，不存。</summary>
+    [NotMapped] public Flow.Recipient? NotifyTo { get; set; }
 }
 
 public sealed class StoredFile

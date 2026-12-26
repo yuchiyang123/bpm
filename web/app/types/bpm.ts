@@ -1,7 +1,9 @@
 export type ConditionLeaf = { field: string; op: string; value: string };
 export type ConditionGroup = { operator: string; leaves?: ConditionLeaf[] | null; groups?: ConditionGroup[] | null };
 
-export type FlowRule = { sort: number; condition?: ConditionGroup | null; action?: { type: number; targetUser: number; message?: string | null } | null };
+/** 通知寄給誰；沒有就是申請人。 */
+export type Recipient = { roleId?: string | null; personId?: string | null; personName?: string | null; fieldKey?: string | null };
+export type FlowRule = { sort: number; condition?: ConditionGroup | null; action?: { type: number; targetUser: number; message?: string | null; to?: Recipient | null } | null };
 export type FlowNode = { id: string; stageName: string; type: number; positionX: number; positionY: number; rules?: FlowRule[] | null };
 export type FlowEdge = { sourceNodeId: string; targetNodeId: string; condition?: ConditionGroup | null };
 export type FlowSnapshot = { versionId: number; flowId: number; flowName?: string; flowVersion?: string; nodes: FlowNode[]; edges: FlowEdge[]; revision?: number | null };
@@ -153,3 +155,7 @@ export type ImportResult = {
   notes: string[]; sheets: string[]; askMonth: boolean; askDateOrder: boolean; missingRefs: number;
   previewColumns: string[]; preview: { row: number; action: "add" | "update" | "same"; cells: string[] }[]; committed: boolean;
 };
+
+export type LetterState = "waiting" | "sent" | "simulated" | "failed" | "noAddress";
+export type Letter = { id: number; caseId?: number | null; toName: string; address: string; subject: string; body?: string | null; state: LetterState; error?: string | null; createdAt: string; sentAt?: string | null; nextTry?: string | null };
+export type LetterPage = { simulated: boolean; redirectTo: string; problems: number; total: number; pageSize: number; items: Letter[] };

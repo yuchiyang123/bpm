@@ -123,17 +123,21 @@ public sealed record Access(ICurrentUser Me, Employee? Self, List<string> ActsFo
         var team = Pick(a => a.WatchTeam);
         var myId = self.Id;
         var now = CompanyData.LocalNow(clock, await db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new());
-        var (today, stamp) = (DateOnly.FromDateTime(now), now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture));
-        // 指定的代理期間，或本人的假已經核准而且正在休
-        acts.AddRange(await db.Employees.Where(e => e.DelegateId == myId && e.Id != myId && (
-                (e.DelegateFrom != null && e.DelegateFrom <= today && (e.DelegateTo == null || e.DelegateTo >= today))
-                || db.LeaveRecords.Any(r => r.EmployeeId == e.Id && r.State == LeaveState.Approved && r.From.CompareTo(stamp) <= 0 && r.To.CompareTo(stamp) > 0)))
-            .Select(e => e.UserId).ToListAsync(ct));
+        acts.AddRange(await Covered(db, now).Where(e => e.DelegateId == myId).Select(e => e.UserId).ToListAsync(ct));
         return new(me, self, acts, watched, department, team, closed)
         {
             Colleagues = department.Count == 0 ? [] : await db.Employees.Where(e => e.Department == self.Department && e.UserId != "").Select(e => e.UserId).ToListAsync(ct),
             Team = team.Count == 0 ? [] : await TeamAsync(db, myId, ct),
         };
+    }
+
+    /// <summary>現在由代理人代簽的人：在指定的代理期間，或本人的假已經核准而且正在休。</summary>
+    public static IQueryable<Employee> Covered(BpmDb db, DateTime now)
+    {
+        var (today, stamp) = (DateOnly.FromDateTime(now), now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture));
+        return db.Employees.Where(e => e.DelegateId != null && e.DelegateId != e.Id && (
+            (e.DelegateFrom != null && e.DelegateFrom <= today && (e.DelegateTo == null || e.DelegateTo >= today))
+            || db.LeaveRecords.Any(r => r.EmployeeId == e.Id && r.State == LeaveState.Approved && r.From.CompareTo(stamp) <= 0 && r.To.CompareTo(stamp) > 0)));
     }
 
     /// <summary>底下所有的人，一層一層往下找。離職的也算，他以前的案件才查得到。</summary>

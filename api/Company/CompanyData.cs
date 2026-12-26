@@ -92,14 +92,7 @@ public sealed partial class CompanyData
         var today = Today_(clock, setting);
         var me = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.UserId == userId && (e.Active || left), ct);
 
-        var managers = new List<Employee>();
-        var seen = new HashSet<string> { me?.Id ?? "" };
-        for (var next = me?.ManagerId; next is not null && managers.Count < 5 && seen.Add(next);)
-        {
-            var boss = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == next, ct);
-            if (boss is { Active: true }) managers.Add(boss);
-            next = boss?.ManagerId;
-        }
+        var managers = await ManagersAsync(db, me, ct);
 
         var ids = Refs(values).Concat(people ?? []).ToHashSet();
         if (me?.DelegateId is { } d) ids.Add(d);
@@ -134,6 +127,20 @@ public sealed partial class CompanyData
             Records = [.. records.Where(r => r.EmployeeId == me?.Id)],
             OthersAway = [.. records.Where(r => r.EmployeeId != me?.Id)],
         };
+    }
+
+    /// <summary>由下往上的主管，不含自己和離職的人。</summary>
+    public static async Task<List<Employee>> ManagersAsync(BpmDb db, Employee? me, CancellationToken ct)
+    {
+        var managers = new List<Employee>();
+        var seen = new HashSet<string> { me?.Id ?? "" };
+        for (var next = me?.ManagerId; next is not null && managers.Count < 5 && seen.Add(next);)
+        {
+            var boss = await db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == next, ct);
+            if (boss is { Active: true }) managers.Add(boss);
+            next = boss?.ManagerId;
+        }
+        return managers;
     }
 
     public static HashSet<DayOfWeek> OffDays(CompanySetting s) =>

@@ -11,7 +11,7 @@ export function startServer(store, base, extra = {}) {
   const dll = process.env.BPM_DLL ?? `${root}api/bin/Release/net9.0/Bpm.Api.dll`;
   if (!existsSync(dll)) { console.error("先跑一次 npm start，把網頁和後端建置好。"); process.exit(1); }
   const cwd = process.env.BPM_DLL ? dirname(dll) : `${root}api`;
-  return spawn("dotnet", [dll], { cwd, stdio: "inherit", env: { Logging__LogLevel__Default: "Warning", ...process.env, Auth__Mode: "DevSwitch", Seed__Demo: "true", Storage__Root: store, ASPNETCORE_URLS: base, ...extra } });
+  return spawn("dotnet", [dll], { cwd, stdio: "inherit", env: { Logging__LogLevel__Default: "Warning", ...process.env, Auth__Mode: "DevSwitch", Seed__Demo: "true", Storage__Root: store, Mail__Mode: "Simulate", ASPNETCORE_URLS: base, ...extra } });
 }
 
 export const client = (base, connections = 64) => {

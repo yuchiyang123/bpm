@@ -5,7 +5,12 @@ public sealed record ConditionLeaf(string Field, string Op, string Value);
 
 public sealed record ConditionGroup(string Operator, List<ConditionLeaf>? Leaves, List<ConditionGroup>? Groups);
 
-public sealed record FlowAction(int Type, int TargetUser, string? Message);
+/// <param name="TargetUser">主站的使用者編號，這裡用不到，原樣留著。</param>
+/// <param name="To">通知要寄給誰；主站的流程沒有這一項，就寄給申請人。</param>
+public sealed record FlowAction(int Type, int TargetUser, string? Message, Recipient? To = null);
+
+/// <summary>收通知的人，選法和關卡的負責人一樣，欄位意義見 StageSetting。</summary>
+public sealed record Recipient(string? RoleId, string? PersonId = null, string? PersonName = null, string? FieldKey = null);
 
 public sealed record FlowRule(int Sort, ConditionGroup? Condition, FlowAction? Action);
 

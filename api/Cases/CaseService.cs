@@ -5,13 +5,14 @@ using Bpm.Api.Data;
 using Bpm.Api.Flow;
 using Bpm.Api.Forms;
 using Bpm.Api.Identity;
+using Bpm.Api.Mail;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bpm.Api.Cases;
 
 /// <summary>案件的所有寫入。流程怎麼走交給 FlowRuntime，這裡負責權限、驗證、存檔。</summary>
-public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, Features features, TimeProvider clock)
+public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, Features features, Postman postman, TimeProvider clock)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private Access? _access;
@@ -37,6 +38,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
         db.Cases.Add(item);
         await db.SaveChangesAsync(ct); // 先拿到案件編號
         await FillDraftAsync(item, values, submit, ct);
+        await postman.WriteAsync(item, ct);
         await db.SaveChangesAsync(ct);
         await AttachFilesAsync(item, ct);
         await tx.CommitAsync(ct);
@@ -93,6 +95,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             runtime.Complete(nodeId, FormValues.ToFlowData(v.Schema, v.Binding, result.Data));
             Record(item, v, runtime, result.Submitted, company);
             await LeaveService.SettleAsync(db, item, v.Binding.Leave, ct);
+            await postman.WriteAsync(item, ct);
             item.Version++;
             try
             {
@@ -336,7 +339,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
     /// </summary>
     public async Task ReassignAsync(CancellationToken ct)
     {
-        var waiting = await db.Cases.Include(c => c.Nodes).Where(c => (c.Status == CaseStatus.Running || c.Status == CaseStatus.Stuck)
+        var waiting = await db.Cases.Include(c => c.FormVersion).Include(c => c.Nodes).Where(c => (c.Status == CaseStatus.Running || c.Status == CaseStatus.Stuck)
             && c.Nodes.Any(n => n.State == NodeState.Waiting && n.AssigneeId != null && n.RoleId != Approvers.Applicant)).ToListAsync(ct);
         foreach (var item in waiting)
         {
@@ -346,6 +349,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
                 var boss = Approvers.IsNamed(n.RoleId) ? await SuccessorAsync(n.AssigneeId!, item.ApplicantId, ct) : Approvers.Pick(n.RoleId, company.Managers);
                 if (boss is null || boss.UserId == n.AssigneeId) continue;
                 (n.AssigneeId, n.AssigneeName) = (boss.UserId, boss.Name);
+                await postman.HandOverAsync(item, n, ct);
                 item.Version++;
             }
         }
@@ -457,7 +461,7 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
             };
             if (type is not { } t) continue;
             var ev = AddEvent(item, t, e.NodeId, v.Graph.Nodes[e.NodeId].StageName, t == CaseEventType.Completed ? submitted : null, byMe: t == CaseEventType.Completed);
-            (ev.Message, ev.ActionType) = (e.Message, e.ActionType);
+            (ev.Message, ev.ActionType, ev.NotifyTo) = (e.Message, e.ActionType, e.To);
             var at = item.Nodes.First(n => n.NodeId == e.NodeId);
             if (t == CaseEventType.Completed) ev.ActorName = signers.GetValueOrDefault(e.NodeId) ?? me.Name;
             if (t == CaseEventType.Waiting) ev.PersonId = at.AssigneeId;
@@ -489,7 +493,11 @@ public sealed class CaseService(BpmDb db, ICurrentUser me, RoleDirectory roles, 
 
     private async Task SaveOrConflictAsync(Case? item, string message, CancellationToken ct)
     {
-        if (item is not null) item.Version++;
+        if (item is not null)
+        {
+            await postman.WriteAsync(item, ct);
+            item.Version++;
+        }
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException e) when (IsConflict(e)) { throw AppException.Conflict(message); }
     }

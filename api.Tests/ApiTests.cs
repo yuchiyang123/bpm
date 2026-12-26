@@ -17,6 +17,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>關掉之後留著資料，讓另一個設定不同的後端接著用。</summary>
     public bool KeepData { get; init; }
     public Dictionary<string, bool> Features { get; init; } = [];
+    public Action<IWebHostBuilder>? Setup { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder b)
     {
@@ -24,6 +25,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         b.UseSetting("Auth:Mode", AuthMode);
         foreach (var (name, on) in Features) b.UseSetting($"Features:{name}", on ? "true" : "false");
         b.UseSetting("FlowApi:BaseUrl", "http://127.0.0.1:9/"); // 主站不通也要能運作
+        Setup?.Invoke(b);
     }
 
     public HttpClient As(string user)
@@ -37,7 +39,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         SqliteConnection.ClearAllPools();
-        if (!KeepData && Directory.Exists(Root)) Directory.Delete(Root, true);
+        // 防毒軟體會短暫抓著剛寫完的檔案；兩秒後還刪不掉就是真的有連線沒關
+        for (var i = 0; !KeepData && Directory.Exists(Root); i++)
+            try { Directory.Delete(Root, true); } catch (IOException) when (i < 20) { Thread.Sleep(100); }
     }
 }
 

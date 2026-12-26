@@ -4,7 +4,6 @@
       <input v-model="state.name" class="ed-name" :aria-label="tr('流程名稱')" maxlength="100">
       <div class="ed-acts">
         <button type="button" class="tool" @click="adding = { edge: null }; picked = null">{{ tr("加一關") }}</button>
-        <button type="button" class="tool" @click="tidy">{{ tr("自動排列") }}</button>
         <button type="button" class="tool" :disabled="!canUndo" :title="tr('復原（Ctrl Z）')" @click="undo">{{ tr("復原") }}</button>
         <button type="button" class="tool" :disabled="!canRedo" :title="tr('重做（Ctrl Shift Z）')" @click="redo">{{ tr("重做") }}</button>
         <UiConfirm v-if="dirty" :title="tr('不要這次的修改？')" :description="tr('關掉之後，這次改的內容不會留下來。')" :action="tr('不要了')" @confirm="leave"><button type="button" class="btn-ink btn-ink--ghost btn-ink--sm">{{ tr("取消") }}</button></UiConfirm>
@@ -14,14 +13,15 @@
     </header>
 
     <div class="map is-edit">
-      <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :delete-key-code="null" :zoom-on-double-click="false" :connection-radius="40" @node-drag-stop="moved" @connect="connect" @edge-click="pickEdge(Number($event.edge.id))" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pick(null)" @nodes-initialized="first">
+      <VueFlow v-if="layout" :id="flowId" :nodes="nodes" :edges="edges" :nodes-draggable="false" :min-zoom="0.12" :max-zoom="1.6" :delete-key-code="null" :zoom-on-double-click="false" :connection-radius="40" @connect="connect" @edge-click="pickEdge(Number($event.edge.id))" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pick(null)" @nodes-initialized="first">
         <Background :gap="26" :size="1" />
         <template #node-stage="{ data }">
-          <button type="button" class="node" :class="{ 'is-edge': data.type !== 1, 'is-picked': data.id === picked, 'is-bad': bad.has(data.id) }" :aria-pressed="data.id === picked" @click="pick(data.id)">
+          <button type="button" class="node" :style="{ height: `${data.height}px` }" :title="data.sub || undefined" :class="{ 'is-edge': data.type !== 1, 'is-picked': data.id === picked, 'is-bad': bad.has(data.id) }" :aria-pressed="data.id === picked" @click="pick(data.id)">
             <Handle v-if="data.type !== 0" type="target" :position="Position.Top" /><Handle v-if="data.type !== -1" type="source" :position="Position.Bottom" :title="tr('拉到另一關，接一條線')" />
             <span class="node-name">{{ data.name || tr("還沒取名") }}</span><span v-if="data.sub" class="node-sub">{{ data.sub }}</span>
           </button>
         </template>
+        <template #edge-line="line"><FlowLine :id="line.id" :marker-end="line.markerEnd" :data="line.data" /></template>
       </VueFlow>
       <div class="map-tools"><button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button><button type="button" class="tool" :aria-label="tr('縮小')" @click="zoomOut({ duration: 200 })">－</button><button type="button" class="tool" @click="fit(400)">{{ tr("全圖") }}</button></div>
     </div>
@@ -60,10 +60,11 @@
         </section>
 
         <section v-if="node.type === STAGE" class="grid gap-3">
-          <div><h2 class="t-h3">{{ tr("通知與指派") }}</h2><p class="note">{{ tr("走到這一關時觸發，會寫在案件的歷程記錄裡，目前不會寄信。") }}</p></div>
+          <div><h2 class="t-h3">{{ tr("通知與指派") }}</h2><p class="note">{{ tr("走到這一關時觸發，會寫在歷程記錄並寄信。輪到誰處理、退回、結案本來就會寄，不用設。") }}</p></div>
           <div v-for="(r, i) in node.rules" :key="i" class="exit">
             <label class="f"><span>{{ tr("做什麼") }}</span><select v-model="r.action!.type" class="input input--sm"><option :value="1">{{ tr("通知") }}</option><option :value="2">{{ tr("傳訊息") }}</option><option :value="3">{{ tr("指派（「有指派才停」會看這個）") }}</option></select></label>
             <label class="f"><span>{{ tr("內容") }}</span><input v-model="r.action!.message" class="input input--sm" maxlength="500"></label>
+            <div v-if="r.action!.type !== 3" class="f"><span>{{ tr("寄給誰") }}</span><DesignHandler :setting="r.action!.to ?? {}" :roles="readers" :pickers="pickers" :label="tr('寄給誰')" :empty="tr('申請人')" @change="r.action!.to = tidyTo({ ...r.action!.to, ...$event })" /></div>
             <ConditionEditor v-model="r.condition" :fields="allFields" allow-new :add-text="tr('只在某些情況')" />
             <button type="button" class="tool justify-self-end" @click="node!.rules!.splice(i, 1)">{{ tr("刪除") }}</button>
           </div>
@@ -84,11 +85,11 @@
 </template>
 
 <script setup lang="ts">
-// 畫流程。所有事情都能在右邊的面板完成，拖曳只是比較快的做法，手機和鍵盤也能用。
+// 畫流程。所有事情都能在右邊的面板完成，拉線接關卡只是比較快的做法，手機和鍵盤也能用。
 import { Handle, MarkerType, Position, VueFlow, useVueFlow } from "@vue-flow/core";
 import { Background } from "@vue-flow/background";
-import type { ConditionField, FlowDraft, FlowSnapshot, Role, StageMode, StageSetting } from "~/types/bpm";
-import { APPROVE, END, REJECT, STAGE, START, addStage, arrange, leavesOf, rejectTarget, removeStage, resultField } from "~/utils/flow";
+import type { ConditionField, FlowDraft, FlowEdge, FlowSnapshot, Recipient, Role, StageMode, StageSetting } from "~/types/bpm";
+import { APPROVE, END, REJECT, STAGE, START, addStage, leavesOf, rejectTarget, removeStage, resultField } from "~/utils/flow";
 
 const props = defineProps<{ flow: FlowDraft; versionId: number | null; revision?: number | null; stages: StageSettings; roles: Role[]; fields: ConditionField[]; pickers: { key: string; label: string }[]; notes?: string[] }>();
 const emit = defineEmits<{ saved: [flow: FlowSnapshot, stages: StageSettings]; close: [] }>();
@@ -113,12 +114,21 @@ const targets = computed(() => state.value.nodes.filter((n) => n.id !== picked.v
 const exits = computed(() => state.value.edges.flatMap((edge, i) => (edge.sourceNodeId === picked.value ? [{ edge, i }] : [])));
 
 const subOf = (id: string) => { const s = state.value.stages[id]; return !s || s.mode === "auto" ? tr("自動") : handlerName(s, props.roles, props.pickers) ?? tr("還沒選誰處理"); };
-const nodes = computed(() => state.value.nodes.map((n) => ({ id: n.id, type: "stage", position: { x: n.positionX, y: n.positionY }, data: { id: n.id, name: n.stageName, type: n.type, sub: n.type === STAGE ? subOf(n.id) : "" } })));
+const layout = useFlowLayout(() => state.value);
+const nodes = computed(() => state.value.nodes.flatMap((n) => { const at = layout.value?.nodes[n.id]; return at ? [{ id: n.id, type: "stage", position: { x: at.x, y: at.y }, data: { id: n.id, height: at.height, name: n.stageName, type: n.type, sub: n.type === STAGE ? subOf(n.id) : "" } }] : []; }));
 const short = (s: string) => (s.length > 22 ? `${s.slice(0, 21)}…` : s);
-const edges = computed(() => state.value.edges.map((e, i) => {
+/** 排版是稍後才算好的；中間改過連線的話，用兩端找回它的線，找不到就等排好再出現。 */
+const lineOf = computed(() => {
+  const same = (a: FlowEdge | undefined, b: FlowEdge) => a?.sourceNodeId === b.sourceNodeId && a.targetNodeId === b.targetNodeId;
+  const { flow, lines } = layout.value ?? { flow: { edges: [] as FlowEdge[] }, lines: [] };
+  return state.value.edges.map((e, i) => lines[same(flow.edges[i], e) ? i : flow.edges.findIndex((x) => same(x, e))] ?? []);
+});
+const edges = computed(() => state.value.edges.flatMap((e, i) => {
+  const points = lineOf.value[i]!;
+  if (!points.length) return [];
   const on = i === lit.value || e.sourceNodeId === picked.value;
   return {
-    id: String(i), source: e.sourceNodeId, target: e.targetNodeId, class: on ? "is-taken" : "", zIndex: on || hovered.value === i ? 1 : 0, label: e.condition && (on || hovered.value === i) ? short(describeCondition(e.condition)) : undefined,
+    id: String(i), type: "line", source: e.sourceNodeId, target: e.targetNodeId, class: on ? "is-taken" : "", zIndex: on || hovered.value === i ? 1 : 0, data: { points, label: e.condition && i === (hovered.value ?? lit.value) ? short(describeCondition(e.condition)) : undefined },
     markerEnd: { type: MarkerType.ArrowClosed, color: on ? "var(--ui-text-highlighted)" : "var(--ui-border-accented)", width: 16, height: 16 },
     ariaLabel: tr("{0}到{1}：{2}", nameOf(e.sourceNodeId), nameOf(e.targetNodeId), describeCondition(e.condition)),
   };
@@ -148,8 +158,13 @@ function show(id: string) { pick(id); fitView({ nodes: [id], duration: 350, maxZ
 const fit = (duration: number) => fitView({ duration, padding: 0.12, maxZoom: 1 });
 let ready = false;
 function first() { if (!ready) { ready = true; fit(0); } }
+// 多一關或少一關，整張圖重排之後再看全圖
+watch(() => Object.keys(layout.value?.nodes ?? {}).length, async (n, before) => { if (before) { await nextTick(); setTimeout(() => fit(400), 60); } });
 
 // ── 關卡設定 ──
+/** 沒選就是寄給申請人，所以清單裡不用再列一次。 */
+const readers = computed(() => props.roles.filter((r) => r.id !== "@applicant"));
+const tidyTo = (to: Recipient) => (to.roleId ? to : null);
 const setting = computed(() => state.value.stages[picked.value ?? ""] ?? { mode: "auto" as StageMode, roleId: null });
 const setMode = (patch: Partial<StageSettings[string]>) => { state.value.stages[picked.value!] = { ...setting.value, ...patch }; };
 /** 這次新加的關卡改名時，它的結果欄位跟著改；原本就有的不動，免得表單的對應斷掉。 */
@@ -177,15 +192,13 @@ const others = computed(() => {
 const nameInput = useTemplateRef("nameInput");
 const between = computed(() => { const e = state.value.edges[adding.value?.edge ?? -1]; return e ? [nameOf(e.sourceNodeId), nameOf(e.targetNodeId)] : null; });
 watch(adding, async (a) => { if (!a) return; name.value = ""; who.value = {}; everyone.value = false; await nextTick(); panel.value?.scrollTo(0, 0); nameInput.value?.focus(); });
-async function add() {
+function add() {
   flush();
   const n = addStage(state.value, adding.value!.edge, name.value, sign.value, everyone.value);
   fresh.set(n.id, n.stageName);
   state.value.stages[n.id] = sign.value ? { ...who.value, mode: "manual" } : { mode: "auto", roleId: null };
   pick(n.id);
   announce.value = tr("已加入{0}", n.stageName);
-  await nextTick();
-  setTimeout(() => fit(400), 60);
 }
 function addExit() {
   const used = new Set(exits.value.map((x) => x.edge.targetNodeId));
@@ -201,9 +214,6 @@ function connect({ source, target }: { source: string; target: string }) {
   state.value.edges.push({ sourceNodeId: source, targetNodeId: target, condition: null });
   pickEdge(state.value.edges.length - 1);
 }
-function moved({ nodes: list }: { nodes: { id: string; position: { x: number; y: number } }[] }) {
-  for (const m of list) { const n = byId.value.get(m.id); if (n) [n.positionX, n.positionY] = [Math.round(m.position.x), Math.round(m.position.y)]; }
-}
 function remove() {
   const n = node.value!;
   flush();
@@ -213,7 +223,6 @@ function remove() {
   announce.value = tr("已刪除{0}", n.stageName);
   notice.ok(tr("刪掉「{0}」了", n.stageName), tr("前後已經接起來，要找回來請按復原。"));
 }
-function tidy() { flush(); arrange(state.value); setTimeout(() => fit(400), 60); }
 watch(byId, (m) => { if (picked.value && !m.has(picked.value)) picked.value = null; });
 
 function keys(e: KeyboardEvent) {
@@ -245,6 +254,7 @@ onBeforeRouteLeave(() => leaving || !dirty.value || window.confirm(tr("流程還
 .ed .exit.is-lit { border-top: 2px solid var(--ui-text-highlighted); }
 .ed .danger { color: var(--ui-error); }
 .ed .map .vue-flow__handle { width: 0.85rem; height: 0.85rem; border: 2px solid var(--ui-bg); background: var(--ui-text-muted); opacity: 1; pointer-events: all; }
+.ed .map .vue-flow__handle.target:not(.vue-flow__handle-connecting) { opacity: 0; }
 .ed .map .vue-flow__handle::after { content: ""; position: absolute; inset: -0.6rem; }
 .ed .map .vue-flow__handle-connecting { background: var(--ui-primary); }
 .ed .map .node.is-picked { border-color: var(--ui-text-highlighted); box-shadow: 0 0 0 2px var(--ui-text-highlighted); }

@@ -31,11 +31,15 @@ public sealed class BpmDb : DbContext
 
     public DbSet<Presence> Presences => Set<Presence>();
 
+    public DbSet<Mail.Letter> Letters => Set<Mail.Letter>();
+
     public DbSet<Word> Words => Set<Word>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Word>().HasKey(w => new { w.Lang, w.Text });
+        b.Entity<Mail.Letter>().HasIndex(m => new { m.State, m.NextTry });
+        b.Entity<Mail.Letter>().HasIndex(m => m.CreatedAt);
         b.Entity<Employee>().HasIndex(e => e.UserId).IsUnique();
         b.Entity<Employee>().HasIndex(e => e.DelegateId);
         b.Entity<RosterDay>().HasKey(r => new { r.EmployeeId, r.Date });

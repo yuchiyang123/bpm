@@ -104,7 +104,7 @@ public static class OwnFlows
         if (ids.Count != nodes.Count) throw AppException.Invalid(L.T("關卡的 id 重複了。"));
         if (edges.Any(e => e is null || !ids.Contains(e.SourceNodeId ?? "") || !ids.Contains(e.TargetNodeId ?? ""))) throw AppException.Invalid(L.T("有連線接到不存在的關卡。"));
         foreach (var n in nodes)
-            if ((n.Rules?.Count ?? 0) > 50 || (n.Rules ?? []).Any(r => r is null || r.Action is not { Type: >= RuleAction.Notify and <= RuleAction.Assign } || r.Action.Message?.Length > 500))
+            if ((n.Rules?.Count ?? 0) > 50 || (n.Rules ?? []).Any(r => r is null || r.Action is not { Type: >= RuleAction.Notify and <= RuleAction.Assign } || r.Action.Message?.Length > 500 || r.Action.To is { } to && new[] { to.RoleId, to.PersonId, to.PersonName, to.FieldKey }.Any(x => x?.Length > 100)))
                 throw AppException.Invalid(L.T($"「{n.StageName}」的通知設定不對。"));
         foreach (var c in edges.Select(e => e.Condition).Concat(nodes.SelectMany(n => n.Rules ?? []).Select(r => r.Condition))) Guard(c, 0);
         return new(0, 0, null, null, nodes, edges);

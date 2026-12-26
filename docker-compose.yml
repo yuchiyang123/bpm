@@ -14,6 +14,14 @@ services:
       Features__calendar: ${BPM_FEATURE_CALENDAR:-true}
       Features__leave: ${BPM_FEATURE_LEAVE:-true}
       Features__import: ${BPM_FEATURE_IMPORT:-true}
+      # 通知信。預設只模擬，真的要寄見 README「通知信」
+      Mail__Mode: ${BPM_MAIL_MODE:-Simulate}
+      Mail__Host: ${BPM_MAIL_HOST:-}
+      Mail__From: ${BPM_MAIL_FROM:-}
+      Mail__User: ${BPM_MAIL_USER:-}
+      Mail__Password: ${BPM_MAIL_PASSWORD:-}
+      Mail__RedirectTo: ${BPM_MAIL_REDIRECT_TO:-}
+      Mail__SiteUrl: ${BPM_SITE_URL:-}
     volumes: ["bpm-data:/data"]
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]

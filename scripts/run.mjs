@@ -31,7 +31,7 @@ if (mode === "start") {
   await cp(`${web}/.output/public`, `${root}api/wwwroot`, { recursive: true });
   await must("dotnet build api -c Release --nologo -v q");
   console.log(`\n  表單流程：http://127.0.0.1:${port}\n`);
-  process.exit(await run("dotnet run -c Release --no-build --no-launch-profile", { cwd: `${root}api`, env: { ...devEnv, ASPNETCORE_URLS: `http://127.0.0.1:${port}` } }));
+  process.exit(await run("dotnet run -c Release --no-build --no-launch-profile", { cwd: `${root}api`, env: { ...devEnv, ASPNETCORE_URLS: `http://127.0.0.1:${port}`, Mail__SiteUrl: process.env.Mail__SiteUrl ?? `http://127.0.0.1:${port}` } }));
 } else if (mode === "dev") {
   console.log(`\n  網頁：http://127.0.0.1:3240　API：http://127.0.0.1:5240\n`);
   await Promise.race([

@@ -9,6 +9,7 @@ using Bpm.Api.Forms;
 using Bpm.Api.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Bpm.Api.Import;
+using Bpm.Api.Mail;
 using Bpm.Api.Seed;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,7 @@ builder.Services.AddSingleton<RoleDirectory>();
 builder.Services.AddSingleton<Features>();
 builder.Services.AddScoped<CaseService>();
 builder.Services.AddScoped<Importer>();
+builder.Services.AddMail(config);
 builder.Services.AddHostedService<Leavers>();
 builder.Services.AddSingleton(s => new PresenceBoard(s.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, s.GetRequiredService<ILogger<PresenceBoard>>()));
 builder.Services.AddHostedService(s => s.GetRequiredService<PresenceBoard>());
@@ -117,6 +119,7 @@ api.MapCompany();
 api.MapImport();
 api.MapFiles();
 api.MapWords();
+api.MapMail();
 api.MapGet("/api/roles", (RoleDirectory roles) => Approvers.All.Select(a => new { a.Id, Name = L.T(a.Name) }).Concat(roles.All.Select(r => new { r.Id, Name = L.T(r.Name) })));
 
 // 不用登入就能問：目前是誰、要不要顯示角色切換

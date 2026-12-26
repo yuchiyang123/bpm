@@ -72,8 +72,8 @@ export function removeStage(d: FlowDraft, id: string) {
     .filter((e) => e.targetNodeId !== id && e.targetNodeId !== e.sourceNodeId);
 }
 
-/** 由上往下排：每一關放在所有上一關的下面一層，同一層照上一關的左右順序。迴圈裡往回的連線不算。 */
-export function arrange(d: FlowDraft) {
+/** 從開始走一遍，排出先後順序；down 是往下走的連線，其餘是迴圈裡走回頭的。 */
+export function walkOrder(d: { nodes: FlowNode[]; edges: FlowEdge[] }) {
   const out = Map.groupBy(d.edges, (e) => e.sourceNodeId);
   const seen = new Map<string, 1 | 2>();
   const order: string[] = [];
@@ -89,7 +89,12 @@ export function arrange(d: FlowDraft) {
     order.unshift(id);
   };
   for (const n of d.nodes.toSorted((a, b) => Number(b.type === START) - Number(a.type === START))) if (!seen.has(n.id)) visit(n.id);
+  return { out, order, down };
+}
 
+/** 由上往下排：每一關放在所有上一關的下面一層，同一層照上一關的左右順序。迴圈裡往回的連線不算。 */
+export function arrange(d: FlowDraft) {
+  const { out, order, down } = walkOrder(d);
   const layer = new Map(order.map((id) => [id, 0]));
   for (const id of order) for (const e of out.get(id) ?? []) if (down.has(e)) layer.set(e.targetNodeId, Math.max(layer.get(e.targetNodeId)!, layer.get(id)! + 1));
   const last = Math.max(0, ...d.nodes.map((n) => layer.get(n.id)! + (n.type === END ? 0 : 1)));

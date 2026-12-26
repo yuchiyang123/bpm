@@ -156,3 +156,31 @@ test("案件的流程圖：只留走過的關卡和連線，由上往下排，�
   // 退回之後，後面的關卡不在紀錄裡了，指向它的連線也要拿掉
   assert.equal(g.walkedOnly(flow, { "leave-start": "done", "leave-manager": "waiting" }, taken).edges.length, 1);
 });
+
+test("流程圖排版：線不穿過關卡、都是直角，有迴圈和多餘的連線也排得完", async () => {
+  const { layoutFlow, linePath } = await jiti.import(at("../app/utils/flowLayout.ts"));
+  const loop = (pairs) => ({ nodes: [...new Set(pairs.flat())].map((id, i) => ({ id, stageName: id, type: id === "開" ? 0 : id === "結" ? -1 : 1, positionX: 0, positionY: i })), edges: pairs.map(([sourceNodeId, targetNodeId]) => ({ sourceNodeId, targetNodeId })) });
+  const issue = loop([["開", "排隊"], ["開", "處理"], ["排隊", "處理"], ["處理", "排隊"], ["處理", "專人"], ["專人", "處理"], ["專人", "等待"], ["專人", "結"], ["處理", "等待"], ["等待", "處理"], ["處理", "結"], ["等待", "結"]]);
+  for (const flow of [leaveFlow(), issue]) {
+    const r = await layoutFlow(flow);
+    assert.equal(r.lines.length, flow.edges.length);
+    const boxes = Object.values(r.nodes);
+    for (const line of r.lines) {
+      assert.ok(line.length >= 2);
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = [line[i - 1], line[i]];
+        assert.ok(Math.abs(a.x - b.x) < 0.01 || Math.abs(a.y - b.y) < 0.01);
+        assert.ok(!boxes.some((n) => Math.min(a.x, b.x) < n.x + 167 && Math.max(a.x, b.x) > n.x + 1 && Math.min(a.y, b.y) < n.y + n.height - 1 && Math.max(a.y, b.y) > n.y + 1));
+      }
+    }
+    const y = Object.fromEntries(Object.entries(r.nodes).map(([id, n]) => [id, n.y]));
+    const [first, last] = [0, -1].map((t) => flow.nodes.find((n) => n.type === t).id);
+    assert.equal(Math.min(...Object.values(y)), y[first]);
+    assert.equal(Math.max(...Object.values(y)), y[last]);
+  }
+  // 接到不存在的關卡的線不畫，其他的順序不變
+  const broken = await layoutFlow({ ...issue, edges: [{ sourceNodeId: "開", targetNodeId: "沒有" }, ...issue.edges] });
+  assert.equal(broken.lines[0].length, 0);
+  assert.ok(broken.lines[1].length >= 2);
+  assert.equal(linePath([{ x: 0, y: 0 }, { x: 0, y: 20 }, { x: 30, y: 20 }]), "M0,0L0,12Q0,20 8,20L30,20");
+});

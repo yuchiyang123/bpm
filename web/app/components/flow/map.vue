@@ -1,14 +1,15 @@
 <template>
   <div class="map" :class="{ 'is-run': !!states, 'is-roam': roam }">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :nodes-draggable="false" :nodes-connectable="false" :elements-selectable="false" :zoom-on-scroll="!roam" :pan-on-scroll="roam" :translate-extent="extent" :zoom-on-double-click="false" @edge-click="pinned = Number($event.edge.id)" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pinned = null" @nodes-initialized="reset(0)">
+    <VueFlow v-if="layout" :id="flowId" :nodes="nodes" :edges="edges" :min-zoom="0.12" :max-zoom="1.6" :nodes-draggable="false" :nodes-connectable="false" :elements-selectable="false" :zoom-on-scroll="!roam" :pan-on-scroll="roam" :translate-extent="extent" :zoom-on-double-click="false" @edge-click="pinned = Number($event.edge.id)" @edge-mouse-enter="hovered = Number($event.edge.id)" @edge-mouse-leave="hovered = null" @pane-click="pinned = null" @nodes-initialized="reset(0)">
       <Background :gap="26" :size="1" />
       <template #node-stage="{ data }">
-        <button type="button" class="node" :class="[`is-${data.state ?? 'none'}`, { 'is-focus': focus?.includes(data.id), 'is-dim': focus?.length && !focus.includes(data.id), 'is-edge': data.type !== 1 }]" @click="emit('pick', data.id)">
+        <button type="button" class="node" :style="{ height: `${data.height}px` }" :title="data.sub || undefined" :class="[`is-${data.state ?? 'none'}`, { 'is-focus': focus?.includes(data.id), 'is-dim': focus?.length && !focus.includes(data.id), 'is-edge': data.type !== 1 }]" @mouseenter="at = data.id" @mouseleave="at = null" @focus="at = data.id" @blur="at = null" @click="emit('pick', data.id)">
           <Handle type="target" :position="Position.Top" /><Handle type="source" :position="Position.Bottom" />
           <span class="node-name">{{ data.name }}</span>
           <span v-if="data.sub" class="node-sub">{{ data.sub }}</span>
         </button>
       </template>
+      <template #edge-line="line"><FlowLine :id="line.id" :marker-end="line.markerEnd" :data="line.data" /></template>
     </VueFlow>
     <div class="map-tools">
       <button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button>
@@ -28,6 +29,7 @@ import { Handle, MarkerType, Position, VueFlow, useVueFlow } from "@vue-flow/cor
 import { Background } from "@vue-flow/background";
 import "@vue-flow/core/dist/style.css";
 import type { FlowSnapshot, NodeState } from "~/types/bpm";
+import { NODE_WIDTH } from "~/utils/flowLayout";
 
 const props = defineProps<{
   flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; roam?: boolean; route?: string[];
@@ -37,18 +39,24 @@ const flowId = `map-${useId()}`;
 const { fitView, zoomIn, zoomOut, setCenter, setViewport, dimensions } = useVueFlow(flowId);
 const hovered = ref<number | null>(null);
 const pinned = ref<number | null>(null);
+/** 指著的關卡：和它有關的線都標出來。 */
+const at = ref<string | null>(null);
 
-const nodes = computed(() => props.flow.nodes.map((n) => ({
-  id: n.id, type: "stage", position: { x: n.positionX, y: n.positionY },
-  data: { id: n.id, name: n.stageName, type: n.type, state: props.states?.[n.id], sub: props.subs?.[n.id] },
+const layout = useFlowLayout(() => props.flow);
+const placed = computed(() => props.flow.nodes.flatMap((n) => { const at = layout.value?.nodes[n.id]; return at ? [{ ...n, ...at }] : []; }));
+const nodes = computed(() => placed.value.map((n) => ({
+  id: n.id, type: "stage", position: { x: n.x, y: n.y },
+  data: { id: n.id, name: n.stageName, type: n.type, height: n.height, state: props.states?.[n.id], sub: props.subs?.[n.id] },
 })));
 const edges = computed(() => {
   const taken = new Set(props.taken);
-  return props.flow.edges.map((e, i) => {
-    const on = taken.has(i);
-    const color = on ? "var(--ui-text-highlighted)" : "var(--ui-border-accented)";
+  return props.flow.edges.flatMap((e, i) => {
+    const points = layout.value?.lines[i];
+    if (!points?.length) return [];
+    const on = taken.has(i), lit = at.value ? at.value === e.sourceNodeId || at.value === e.targetNodeId : i === (hovered.value ?? pinned.value);
+    const color = lit ? "var(--ui-primary)" : on ? "var(--ui-text-highlighted)" : "var(--ui-border-accented)";
     return {
-      id: String(i), source: e.sourceNodeId, target: e.targetNodeId, class: on ? "is-taken" : "", zIndex: on ? 1 : 0,
+      id: String(i), type: "line", data: { points }, source: e.sourceNodeId, target: e.targetNodeId, class: [on ? "is-taken" : "", lit ? "is-lit" : ""].join(" "), zIndex: lit ? 2 : on ? 1 : 0,
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
       ariaLabel: tr("{0}到{1}：{2}", name(e.sourceNodeId), name(e.targetNodeId), describeCondition(e.condition)),
     };
@@ -64,24 +72,24 @@ const here = computed(() => Object.entries(props.states ?? {}).filter(([, s]) =>
 // 拖曳有範圍，圖不會被拉到找不到
 const extent = computed<[[number, number], [number, number]] | undefined>(() => {
   if (!props.roam) return undefined;
-  const xs = props.flow.nodes.map((n) => n.positionX), ys = props.flow.nodes.map((n) => n.positionY);
-  return [[Math.min(...xs) - 600, Math.min(...ys) - 400], [Math.max(...xs) + 760, Math.max(...ys) + 480]];
+  return [[-600, -400], [(layout.value?.width ?? 0) + 600, (layout.value?.height ?? 0) + 400]];
 });
 
 /** 有進行中的關卡就對準它，不然看全圖。 */
 function reset(duration: number) {
   if (props.roam) {
     // 照看得清楚的大小打開：停著的關卡放中間，不然從最上面開始，其餘用拖的看
-    const at = props.flow.nodes.find((n) => here.value.includes(n.id)) ?? props.flow.nodes.reduce((a, b) => (b.positionY < a.positionY ? b : a));
+    const at = placed.value.find((n) => here.value.includes(n.id)) ?? placed.value.reduce((a, b) => (b.y < a.y ? b : a));
     const { width, height } = dimensions.value;
-    return void setViewport({ x: width / 2 - at.positionX - 80, y: here.value.length ? height / 2 - at.positionY - 26 : 24 - at.positionY, zoom: 1 }, { duration });
+    const whole = layout.value!.width; // 放得下整張的寬度就整張置中
+    return void setViewport({ x: width / 2 - (whole + 48 < width ? whole / 2 : at.x + NODE_WIDTH / 2), y: here.value.length ? height / 2 - at.y - at.height / 2 : 24 - at.y, zoom: 1 }, { duration });
   }
   if (props.route) return void fit(props.route);
   fitView({ duration, padding: here.value.length ? 0.6 : 0.08, nodes: here.value.length ? here.value : undefined, maxZoom: 1 });
 }
 function center(id: string) {
-  const n = props.flow.nodes.find((x) => x.id === id);
-  if (n) setCenter(n.positionX + 80, n.positionY + 25, { zoom: 0.9, duration: 350 });
+  const n = placed.value.find((x) => x.id === id);
+  if (n) setCenter(n.x + NODE_WIDTH / 2, n.y + n.height / 2, { zoom: 0.9, duration: 350 });
 }
 const fit = (ids: string[]) => fitView({ nodes: ids, duration: 350, padding: 0.12, maxZoom: 1 });
 defineExpose({ center, reset, fit });
@@ -93,11 +101,12 @@ defineExpose({ center, reset, fit });
 .map .vue-flow__background circle { fill: var(--ui-border); }
 .map .vue-flow__edge-path { stroke: var(--ui-border-accented); stroke-width: 1.5; }
 .map .vue-flow__edge.is-taken .vue-flow__edge-path { stroke: var(--ui-text-highlighted); stroke-width: 2.25; }
+.map .vue-flow__edge.is-lit .vue-flow__edge-path { stroke: var(--ui-primary); stroke-width: 2.25; }
 .map .vue-flow__edge-interaction { stroke-width: 18; cursor: pointer; }
 .map .vue-flow__handle { opacity: 0; pointer-events: none; }
-.map .node { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 10rem; min-height: 3.25rem; padding: 0.4rem 0.6rem; border: 1px solid var(--ui-border-accented); border-radius: 8px; background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); line-height: 1.35; cursor: pointer; }
-.map .node-name { font-size: 0.9375rem; font-weight: 600; }
-.map .node-sub { font-size: 0.75rem; color: var(--ui-text-muted); }
+.map .node { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 168px; padding: 0 0.6rem; border: 1px solid var(--ui-border-accented); border-radius: 8px; background: var(--ui-bg-elevated); color: var(--ui-text-highlighted); line-height: 1.35; cursor: pointer; }
+.map .node-name { max-width: 100%; overflow-wrap: anywhere; font-size: 0.9375rem; font-weight: 600; }
+.map .node-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--ui-text-muted); }
 .map .node.is-edge { border-radius: 999px; }
 .map .node.is-dim { opacity: 0.35; }
 .map .node.is-focus { border-color: var(--ui-primary); box-shadow: 0 0 0 2px var(--ui-primary); }

@@ -1,32 +1,34 @@
 <template>
-  <section v-if="sure.length || maybe.length" class="who" :aria-label="tr('會送給誰')">
+  <section v-if="sure.length || maybe.length" :aria-label="tr('會送給誰')">
     <h2 class="t-h2">{{ tr("會送給誰") }}</h2>
-    <ol v-if="sure.length" class="mt-4">
-      <li v-for="(s, i) in sure" :key="s.id"><span class="no">{{ i + 1 }}</span><div class="min-w-0"><p class="stage">{{ s.name }}<span v-if="s.role" class="note">{{ s.role }}</span></p><PersonChip v-for="p in s.people" :key="p.id" :user="p.id" :name="p.name" :info="plan.people[p.id]" /></div></li>
-    </ol>
-    <template v-if="maybe.length">
-      <p class="note mt-3">{{ sure.length ? tr("接下來要看填的內容或簽核結果，可能是：") : tr("先把內容填完才能確定。第一關可能是：") }}</p>
-      <ul class="mt-3">
-        <li v-for="s in maybe" :key="s.id"><span class="no">?</span><div class="min-w-0"><p class="stage">{{ s.name }}<span v-if="s.role" class="note">{{ s.role }}</span></p><PersonChip v-for="p in s.people" :key="p.id" :user="p.id" :name="p.name" :info="plan.people[p.id]" /></div></li>
-      </ul>
-    </template>
-    <p v-if="sure.length && !maybe.length" class="note mt-2">{{ tr("每一關都當作核准。同一關有好幾個人時，其中一位處理就好。") }}</p>
+    <component :is="g.sure ? 'ol' : 'ul'" v-for="g in groups" :key="String(g.sure)" class="mt-4">
+      <li v-if="!g.sure" class="note">{{ tr("接下來可能是：") }}</li>
+      <li v-for="(s, i) in g.rows" :key="s.id" class="step">
+        <span class="no">{{ g.sure ? i + 1 : "" }}</span>
+        <div class="min-w-0">
+          <p class="note">{{ s.name }}</p>
+          <p class="names"><template v-for="(p, n) in s.people" :key="p.id"><span v-if="n" class="or">{{ tr("或") }}</span><PersonChip plain :user="p.id" :name="p.name" :info="plan.people[p.id]" /></template><template v-if="!s.people.length">{{ s.role }}</template></p>
+        </div>
+      </li>
+    </component>
   </section>
 </template>
 
 <script setup lang="ts">
+// 只寫關卡和人名；其他資料滑到名字上才看。
 import type { RoutePlan } from "~/types/bpm";
 const props = defineProps<{ plan: RoutePlan }>();
 const rows = (ids: string[]) => ids.filter((id) => props.plan.handlers[id]).map((id) => ({ id, name: props.plan.flow.nodes.find((n) => n.id === id)?.stageName ?? id, ...props.plan.handlers[id]! }));
 const sure = computed(() => rows(props.plan.nodes));
 const maybe = computed(() => rows(props.plan.next));
+const groups = computed(() => [{ sure: true, rows: sure.value }, { sure: false, rows: maybe.value }].filter((g) => g.rows.length));
 </script>
 
 <style scoped>
-/* 一關一格，由上往下就是送的順序 */
-li { position: relative; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.75rem; padding-bottom: 1.1rem; }
-ol li:not(:last-child)::before { content: ""; position: absolute; left: calc(0.8rem - 0.5px); top: 1.8rem; bottom: 0.2rem; width: 1px; background: var(--ui-border-accented); }
-.no { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--ui-bg-accented); font-size: 0.8125rem; font-weight: 600; color: var(--ui-text-toned); }
-.stage { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; font-weight: 600; color: var(--ui-text-highlighted); }
-.stage .note { font-weight: 400; }
+.step { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.5rem; padding-block: 0.4rem; }
+ul .step { grid-template-columns: minmax(0, 1fr); }
+ul .no { display: none; }
+.no { font-size: 0.875rem; color: var(--ui-text-muted); font-variant-numeric: tabular-nums; }
+.names { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; font-weight: 600; color: var(--ui-text-highlighted); }
+.or { font-size: 0.875rem; font-weight: 400; color: var(--ui-text-muted); }
 </style>

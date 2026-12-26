@@ -21,10 +21,7 @@
         <h2 class="t-h1">{{ tr("提出申請") }}</h2>
         <p v-if="forms && !forms.length" class="sheet note mt-4">{{ tr("還沒有發布的表單。切換成流程管理員就能設計並發布。") }}</p>
         <div v-if="forms?.length" class="rows mt-4">
-          <template v-for="g in groups" :key="g.name">
-            <h3 v-if="groups.length > 1" class="kind">{{ g.name || tr("未分類") }}</h3>
-            <NuxtLink v-for="f in g.forms" :key="f.id" :to="`/apply/${f.id}`" class="row apply" :title="f.description"><span class="row-title">{{ f.name }}</span></NuxtLink>
-          </template>
+          <NuxtLink v-for="f in sorted" :key="f.id" :to="`/apply/${f.id}`" class="row apply" :title="f.description"><span class="row-title">{{ f.name }}</span><span class="note">{{ f.category }}</span></NuxtLink>
         </div>
       </section>
 
@@ -46,9 +43,11 @@ const mine = ref<CasePage | null>(null);
 const FEW = 8;
 const all = ref(false);
 const shown = computed(() => (all.value ? session.todos : session.todos.slice(0, FEW)));
-const groups = computed(() => {
+/** 同一類的排在一起，沒分類的放最後。 */
+const sorted = computed(() => {
   const list = forms.value ?? [];
-  return [...new Set(list.map((f) => f.category))].sort((a, b) => Number(!a) - Number(!b)).map((name) => ({ name, forms: list.filter((f) => f.category === name) }));
+  const kinds = [...new Set(list.map((f) => f.category))].sort((a, b) => Number(!a) - Number(!b));
+  return kinds.flatMap((k) => list.filter((f) => f.category === k));
 });
 onMounted(async () => {
   try { [forms.value, mine.value] = await Promise.all([session.api<ApplyItem[]>("/apply"), session.api<CasePage>("/cases", { query: { mine: true } })]); }
@@ -62,8 +61,8 @@ onMounted(async () => {
 .todo { grid-template-columns: minmax(0, 1fr) minmax(7rem, 11rem) 6rem; }
 .todo-stage { font-weight: 600; color: var(--ui-primary); }
 .when { text-align: right; }
-.apply { min-height: 2.75rem; }
-.kind { padding: 0.45rem 1.25rem; border-bottom: 1px solid var(--ui-border); background: var(--ui-bg-muted); font-size: 0.8125rem; font-weight: 400; color: var(--ui-text-toned); }
-@media (max-width: 960px) { .desk { grid-template: none / minmax(0, 1fr); } .apply-area { grid-area: auto; } .kind { padding-inline: 1rem; } }
+.apply { grid-template-columns: minmax(0, 1fr) auto; min-height: 3rem; }
+@media (hover: hover) { .apply:hover .row-title { color: var(--ui-primary); } }
+@media (max-width: 960px) { .desk { grid-template: none / minmax(0, 1fr); } .apply-area { grid-area: auto; } }
 @media (max-width: 640px) { .todo { grid-template-columns: minmax(0, 1fr) auto; } .todo > :first-child { grid-column: 1 / -1; } }
 </style>

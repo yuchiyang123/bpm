@@ -924,5 +924,18 @@
   "寄失敗": "Gửi lỗi",
   "沒有 Email": "Không có email",
   "測試信排進去了，幾秒後會寄": "Đã đưa email thử vào hàng chờ, sẽ gửi sau vài giây",
-  "排進去了，幾秒後會寄": "Đã đưa vào hàng chờ, sẽ gửi sau vài giây"
+  "排進去了，幾秒後會寄": "Đã đưa vào hàng chờ, sẽ gửi sau vài giây",
+  "找角色或人": "Tìm vai trò hoặc người",
+  "沒有符合的角色或人。": "Không có vai trò hoặc người phù hợp.",
+  "有這個角色的人": "Người có vai trò này",
+  "沒有人，有 {0} 件在等": "Chưa có ai, {0} hồ sơ đang chờ",
+  "沒有人": "Chưa có ai",
+  "異動紀錄": "Lịch sử thay đổi",
+  "{0} 把 {1} 加入「{2}」": "{0} đã thêm {1} vào “{2}”",
+  "{0} 把 {1} 移出「{2}」": "{0} đã gỡ {1} khỏi “{2}”",
+  "有這個角色的人，都能處理交給這個角色的關卡。": "Bất kỳ ai có vai trò này đều xử lý được các bước giao cho vai trò.",
+  "設定檔指定": "Đặt trong tệp cấu hình",
+  "儲存後你就不是流程管理員了，不能再進來改。": "Sau khi lưu, bạn không còn là quản trị quy trình và không thể vào đây sửa nữa.",
+  "{0} 等 {1} 人": "{0} và những người khác (tổng {1})",
+  "角色存好了": "Đã lưu vai trò"
 }

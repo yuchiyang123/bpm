@@ -115,7 +115,7 @@ public static class CompanyEndpoints
             };
         });
 
-        g.MapPut("/employees/{id}", async (string id, EmployeeBody body, BpmDb db, ICurrentUser me, StorageOptions storage, CaseService cases, TimeProvider clock, CancellationToken ct) =>
+        g.MapPut("/employees/{id}", async (string id, EmployeeBody body, BpmDb db, ICurrentUser me, RoleBook book, StorageOptions storage, CaseService cases, TimeProvider clock, CancellationToken ct) =>
         {
             if (id != body.Id || string.IsNullOrWhiteSpace(id) || id.Length > 50) throw AppException.Invalid(L.T("員工編號不對。"));
             if (string.IsNullOrWhiteSpace(body.Name)) throw AppException.Invalid(L.T("姓名必填。"), new Dictionary<string, string> { ["name"] = L.T("必填") });
@@ -135,6 +135,7 @@ public static class CompanyEndpoints
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             var e = await db.Employees.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (e is null) db.Add(e = new() { Id = id });
+            if (e.UserId.Length > 0 && e.UserId != userId) await book.MoveAsync(e.UserId, userId, Clip(body.Name, 100), me, clock.GetUtcNow().UtcDateTime, ct);
             (e.UserId, e.Name, e.Department, e.Title, e.Email) = (userId, Clip(body.Name, 100), Clip(body.Department, 100), Clip(body.Title, 100), Clip(body.Email, 200));
             (e.ManagerId, e.DelegateId, e.DelegateFrom, e.DelegateTo, e.HireDate, e.ShiftId, e.Active) = (body.ManagerId, body.DelegateId, body.DelegateFrom, body.DelegateTo, body.HireDate, body.ShiftId, body.Active);
             (e.SeniorityDate, e.EndDate, e.WeeklyHours, e.Active) = (body.SeniorityDate, body.EndDate, body.WeeklyHours, body.Active && !(body.EndDate < today));

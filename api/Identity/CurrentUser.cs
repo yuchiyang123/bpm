@@ -2,7 +2,7 @@ namespace Bpm.Api.Identity;
 
 /// <summary>
 /// 整個後端只從這裡知道「現在是誰」。之後接 Mini-SSO 時，實作這個介面、在 Program.cs 換掉註冊即可，
-/// 其他程式都不用改。Id 要穩定不變（案件用它記錄申請人與簽核人），Roles 放 appsettings 的 Roles 裡定義的角色代號。
+/// 其他程式都不用改。Id 要穩定不變（案件用它記錄申請人與簽核人），Roles 用 RoleBook.Of(Id) 就好。
 /// </summary>
 public interface ICurrentUser
 {

@@ -3,18 +3,13 @@ using Bpm.Api.Components;
 namespace Bpm.Api.Identity;
 
 /// <summary>
-/// 每個角色有哪些人，只用來告訴大家「會送給誰」，不影響誰能簽（那個看 ICurrentUser.Roles）。
-/// 角色是登入系統管的，所以接 Mini-SSO 時也要實作這個；沒接的話畫面只寫得出角色名稱。
+/// 每個角色有哪些人，用來告訴大家「會送給誰」和決定通知信寄給誰；誰能簽看 ICurrentUser.Roles。
+/// 預設是 RoleBook。角色改由登入系統管時，這兩個要一起換掉。
 /// </summary>
 public interface IRoleMembers
 {
     /// <summary>角色代號 → 在職的人（登入帳號、姓名）。</summary>
     Task<IReadOnlyDictionary<string, List<RefItem>>> LoadAsync(CancellationToken ct);
-}
-
-public sealed class UnknownRoleMembers : IRoleMembers
-{
-    public Task<IReadOnlyDictionary<string, List<RefItem>>> LoadAsync(CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<string, List<RefItem>>>(new Dictionary<string, List<RefItem>>());
 }
 
 public static class RoleMembersExtensions

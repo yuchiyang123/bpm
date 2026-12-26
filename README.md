@@ -63,7 +63,7 @@ npm start
 
 在「流程」分頁或流程編輯器選「誰來處理」：
 
-- **角色**：有這個角色的人都能處理。
+- **角色**：有這個角色的人都能處理。誰有哪些角色，見下面「角色」。
 - **申請人的直屬主管**、**上兩層主管**：照員工資料的「直屬主管」找，每個人送出時各自不同。
 - **指定的人**：固定由某一位員工處理。
 - **表單裡選的人**：表單放一個「員工」欄位，選到誰就給誰。欄位可以由申請人填，也可以由前面的關卡填。沒填時交給申請人的直屬主管。
@@ -80,6 +80,16 @@ npm start
 - **退回**：不用先在流程圖畫線。可以退給前面處理過的關卡，那一關和它後面的都重來；或退給申請人修改，重新送出後從第一關開始，案件編號不變，請假額度先放掉、重送時再保留。
 
 這些都會寫在案件的「歷程記錄」裡。加簽可以附檔案（請人看的時候、回覆的時候都行，各最多 5 個），看得到案件的人都能下載。
+
+## 角色
+
+流程管理員在「公司資料」的「角色」設定誰有哪些角色，存檔就生效：加進來的人馬上能處理正在等的關卡，移出的人就不能再處理。
+
+- 只有流程管理員能設定，人資不行。每次異動都會記下誰、什麼時候、改了誰。
+- 至少要留一位流程管理員。都離職了就用 `Auth__Admins__0` 指定一個帳號進來加人。
+- 離職的人自動失去角色。
+- 角色跟著登入帳號走。有角色的人要換登入帳號，只有流程管理員能改，角色會一起搬過去。
+- 有哪些角色寫在設定檔的 `Roles`，改了要重新啟動。
 
 ## 歷程記錄
 
@@ -219,6 +229,7 @@ Mail__SiteUrl=https://bpm.example.com
 | 名稱 | 預設 | 說明 |
 | --- | --- | --- |
 | `Auth__Mode` | `None` | `None` 時所有 API 都回 401；`DevSwitch` 開啟角色切換 |
+| `Auth__Admins__0`、`__1`… | 空 | 一定是流程管理員的登入帳號，第一次正式上線時用 |
 | `Storage__Root` | `../data` | 資料庫與檔案的位置，在網站根目錄之外 |
 | `Storage__MaxFileMb`、`Storage__TotalMb` | 10、1024 | 單檔與全部檔案的上限 |
 | `Seed__Demo` | `true` | 啟動時補上示範公司和示範表單（採購、請假、銷假） |
@@ -278,11 +289,10 @@ npm run real -- --into http://127.0.0.1:3240 500
 
 ## 接 Mini-SSO
 
-1. 實作 `api/Identity/CurrentUser.cs` 的 `ICurrentUser`。`Id` 要固定不變，案件用它記錄是誰；`Roles` 放設定檔裡的角色代號。
-2. 實作 `api/Identity/RoleMembers.cs` 的 `IRoleMembers`：每個角色有哪些人，畫面用它寫「會送給誰」，通知信也靠它找收件人。沒做也能簽核，但只寫得出角色名稱，寄給角色的信也寄不出去。
-3. 在 `api/Program.cs` 的 `switch (authMode)` 加一個 case 註冊這兩個。
-4. 前端改 `web/app/stores/session.ts` 的 `headers()`，帶上登入憑證。
-5. 刪掉 `api/Identity/DevSwitch.cs` 和 `web/app/components/shell/identity.vue` 裡的切換清單。
+1. 實作 `api/Identity/CurrentUser.cs` 的 `ICurrentUser`。`Id` 是登入帳號，要固定不變，案件用它記錄是誰；`Roles` 用 `RoleBook.Of(Id)`。用 `Auth__Admins__0` 指定第一位流程管理員，其他人的角色在畫面上設定。
+2. 在 `api/Program.cs` 的 `switch (authMode)` 加一個 case 註冊它。
+3. 前端改 `web/app/stores/session.ts` 的 `headers()`，帶上登入憑證。
+4. 刪掉 `api/Identity/DevSwitch.cs` 和 `web/app/components/shell/identity.vue` 裡的切換清單。
 
 ## Docker
 

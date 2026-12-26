@@ -332,6 +332,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
         _choices["shift"] = [.. shifts.Select(x => new Choice(x.Id, x.Name)), new(Skip, L.T("公司預設班"))];
         _choices["status"] = [new(Active, L.T("在職")), new(Inactive, L.T("離職"))];
         var touched = new List<(Row Row, Employee E, bool New)>();
+        var holders = await db.RoleGrants.Select(g => g.UserId).Distinct().ToHashSetAsync(ct);
         var badMails = new List<int>();
         foreach (var r in rows.DistinctBy(r => r["id"]))
         {
@@ -347,7 +348,7 @@ public sealed partial class Importer(BpmDb db, CaseService cases, ICurrentUser m
             // Email 不影響簽核，寫錯就先留空，不要擋住整個人
             Set("email", "Email", 200, v => { if (CompanyEndpoints.IsEmail(v)) e!.Email = v; else badMails.Add(r.Number); });
             Set("extension", L.T("分機"), 20, v => e!.Extension = v);
-            Set("userId", L.T("登入帳號"), 100, v => e!.UserId = v);
+            Set("userId", L.T("登入帳號"), 100, v => { if (!isNew && e!.UserId != v && holders.Contains(e.UserId)) Fail(r, L.T("登入帳號"), L.T("這個人有角色，登入帳號要由流程管理員在員工資料改")); else e!.UserId = v; });
             void SetDate(string key, string name, Action<DateOnly> set) { if (!r.Has(key)) return; if (DateOf(r[key]) is { } d) set(d); else Fail(r, name, L.T($"看不懂日期「{r[key]}」")); }
             SetDate("hireDate", L.T("到職日"), d => { if (CompanyEndpoints.Plausible(d, today)) e!.HireDate = d; else Fail(r, L.T("到職日"), L.T($"「{r["hireDate"]}」不合理，請檢查年份")); });
             SetDate("seniorityDate", L.T("年資起算日"), d => { if (CompanyEndpoints.Plausible(d, today)) e!.SeniorityDate = d; else Fail(r, L.T("年資起算日"), L.T($"「{r["seniorityDate"]}」不合理，請檢查年份")); });

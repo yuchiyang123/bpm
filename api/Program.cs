@@ -32,6 +32,7 @@ builder.Services.AddScoped<Connections.Lease>();
 builder.Services.AddDbContext<BpmDb>((s, o) => o.UseSqlite(s.GetRequiredService<Connections.Lease>().Connection).AddInterceptors(s.GetRequiredService<WriteQueue>()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RoleDirectory>();
+builder.Services.AddScoped<RoleBook>();
 builder.Services.AddSingleton<Features>();
 builder.Services.AddScoped<CaseService>();
 builder.Services.AddScoped<Importer>();
@@ -54,7 +55,7 @@ switch (authMode)
     case DevSwitch.Mode: builder.Services.AddDevSwitch(); break;
     default: builder.Services.AddScoped<ICurrentUser, NobodyCurrentUser>(); break;
 }
-builder.Services.TryAddScoped<IRoleMembers, UnknownRoleMembers>();
+builder.Services.TryAddScoped<IRoleMembers>(s => s.GetRequiredService<RoleBook>());
 
 var app = builder.Build();
 
@@ -66,6 +67,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.ExecuteSqlRawAsync("PRAGMA optimize=0x10002;"); // 更新資料分布的統計，SQLite 才挑得到對的索引
     var demo = config.GetValue("Seed:Demo", false);
     await CompanySeed.EnsureAsync(db, demo, TimeProvider.System);
+    if (authMode == DevSwitch.Mode) await DevSwitch.SeedRolesAsync(db);
     if (demo) await DemoForm.EnsureAsync(db, scope.ServiceProvider.GetRequiredService<RoleDirectory>(), scope.ServiceProvider.GetRequiredService<Features>());
 }
 if (authMode == DevSwitch.Mode) app.Logger.LogWarning("角色切換已啟用：任何人都能選擇身分，只能用來測試。");
@@ -120,6 +122,7 @@ api.MapImport();
 api.MapFiles();
 api.MapWords();
 api.MapMail();
+api.MapRoles();
 api.MapGet("/api/roles", (RoleDirectory roles) => Approvers.All.Select(a => new { a.Id, Name = L.T(a.Name) }).Concat(roles.All.Select(r => new { r.Id, Name = L.T(r.Name) })));
 
 // 不用登入就能問：目前是誰、要不要顯示角色切換

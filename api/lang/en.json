@@ -699,5 +699,13 @@
   "表單：{0}": "Form: {0}",
   "申請人：{0}": "Applicant: {0}",
   "打開案件：{0}": "Open the case: {0}",
-  "{0}。{1}": "{0}. {1}"
+  "{0}。{1}": "{0}. {1}",
+  "這個人有角色，登入帳號要由流程管理員改。": "This person holds roles, so only a workflow admin can change their login account.",
+  "要由流程管理員改": "Only a workflow admin can change this",
+  "只有流程管理員可以設定角色。": "Only workflow admins can set roles.",
+  "這個角色": "this role",
+  "一次最多改 500 人。": "You can change at most 500 people at a time.",
+  "要加的人不在員工名單裡，或已經離職。": "Someone you added isn’t in the employee list or has left.",
+  "至少要留一位流程管理員。": "At least one workflow admin must remain.",
+  "這個人有角色，登入帳號要由流程管理員在員工資料改": "This person holds roles; a workflow admin must change the login account in the employee record"
 }

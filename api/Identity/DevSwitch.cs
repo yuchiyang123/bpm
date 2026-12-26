@@ -16,6 +16,7 @@ public static class DevSwitch
     /// <summary>匯入以前的紀錄時，說這個動作是什麼時候做的（UTC）。</summary>
     public const string TimeHeader = "X-Dev-Time";
 
+    /// <param name="Roles">第一次啟動時給的角色；之後在「公司資料」的「角色」改。</param>
     public sealed record DevUser(string Id, string Name, string Title, string[] Roles);
 
     private static readonly DevUser[] Users =
@@ -44,30 +45,34 @@ public static class DevSwitch
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HeaderCurrentUser>();
-        services.AddScoped<IRoleMembers, DevRoleMembers>();
         services.AddSingleton<TimeProvider, HeaderClock>();
     }
 
-    public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", async (string? q, BpmDb db, CancellationToken ct) =>
+    /// <summary>從來沒設定過角色時，照上面的名單給一次。</summary>
+    public static async Task SeedRolesAsync(BpmDb db)
     {
-        var fixedUsers = Users.Select(u => u with { Title = L.T(u.Title) });
-        if (q?.Trim() is not { Length: > 0 } text) return fixedUsers;
-        // 匯入的員工也能扮演：沒有角色，但主管照樣簽得到部屬的單
-        var ids = Users.Select(u => u.Id).ToList();
-        var staff = await db.Employees.AsNoTracking().Where(e => e.Active && !ids.Contains(e.UserId) && (e.Name.Contains(text) || e.Id.Contains(text) || e.Department.Contains(text)))
-            .OrderBy(e => e.Id).Take(30).Select(e => new { e.UserId, e.Name, e.Department, e.Title }).ToListAsync(ct);
-        return fixedUsers.Where(u => u.Name.Contains(text) || u.Title.Contains(text, StringComparison.OrdinalIgnoreCase)).Concat(staff.Select(e => new DevUser(e.UserId, e.Name, $"{e.Department} {e.Title}".Trim(), [])));
-    });
-
-    private sealed class DevRoleMembers(BpmDb db) : IRoleMembers
-    {
-        public async Task<IReadOnlyDictionary<string, List<RefItem>>> LoadAsync(CancellationToken ct)
-        {
-            var ids = Users.Select(u => u.Id).ToList();
-            var left = await db.Employees.Where(e => !e.Active && ids.Contains(e.UserId)).Select(e => e.UserId).ToListAsync(ct);
-            return Users.Where(u => !left.Contains(u.Id)).SelectMany(u => u.Roles.Select(r => (Role: r, u.Id, u.Name))).GroupBy(x => x.Role).ToDictionary(g => g.Key, g => g.Select(x => new RefItem(x.Id, x.Name)).ToList());
-        }
+        if (await db.RoleGrants.AnyAsync() || await db.RoleChanges.AnyAsync()) return;
+        db.RoleGrants.AddRange(Users.SelectMany(u => u.Roles.Select(r => new RoleGrant { RoleId = r, UserId = u.Id, Name = u.Name })));
+        await db.SaveChangesAsync();
     }
+
+    public static void MapDevSwitch(this IEndpointRouteBuilder app) => app.MapGet("/api/dev/users", async (string? q, BpmDb db, RoleBook book, CancellationToken ct) =>
+    {
+        var roles = (await book.PeopleAsync(ct)).Where(p => p.Active).ToLookup(p => p.UserId, p => p.RoleId);
+        var ids = Users.Select(u => u.Id).ToList();
+        var fixedUsers = Users.Select(u => u with { Title = L.T(u.Title), Roles = [.. roles[u.Id]] });
+        var others = db.Employees.AsNoTracking().Where(e => e.Active && !ids.Contains(e.UserId));
+        // 匯入的員工也能扮演：有角色的直接列出來，其他的用找的
+        var text = q?.Trim() ?? "";
+        if (text.Length > 0)
+        {
+            fixedUsers = fixedUsers.Where(u => u.Name.Contains(text) || u.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
+            others = others.Where(e => e.Name.Contains(text) || e.Id.Contains(text) || e.Department.Contains(text));
+        }
+        else others = others.Where(e => db.RoleGrants.Any(g => g.UserId == e.UserId));
+        var staff = await others.OrderBy(e => e.Id).Take(30).Select(e => new { e.UserId, e.Name, e.Department, e.Title }).ToListAsync(ct);
+        return fixedUsers.Concat(staff.Select(e => new DevUser(e.UserId, e.Name, $"{e.Department} {e.Title}".Trim(), [.. roles[e.UserId]])));
+    });
 
     private sealed class HeaderClock(IHttpContextAccessor http) : TimeProvider
     {
@@ -75,14 +80,19 @@ public static class DevSwitch
             DateTimeOffset.TryParse(http.HttpContext?.Request.Headers[TimeHeader].ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at) ? at : base.GetUtcNow();
     }
 
-    private sealed class HeaderCurrentUser(IHttpContextAccessor http, BpmDb db) : ICurrentUser
+    private sealed class HeaderCurrentUser : ICurrentUser
     {
-        private readonly DevUser? _user = Find(http.HttpContext?.Request.Headers[Header].ToString() ?? "", db);
+        private readonly DevUser? _user;
+        public HeaderCurrentUser(IHttpContextAccessor http, BpmDb db, RoleBook book)
+        {
+            _user = Find(http.HttpContext?.Request.Headers[Header].ToString() ?? "", db);
+            Roles = book.Of(Id);
+        }
         private static DevUser? Find(string id, BpmDb db) => id.Length == 0 ? null : Users.FirstOrDefault(u => u.Id == id)
             ?? db.Employees.Where(e => e.UserId == id && e.Active).Select(e => new { e.UserId, e.Name, e.Title }).AsEnumerable().Select(e => new DevUser(e.UserId, e.Name, e.Title, [])).FirstOrDefault();
         public bool IsAuthenticated => _user is not null;
         public string Id => _user?.Id ?? "";
         public string Name => _user?.Name ?? "";
-        public IReadOnlySet<string> Roles => _user?.Roles.ToHashSet() ?? [];
+        public IReadOnlySet<string> Roles { get; }
     }
 }

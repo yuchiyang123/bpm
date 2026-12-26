@@ -116,6 +116,8 @@ export type CaseDetail = {
 export type Me = { isAuthenticated: boolean; id: string; name: string; roles: string[]; isDesigner: boolean; isHr: boolean; features: string[]; devSwitch: boolean };
 export type DevUser = { id: string; name: string; title: string; roles: string[] };
 export type Role = { id: string; name: string };
+export type RoleHolder = { userId: string; name: string; employeeId?: string | null; department: string; active: boolean; fixed: boolean };
+export type RoleMembers = { roles: (Role & { waiting: number; people: RoleHolder[] })[]; changes: { id: number; at: string; byName: string; name: string; userId: string; role: string; added: boolean }[] };
 
 /** 期間裡的一天：算了幾分鐘，或為什麼沒算。 */
 export type DayPart = { date: string; minutes: number; full: number; kind: "work" | "makeup" | "off" | "holiday"; name: string };

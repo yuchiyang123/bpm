@@ -699,5 +699,13 @@
   "表單：{0}": "Biểu mẫu: {0}",
   "申請人：{0}": "Người yêu cầu: {0}",
   "打開案件：{0}": "Mở hồ sơ: {0}",
-  "{0}。{1}": "{0}. {1}"
+  "{0}。{1}": "{0}. {1}",
+  "這個人有角色，登入帳號要由流程管理員改。": "Người này có vai trò nên chỉ quản trị quy trình mới đổi được tài khoản đăng nhập.",
+  "要由流程管理員改": "Chỉ quản trị quy trình được đổi",
+  "只有流程管理員可以設定角色。": "Chỉ quản trị quy trình mới được đặt vai trò.",
+  "這個角色": "vai trò này",
+  "一次最多改 500 人。": "Mỗi lần chỉ đổi tối đa 500 người.",
+  "要加的人不在員工名單裡，或已經離職。": "Người cần thêm không có trong danh sách nhân viên hoặc đã nghỉ việc.",
+  "至少要留一位流程管理員。": "Phải còn ít nhất một quản trị quy trình.",
+  "這個人有角色，登入帳號要由流程管理員在員工資料改": "Người này có vai trò; quản trị quy trình phải đổi tài khoản đăng nhập trong hồ sơ nhân viên"
 }

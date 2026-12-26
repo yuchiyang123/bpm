@@ -14,7 +14,7 @@
     <div class="map-tools">
       <button type="button" class="tool" :aria-label="tr('放大')" @click="zoomIn({ duration: 200 })">＋</button>
       <button type="button" class="tool" :aria-label="tr('縮小')" @click="zoomOut({ duration: 200 })">－</button>
-      <button type="button" class="tool" @click="fitView({ duration: 400, padding: 0.08 })">{{ tr("全圖") }}</button>
+      <button type="button" class="tool" @click="showAll(400)">{{ tr("全圖") }}</button>
       <button v-if="states && (route || here.length)" type="button" class="tool" @click="reset(400)">{{ route ? tr("這條路線") : tr("目前位置") }}</button>
     </div>
     <ul v-if="states" class="legend" aria-hidden="true">
@@ -29,7 +29,7 @@ import { Handle, MarkerType, Position, VueFlow, useVueFlow } from "@vue-flow/cor
 import { Background } from "@vue-flow/background";
 import "@vue-flow/core/dist/style.css";
 import type { FlowSnapshot, NodeState } from "~/types/bpm";
-import { NODE_WIDTH } from "~/utils/flowLayout";
+import { NODE_WIDTH, wholeView } from "~/utils/flowLayout";
 
 const props = defineProps<{
   flow: FlowSnapshot; states?: Record<string, NodeState>; taken?: number[]; subs?: Record<string, string>; focus?: string[]; roam?: boolean; route?: string[];
@@ -78,15 +78,17 @@ const extent = computed<[[number, number], [number, number]] | undefined>(() => 
 /** 有進行中的關卡就對準它，不然看全圖。 */
 function reset(duration: number) {
   if (props.roam) {
-    // 照看得清楚的大小打開：停著的關卡放中間，不然從最上面開始，其餘用拖的看
+    // 照看得清楚的大小打開：停著的關卡放中間，不然從最上面開始，其餘用拖的看。畫面窄的時候往下讓開右上角的按鈕
     const at = placed.value.find((n) => here.value.includes(n.id)) ?? placed.value.reduce((a, b) => (b.y < a.y ? b : a));
     const { width, height } = dimensions.value;
     const whole = layout.value!.width; // 放得下整張的寬度就整張置中
-    return void setViewport({ x: width / 2 - (whole + 48 < width ? whole / 2 : at.x + NODE_WIDTH / 2), y: here.value.length ? height / 2 - at.y - at.height / 2 : 24 - at.y, zoom: 1 }, { duration });
+    return void setViewport({ x: width / 2 - (whole + 48 < width ? whole / 2 : at.x + NODE_WIDTH / 2), y: here.value.length ? height / 2 - at.y - at.height / 2 : (width < 560 ? 64 : 24) - at.y, zoom: 1 }, { duration });
   }
   if (props.route) return void fit(props.route);
-  fitView({ duration, padding: here.value.length ? 0.6 : 0.08, nodes: here.value.length ? here.value : undefined, maxZoom: 1 });
+  if (here.value.length) return void fitView({ duration, padding: 0.6, nodes: here.value, maxZoom: 1 });
+  showAll(duration);
 }
+const showAll = (duration: number) => { if (layout.value) setViewport(wholeView(layout.value, dimensions.value), { duration }); };
 function center(id: string) {
   const n = placed.value.find((x) => x.id === id);
   if (n) setCenter(n.x + NODE_WIDTH / 2, n.y + n.height / 2, { zoom: 0.9, duration: 350 });

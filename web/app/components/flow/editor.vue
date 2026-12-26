@@ -96,7 +96,7 @@ const emit = defineEmits<{ saved: [flow: FlowSnapshot, stages: StageSettings]; c
 const notice = useNotice();
 const { state, issues, saving, save, flush, undo, redo, canUndo, canRedo, dirty } = useFlowEditor(props.flow, props.stages, props.versionId, props.revision);
 const flowId = `edit-${useId()}`;
-const { fitView, zoomIn, zoomOut } = useVueFlow(flowId);
+const { fitView, zoomIn, zoomOut, setViewport, dimensions } = useVueFlow(flowId);
 const MODES: [StageMode, string][] = [["manual", tr("要有人處理")], ["auto", tr("自動通過")], ["assigned", tr("有指派才停")]];
 const picked = ref<string | null>(null);
 const lit = ref<number | null>(null);
@@ -155,7 +155,7 @@ async function pickEdge(i: number) {
   panel.value?.querySelector(`[data-exit="${i}"]`)?.scrollIntoView({ block: "nearest" });
 }
 function show(id: string) { pick(id); fitView({ nodes: [id], duration: 350, maxZoom: 1, padding: 1 }); }
-const fit = (duration: number) => fitView({ duration, padding: 0.12, maxZoom: 1 });
+const fit = (duration: number) => { if (layout.value) setViewport(wholeView(layout.value, dimensions.value), { duration }); };
 let ready = false;
 function first() { if (!ready) { ready = true; fit(0); } }
 // 多一關或少一關，整張圖重排之後再看全圖

@@ -25,6 +25,7 @@ export async function layoutFlow(flow: { nodes: FlowNode[]; edges: FlowEdge[] })
   const edges = flow.edges.filter((e) => known.has(e.sourceNodeId) && known.has(e.targetNodeId));
   const rank = new Map(walkOrder({ nodes: flow.nodes, edges }).order.map((id, i) => [id, i]));
   const nodes = flow.nodes.toSorted((a, b) => Number(a.type === END) - Number(b.type === END) || rank.get(a.id)! - rank.get(b.id)!);
+  const [start, end] = [only(flow, START), only(flow, END)];
   const port = (id: string, side: "NORTH" | "SOUTH") => ({ id, width: 0, height: 0, layoutOptions: { "elk.port.side": side } });
   const graph: ElkNode = {
     id: "root",
@@ -50,7 +51,7 @@ export async function layoutFlow(flow: { nodes: FlowNode[]; edges: FlowEdge[] })
       ports: [port(`out:${n.id}`, "SOUTH"), ...flow.edges.flatMap((e, i) => (e.targetNodeId === n.id && known.has(e.sourceNodeId) ? [port(`in:${i}`, "NORTH")] : []))],
       layoutOptions: {
         "elk.portConstraints": "FIXED_SIDE",
-        ...(n.type === START ? { "elk.layered.layering.layerConstraint": "FIRST" } : n.type === END ? { "elk.layered.layering.layerConstraint": "LAST" } : {}),
+        ...(n.type === START ? { "elk.layered.layering.layerConstraint": n.id === start ? "FIRST_SEPARATE" : "FIRST" } : n.type === END ? { "elk.layered.layering.layerConstraint": n.id === end ? "LAST_SEPARATE" : "LAST" } : {}),
       },
     })),
     edges: flow.edges.flatMap((e, i): ElkExtendedEdge[] => (known.has(e.sourceNodeId) && known.has(e.targetNodeId) ? [{ id: String(i), sources: [`out:${e.sourceNodeId}`], targets: [`in:${i}`] }] : [])),
@@ -61,10 +62,84 @@ export async function layoutFlow(flow: { nodes: FlowNode[]; edges: FlowEdge[] })
     const s = (e as ElkExtendedEdge).sections?.[0];
     if (s) lines[Number(e.id)] = [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(({ x, y }) => ({ x, y }));
   }
+  return centerEnds(flow, Object.fromEntries(done.children!.map((n) => [n.id, { x: n.x!, y: n.y!, height: n.height! }])), lines, start, end);
+}
+
+/** 只有一個、而且沒有線走回開始（或從結束走出去）的，才能自己佔一層、固定在中間。 */
+function only(flow: { nodes: FlowNode[]; edges: FlowEdge[] }, type: number) {
+  const all = flow.nodes.filter((n) => n.type === type);
+  return all.length === 1 && !flow.edges.some((e) => (type === START ? e.targetNodeId : e.sourceNodeId) === all[0]!.id) ? all[0]!.id : undefined;
+}
+
+const LANE = 14, NEAR = 24, MARGIN = 12;
+
+/**
+ * 開始和結束固定在整張圖的正中間、上下對齊。ELK 只會把它們放在線最短的地方，每張圖都不一樣。
+ * 它們各自佔一層，所以只要重畫接到它們的那一段；用另外留的空間走，不會壓到別的線。
+ */
+function centerEnds(flow: { edges: FlowEdge[] }, nodes: FlowLayout["nodes"], lines: Point[][], start?: string, end?: string): FlowLayout {
+  const middle = (id: string) => nodes[id]!.x + NODE_WIDTH / 2;
+  const others = Object.entries(nodes).filter(([id]) => id !== start && id !== end).map(([, n]) => n);
+  const top = Math.min(...others.map((n) => n.y)), bottom = Math.max(...others.map((n) => n.y + n.height));
+  const across = [...(others.length ? others : Object.values(nodes)).flatMap((n) => [n.x, n.x + NODE_WIDTH]), ...lines.flat().map((p) => p.x)];
+  const left = Math.min(...across), right = Math.max(...across);
+  // 本來就差不多在中間的不硬拉，免得直直的流程多出小轉彎
+  const center = (left + right) / 2;
+  const near = [start, end].flatMap((id) => (id ? [middle(id)] : [])).toSorted((a, b) => Math.abs(a - center) - Math.abs(b - center))[0];
+  const axis = near !== undefined && Math.abs(near - center) <= Math.max(60, (right - left) * 0.12) ? near : center;
+
+  if (start) {
+    const mine = flow.edges.flatMap((e, i) => (e.sourceNodeId === start && lines[i]!.length ? [i] : []));
+    const rest = new Map(mine.map((i) => {
+      const p = lines[i]!, turns = p.length > 3 && p[1]!.y < top;
+      return [i, { x: turns ? p[2]!.x : p[0]!.x, points: p.slice(turns ? 3 : 1) }];
+    }));
+    const ceiling = Math.min(top, ...lines.flatMap((p, i) => (rest.get(i)?.points ?? p).map((q) => q.y)));
+    const bus = ceiling - NEAR, foot = bus - NEAR;
+    const n = nodes[start]!;
+    nodes[start] = { ...n, x: axis - NODE_WIDTH / 2, y: foot - n.height };
+    for (const [i, { x, points }] of rest) lines[i] = [{ x: axis, y: foot }, ...(Math.abs(x - axis) < 0.5 ? [] : [{ x: axis, y: bus }, { x, y: bus }]), ...points];
+  }
+  if (end) {
+    const mine = flow.edges.flatMap((e, i) => {
+      const p = lines[i]!;
+      if (e.targetNodeId !== end || !p.length) return [];
+      const turns = p.length > 3 && p.at(-2)!.y > bottom;
+      return [{ i, x: turns ? p.at(-3)!.x : p.at(-1)!.x, points: p.slice(0, turns ? -3 : -1) }];
+    }).toSorted((a, b) => a.x - b.x);
+    const kept = new Map(mine.map((m) => [m.i, m.points]));
+    const floor = Math.max(bottom, ...lines.flatMap((p, i) => (kept.get(i) ?? p).map((q) => q.y)));
+    const step = Math.min(24, (NODE_WIDTH - 56) / Math.max(1, mine.length - 1));
+    const to = mine.map((m, k) => { const x = axis + (k - (mine.length - 1) / 2) * step; return { ...m, to: x, side: Math.abs(m.x - x) < 0.5 ? 0 : Math.sign(x - m.x) }; });
+    // 越外側的線走越下面，才不會互相交叉
+    const fromLeft = to.filter((m) => m.side > 0).toReversed(), fromRight = to.filter((m) => m.side < 0);
+    const lanes = Math.max(1, fromLeft.length, fromRight.length);
+    const head = floor + NEAR + (lanes - 1) * LANE + NEAR;
+    nodes[end] = { ...nodes[end]!, x: axis - NODE_WIDTH / 2, y: head };
+    for (const m of to) {
+      const y = floor + NEAR + (m.side > 0 ? fromLeft : fromRight).indexOf(m) * LANE;
+      lines[m.i] = [...m.points, ...(m.side ? [{ x: m.x, y }, { x: m.to, y }] : []), { x: m.to, y: head }];
+    }
+  }
+
+  // 兩邊留一樣寬，中線就是整張圖的中間
+  const all = Object.values(nodes), points = lines.flat();
+  const xs = [...all.flatMap((n) => [n.x, n.x + NODE_WIDTH]), ...points.map((p) => p.x)], ys = [...all.flatMap((n) => [n.y, n.y + n.height]), ...points.map((p) => p.y)];
+  if (!xs.length) return { nodes, lines, width: 0, height: 0 };
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const half = start || end ? Math.max(axis - x0, x1 - axis) : (x1 - x0) / 2;
+  const dx = MARGIN + half - (start || end ? axis : (x0 + x1) / 2), dy = MARGIN - y0;
   return {
-    nodes: Object.fromEntries(done.children!.map((n) => [n.id, { x: n.x!, y: n.y!, height: n.height! }])),
-    lines, width: done.width ?? 0, height: done.height ?? 0,
+    nodes: Object.fromEntries(Object.entries(nodes).map(([id, n]) => [id, { ...n, x: n.x + dx, y: n.y + dy }])),
+    lines: lines.map((l) => l.map((p) => ({ x: p.x + dx, y: p.y + dy }))),
+    width: (half + MARGIN) * 2, height: y1 - y0 + MARGIN * 2,
   };
+}
+
+/** 整張圖放進畫面，中線對準畫面中間。套件的 fitView 只看關卡，旁邊有繞路的線時會偏掉。 */
+export function wholeView(layout: FlowLayout, box: { width: number; height: number }) {
+  const zoom = Math.max(0.12, Math.min(1, (box.width - 24) / layout.width, (box.height - 24) / layout.height));
+  return { x: (box.width - layout.width * zoom) / 2, y: (box.height - layout.height * zoom) / 2, zoom };
 }
 
 /** 折線畫成 SVG 路徑，轉角稍微修圓。 */

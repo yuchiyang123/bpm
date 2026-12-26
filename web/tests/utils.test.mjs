@@ -177,6 +177,8 @@ test("流程圖排版：線不穿過關卡、都是直角，有迴圈和多餘�
     const [first, last] = [0, -1].map((t) => flow.nodes.find((n) => n.type === t).id);
     assert.equal(Math.min(...Object.values(y)), y[first]);
     assert.equal(Math.max(...Object.values(y)), y[last]);
+    // 開始和結束都在整張圖的正中間
+    for (const id of [first, last]) assert.ok(Math.abs(r.nodes[id].x + 84 - r.width / 2) < 0.01);
   }
   // 接到不存在的關卡的線不畫，其他的順序不變
   const broken = await layoutFlow({ ...issue, edges: [{ sourceNodeId: "開", targetNodeId: "沒有" }, ...issue.edges] });

@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-// 每一筆三行：哪一關、誰（部門 工號 姓名）、做了什麼。最新的在最上面。
+// 每一筆三行：哪一關、誰（部門 工號 姓名）、做了什麼。由舊到新，現在停在哪裡在最下面。
 import type { CaseEvent, CaseNode, CasePerson, FormSchema } from "~/types/bpm";
 type Tone = "done" | "now" | "bad" | "back" | "side" | "quiet";
 const props = defineProps<{ events: CaseEvent[]; nodes: CaseNode[]; schema: FormSchema; people: Record<string, CasePerson> }>();
@@ -64,7 +64,7 @@ const rows = computed(() => {
       said: e.type === "notice" ? "" : e.message,
       filled: e.data ? inputs.value.filter((c) => c.key in e.data!).map((c) => ({ label: c.label, text: displayText(c, e.data![c.key]) })).filter((f) => f.text) : [],
     }];
-  }).reverse();
+  });
 });
 </script>
 

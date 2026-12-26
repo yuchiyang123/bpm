@@ -1,7 +1,7 @@
 <template>
-  <div class="mt-5">
+  <div class="hand mt-5">
     <div class="acts">
-      <button v-for="a in actions" :key="a.id" type="button" class="tool" :aria-pressed="open === a.id" @click="toggle(a.id)">{{ a.name }}</button>
+      <button v-for="a in actions" :key="a.id" type="button" class="btn-ink btn-ink--ghost btn-ink--sm" :aria-pressed="open === a.id" @click="toggle(a.id)">{{ a.name }}</button>
     </div>
     <form v-if="open" class="box" @submit.prevent="send">
       <template v-if="open === 'transfer'">
@@ -62,8 +62,10 @@ watch(() => props.node, (now, before) => { if (now.signers.length !== before.sig
 </script>
 
 <style scoped>
-.acts { display: flex; flex-wrap: wrap; margin-left: -0.6rem; }
-.box { display: grid; gap: 0.75rem; max-width: 32rem; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--ui-border); }
+.hand { padding-top: 1.1rem; border-top: 1px solid var(--ui-border); }
+.acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.acts [aria-pressed="true"] { border-color: var(--ui-primary); color: var(--ui-primary); }
+.box { display: grid; gap: 0.75rem; max-width: 32rem; margin-top: 0.5rem; padding-top: 0.5rem; }
 .box textarea { height: auto; padding-block: 0.5rem; }
 .person { display: flex; align-items: center; color: var(--ui-text-highlighted); }
 </style>

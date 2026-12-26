@@ -10,13 +10,13 @@
           <option v-for="f in g.forms" :key="f.id" :value="`f:${f.id}`">{{ tr("{0}（{1}）", f.name, f.count) }}</option>
         </optgroup>
       </select>
-      <div class="seg" role="group" :aria-label="tr('狀態')">
-        <button v-for="s in statuses" :key="s.id" class="tool" :aria-pressed="status === s.id" @click="status = s.id">{{ s.name }}<span class="t-num">{{ s.count }}</span></button>
-      </div>
-      <label class="bar-mine"><input v-model="mine" type="checkbox"> {{ tr("只看我申請的") }}</label>
+      <label class="ck"><input v-model="mine" type="checkbox">{{ tr("只看我申請的") }}</label>
+    </div>
+    <div class="tabs mt-4" role="group" :aria-label="tr('狀態')">
+      <button v-for="s in statuses" :key="s.id" type="button" class="tab" :aria-pressed="status === s.id" @click="status = s.id">{{ s.name }}<span class="t-num">{{ s.count }}</span></button>
     </div>
     <p v-if="data && !data.items.length" class="note mt-5">{{ q || status || mine || kind ? tr("沒有符合的案件。") : tr("還沒有案件。") }}</p>
-    <CaseRows v-else-if="data" :items="data.items" class="mt-6" :class="{ 'is-loading': loading }" />
+    <CaseRows v-else-if="data" :items="data.items" class="mt-4" :class="{ 'is-loading': loading }" />
     <div v-if="data && data.total > data.pageSize" class="pager">
       <button class="tool" :disabled="page <= 1" @click="page--">{{ tr("上一頁") }}</button>
       <span class="note t-num">{{ page }} / {{ Math.ceil(data.total / data.pageSize) }}</span>
@@ -48,7 +48,7 @@ const statuses = computed(() => {
   const counts = data.value?.counts ?? {};
   return [
     { id: "" as const, name: tr("全部"), count: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) },
-    ...(Object.keys(STATUS_NAMES) as CaseStatus[]).map((id) => ({ id, name: STATUS_NAMES[id], count: counts[id] ?? 0 })),
+    ...(Object.keys(STATUS_NAMES) as CaseStatus[]).map((id) => ({ id, name: STATUS_NAMES[id], count: counts[id] ?? 0 })).filter((s) => s.count || s.id === status.value), // 沒有案件的狀態不佔位置
   ];
 });
 let ticket = 0;
@@ -71,8 +71,6 @@ onMounted(load);
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem 1.25rem; margin-top: 1.25rem; }
 .bar-search { flex: 1 1 18rem; max-width: 28rem; }
 .bar-kind { width: auto; max-width: 100%; }
-.bar-mine { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
-.bar-mine input { width: 1.1rem; height: 1.1rem; accent-color: var(--ui-text-highlighted); }
 .is-loading { opacity: 0.6; transition: opacity 200ms 150ms; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="grid gap-12">
+  <div class="grid gap-8">
     <section>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div><h2 class="t-h2">{{ tr("班別") }}</h2><p class="note">{{ tr("下班時間早於上班，就是跨到隔天。跨日的班算在上班那一天。") }}</p></div>
@@ -15,7 +15,7 @@
       </div>
     </section>
 
-    <section>
+    <section class="sheet">
       <h2 class="t-h2">{{ tr("個人班表") }}</h2>
       <p class="note">{{ tr("有排班的日子照班表算，沒排的照公司日曆。大量排班請用「匯入」。") }}</p>
       <div class="pickers">

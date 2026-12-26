@@ -6,12 +6,14 @@
     </div>
     <p v-if="data && data.total > data.items.length" class="note mt-3">{{ tr("共 {0} 位，只列出前 {1} 位，請用搜尋縮小範圍。", data.total, data.items.length) }}</p>
     <p v-if="data && !data.items.length" class="note mt-6">{{ q ? tr("沒有符合的員工。") : tr("還沒有員工，可以從「匯入」一次放進來。") }}</p>
-    <div v-else class="rows mt-5">
+    <div v-else class="rows mt-4">
+      <div class="row row-head line" aria-hidden="true"><span>{{ tr("編號") }}</span><span>{{ tr("姓名") }}</span><span>{{ tr("部門") }}</span><span>{{ tr("直屬主管") }}</span><span>{{ tr("簽核代理人") }}</span></div>
       <button v-for="e in data?.items" :key="e.id" type="button" class="row line" @click="edit(e)">
         <span class="t-num note">{{ e.id }}</span>
-        <span><span class="row-title">{{ e.name }}</span><span class="note block">{{ [e.department, e.title].filter(Boolean).join("・") }}{{ e.active ? "" : tr("・已離職") }}</span></span>
-        <span class="note">{{ e.managerName ? tr("主管 {0}", e.managerName) : tr("沒有主管") }}</span>
-        <span class="note">{{ e.delegateName ? tr("代理人 {0}", e.delegateName) : "" }}</span>
+        <span><span class="row-title">{{ e.name }}</span><span class="note block">{{ e.title }}{{ e.active ? "" : tr("・已離職") }}</span></span>
+        <span>{{ e.department }}</span>
+        <span>{{ e.managerName ?? "" }}</span>
+        <span>{{ e.delegateName ?? "" }}</span>
       </button>
     </div>
 
@@ -117,7 +119,7 @@ async function save() {
 <style scoped>
 .top { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .top .input { flex: 1 1 16rem; max-width: 28rem; }
-.line { width: 100%; grid-template-columns: 5rem minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); text-align: left; cursor: pointer; }
+.line { width: 100%; grid-template-columns: 5rem minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.8fr); text-align: left; cursor: pointer; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1rem; }
 .wide { grid-column: 1 / -1; }
 .photo { display: flex; align-items: center; gap: 0.75rem; }

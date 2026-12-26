@@ -85,7 +85,10 @@ async function give() {
 
 <style scoped>
 .search { max-width: 28rem; }
-.scroll { position: relative; overflow-x: auto; }
+.scroll { position: relative; overflow-x: auto; border: 1px solid var(--ui-border); border-radius: 0.5rem; background: var(--ui-bg-elevated); }
+thead { background: var(--ui-bg-muted); }
+th:first-child, td:first-child { padding-left: 1.25rem; }
+.scroll > .note { padding: 0 1.25rem 1rem; }
 table { width: 100%; min-width: 34rem; font-variant-numeric: tabular-nums; }
 th { font-size: 0.8125rem; font-weight: 500; text-align: left; color: var(--ui-text-muted); }
 th, td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--ui-border); }

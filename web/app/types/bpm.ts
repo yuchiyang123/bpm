@@ -75,7 +75,7 @@ export type NodeState = "joining" | "waiting" | "done" | "stuck";
 export type SimStep = { nodeId: string; name: string; order: number; state: NodeState; roleName?: string; reason?: string; rules: { message?: string; actionType?: number }[] };
 export type Simulation = { steps: SimStep[]; edges: number[]; status: "running" | "completed" | "stuck"; stuckReason?: string };
 
-export type ApplyItem = { id: number; name: string; description: string; number: number; publishedAt: string; flowName?: string };
+export type ApplyItem = { id: number; name: string; description: string; category: string; number: number; publishedAt: string; flowName?: string };
 export type ApplyForm = { formId: number; versionId: number; number: number; name: string; description: string; schema: FormSchema };
 
 export type CaseStatus = "draft" | "running" | "completed" | "stuck" | "withdrawn" | "returned";

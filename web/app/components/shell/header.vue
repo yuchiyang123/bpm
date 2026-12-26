@@ -16,8 +16,8 @@ const session = useSession();
 </script>
 
 <style scoped>
-.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 1.5rem; height: var(--shell-header-h); padding-inline: var(--gutter); border-bottom: 1px solid var(--ui-border); }
-.head-name { font-weight: 650; color: var(--ui-text-highlighted); }
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 1.5rem; height: var(--shell-header-h); padding-inline: var(--gutter); border-bottom: 1px solid var(--ui-border); background: var(--ui-bg-elevated); }
+.head-name { font-size: 1.0625rem; font-weight: 700; color: var(--ui-text-highlighted); }
 .head-tools { grid-column: 3; display: flex; align-items: center; }
 /* 手機：導覽放到第二行 */
 @media (max-width: 720px) {

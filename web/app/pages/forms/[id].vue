@@ -5,7 +5,7 @@
       <div class="bar">
         <input v-model="designer.draft.name" class="name" :aria-label="tr('表單名稱')" maxlength="100">
         <div class="tabs" role="tablist" :aria-label="tr('設計步驟')" @keydown="tabKey">
-          <button v-for="t in TABS" :key="t.id" role="tab" class="tool" :aria-selected="tab === t.id" :tabindex="tab === t.id ? 0 : -1" :disabled="t.id === 'try' && !designer.flow" @click="tab = t.id">{{ t.name }}</button>
+          <button v-for="t in TABS" :key="t.id" role="tab" class="tab" :aria-selected="tab === t.id" :tabindex="tab === t.id ? 0 : -1" :disabled="t.id === 'try' && !designer.flow" @click="tab = t.id">{{ t.name }}</button>
         </div>
         <div class="acts">
           <span class="note save" role="status">{{ SAVE[designer.saveState] }}</span>
@@ -162,10 +162,12 @@ async function importFile(e: Event) {
 
 <style scoped>
 .work { display: flex; flex-direction: column; height: calc(100svh - var(--shell-header-h)); min-height: 26rem; }
-.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.5rem var(--gutter); border-bottom: 1px solid var(--ui-border); }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.5rem var(--gutter); border-bottom: 1px solid var(--ui-border); background: var(--ui-bg-elevated); }
 .name { min-width: 0; height: 2.5rem; padding: 0 0.5rem; margin-left: -0.5rem; border: 1px solid transparent; border-radius: var(--ui-radius); background: transparent; font-size: 1.0625rem; font-weight: 650; color: var(--ui-text-highlighted); text-overflow: ellipsis; }
 .name:focus { border-color: var(--ui-border-accented); background: var(--ui-bg-elevated); outline: none; }
-.tabs { display: flex; gap: 2px; }
+.tabs { margin-block: -0.5rem; border-bottom: 0; }
+.tab { min-height: 3.5rem; }
+.tab:disabled { opacity: 0.4; cursor: default; }
 .acts { display: flex; align-items: center; justify-content: flex-end; gap: 0.15rem; }
 .save { margin-right: 0.5rem; white-space: nowrap; }
 .work > :nth-child(2) { flex: 1; min-height: 0; }

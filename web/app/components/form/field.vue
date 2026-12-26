@@ -38,6 +38,6 @@ const aria = computed(() => ({
 legend.field-label { margin-bottom: 0.35rem; padding: 0; }
 .field-help { margin-top: -0.2rem; }
 /* 自動算出來的：沒有框，看得出來不能填 */
-.calc { display: flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 0.75rem; border-left: 2px solid var(--ui-text-highlighted); background: var(--ui-bg-muted); font-size: 1.0625rem; font-weight: 600; color: var(--ui-text-highlighted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.calc.is-none { border-color: var(--ui-border-accented); font-size: 0.9375rem; font-weight: 400; color: var(--ui-text-muted); }
+.calc { display: flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 0.75rem; border-radius: var(--ui-radius); background: var(--ui-bg-accented); font-size: 1.0625rem; font-weight: 600; color: var(--ui-text-highlighted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.calc.is-none { font-size: 0.9375rem; font-weight: 400; color: var(--ui-text-muted); }
 </style>

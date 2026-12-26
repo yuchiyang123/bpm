@@ -60,7 +60,7 @@ const rows = computed(() => {
     return [{
       ...e, ...d, now, stage: d.stage ?? e.nodeName ?? "",
       // 等待的那一筆，寫的是要由誰處理
-      who: e.type === "waiting" ? e.roleName : e.actorName, whoId: e.type === "waiting" ? e.personId : e.actorId,
+      who: now && !e.personId ? props.nodes.find((n) => n.nodeId === e.nodeId)?.roleName ?? e.roleName : e.type === "waiting" ? e.roleName : e.actorName, whoId: e.type === "waiting" ? e.personId : e.actorId,
       said: e.type === "notice" ? "" : e.message,
       filled: e.data ? inputs.value.filter((c) => c.key in e.data!).map((c) => ({ label: c.label, text: displayText(c, e.data![c.key]) })).filter((f) => f.text) : [],
     }];

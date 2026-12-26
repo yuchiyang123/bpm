@@ -27,6 +27,7 @@ const ctx = inject(formContextKey)!;
 
 <style scoped>
 .sec { padding-top: 1.25rem; border-top: 1px solid var(--ui-border); }
+.form-grid > :first-child > .sec { padding-top: 0; border-top: 0; }
 .sec legend { float: left; width: 100%; margin-bottom: 1rem; }
 .sec legend + * { clear: both; }
 .cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1.25rem 1rem; }

@@ -11,9 +11,9 @@
       </fieldset>
     </div>
     <p v-if="ready && !days.size" class="note mt-3">{{ tr("這一年還沒有假日資料，現在只會扣掉每週固定休假。可以到「匯入」放入人事行政總處的辦公日曆。") }}</p>
-    <p class="note mt-3">{{ tr("深色是放假，有框線的是補班。點一天就能修改。已經送出的案件不會重算。") }}</p>
+    <p class="note mt-3">{{ tr("藍色是國定假日，灰色是每週固定休，有框線的是補班。點一天就能修改。已經送出的案件不會重算。") }}</p>
 
-    <div class="year mt-6">
+    <div class="sheet year mt-4">
       <section v-for="m in 12" :key="m">
         <h3 class="t-num">{{ tr("{0} 月", m) }}</h3>
         <div class="month">
@@ -92,7 +92,7 @@ h3 { margin-bottom: 0.4rem; font-weight: 600; color: var(--ui-text-highlighted);
 .wd { text-align: center; font-size: 0.75rem; color: var(--ui-text-muted); }
 .month button { position: relative; aspect-ratio: 1; min-height: 2rem; border: 1px solid transparent; border-radius: 5px; font-size: 0.875rem; color: var(--ui-text); cursor: pointer; }
 .month .is-off { background: var(--ui-bg-accented); color: var(--ui-text-muted); }
-.month .is-off.is-named { background: var(--ui-text-highlighted); color: var(--ui-bg); }
+.month .is-off.is-named { background: color-mix(in oklab, var(--ui-primary) 16%, transparent); color: var(--ui-primary); font-weight: 600; }
 .month .is-makeup { border-color: var(--ui-text-highlighted); font-weight: 600; }
 @media (hover: hover) { .month button:hover { border-color: var(--ui-text-highlighted); } }
 </style>

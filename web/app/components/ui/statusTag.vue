@@ -1,5 +1,5 @@
 <template>
-  <span class="status" :data-status="status"><i aria-hidden="true" />{{ STATUS_NAMES[status] }}</span>
+  <span class="status" :data-status="status">{{ STATUS_NAMES[status] }}</span>
 </template>
 
 <script setup lang="ts">
@@ -8,10 +8,9 @@ defineProps<{ status: CaseStatus }>();
 </script>
 
 <style scoped>
-.status { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.875rem; white-space: nowrap; color: var(--ui-text-toned); }
-i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ui-text-dimmed); }
-[data-status="running"] i { background: var(--ui-primary); }
-[data-status="completed"] i { background: var(--ui-success); }
-[data-status="stuck"] { color: var(--ui-error); font-weight: 600; }
-[data-status="stuck"] i { background: var(--ui-error); }
+.status { --c: var(--ui-text-toned); display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0 0.55rem; border-radius: 0.25rem; background: color-mix(in oklab, var(--c) 11%, transparent); color: var(--c); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+[data-status="running"] { --c: var(--ui-primary); }
+[data-status="completed"] { --c: var(--ui-success); }
+[data-status="returned"] { --c: var(--ui-warning); }
+[data-status="stuck"] { --c: var(--ui-error); }
 </style>

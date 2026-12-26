@@ -17,7 +17,7 @@ public sealed record LinkFlow(int VersionId, bool Refresh, int Revision);
 public sealed record SimulateForm(JsonObject Values);
 public sealed record SimulatedNode(string NodeId, string Name, int Order, NodeState State, string? RoleName, string? Reason, List<FlowEvent> Rules);
 public sealed record Simulation(List<SimulatedNode> Steps, List<int> Edges, FlowStatus Status, string? StuckReason);
-public sealed record ApplyItem(int Id, string Name, string Description, int Number, DateTime PublishedAt, string? FlowName);
+public sealed record ApplyItem(int Id, string Name, string Description, string Category, int Number, DateTime PublishedAt, string? FlowName);
 public sealed record ApplyForm(int FormId, int VersionId, int Number, string Name, string Description, FormSchema Schema);
 
 public static class FormEndpoints
@@ -118,8 +118,8 @@ public static class FormEndpoints
                               join v in db.FormVersions on f.CurrentVersionId equals v.Id
                               where !f.Archived
                               orderby v.PublishedAt descending
-                              select new { v, f.AccessJson }).ToListAsync(ct);
-            return list.Where(x => Json.Read<FormAccess>(x.AccessJson).CanApply(me, self)).Select(x => x.v).Select(v => new ApplyItem(v.FormId, L.T(v.Name), L.T(v.Description), v.Number, v.PublishedAt, Json.Read<FlowSnapshot>(v.FlowJson).FlowName is { } flow ? L.T(flow) : null));
+                              select new { v, f.AccessJson, f.Category }).ToListAsync(ct);
+            return list.Where(x => Json.Read<FormAccess>(x.AccessJson).CanApply(me, self)).Select(x => new ApplyItem(x.v.FormId, L.T(x.v.Name), L.T(x.v.Description), L.T(x.Category), x.v.Number, x.v.PublishedAt, Json.Read<FlowSnapshot>(x.v.FlowJson).FlowName is { } flow ? L.T(flow) : null));
         });
 
         app.MapGet("/api/apply/{formId:int}", async (int formId, BpmDb db, ICurrentUser me, TimeProvider clock, CancellationToken ct) =>

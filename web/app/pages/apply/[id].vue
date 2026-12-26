@@ -1,21 +1,21 @@
 <template>
   <div class="container-site page">
-    <div v-if="form" class="sheet" :class="{ 'is-wide': tab === 'flow' }">
+    <div v-if="form">
       <h1 class="t-h1">{{ form.name }}</h1>
-      <p class="t-lead mt-3">{{ form.description }}</p>
+      <p v-if="form.description" class="t-lead mt-1">{{ form.description }}</p>
       <p v-if="returned" class="note mt-3">{{ tr("這張單被退回：{0}", returned) }}</p>
-      <div class="seg mt-5" role="tablist" :aria-label="tr('申請')">
-        <button type="button" role="tab" class="tool" :aria-selected="tab === 'content'" @click="tab = 'content'">{{ tr("內容") }}</button>
-        <button type="button" role="tab" class="tool" :aria-selected="tab === 'flow'" @click="showRoute">{{ tr("流程圖") }}</button>
+      <div class="tabs mt-3" role="tablist" :aria-label="tr('申請')">
+        <button type="button" role="tab" class="tab" :aria-selected="tab === 'content'" @click="tab = 'content'">{{ tr("內容") }}</button>
+        <button type="button" role="tab" class="tab" :aria-selected="tab === 'flow'" @click="showRoute">{{ tr("流程圖") }}</button>
       </div>
       <div v-if="tab === 'flow'" class="mt-5" role="tabpanel">
         <p class="note">{{ plan?.until ? tr("照現在填的內容，只能推算到「{0}」。先把內容填完，或那一關處理後才知道接下來去哪。", plan.until) : tr("照現在填的內容推算，每一關都當作核准。實際會依簽核結果改變。") }}</p>
         <FlowSheet v-if="plan" plan class="mt-3" :flow="plan.flow" :states="planStates" :taken="plan.edges" :subs="subs" />
-        <FlowWho v-if="plan" :plan="plan" />
       </div>
-      <FormRenderer v-show="tab === 'content'" :schema="form.schema" :values="values" :server-errors="serverErrors" :calc="draftId ? { caseId: draftId } : { formId: form.formId }" class="mt-7" @submit="save(true)" @draft="save(false)" @reset="reset">
+      <div v-show="tab === 'content'" class="body">
+      <FormRenderer :schema="form.schema" :values="values" :server-errors="serverErrors" :calc="draftId ? { caseId: draftId } : { formId: form.formId }" class="sheet" @submit="save(true)" @draft="save(false)" @reset="reset">
         <template #default="{ submit, hasSubmit }">
-          <FlowWho v-if="plan" :plan="plan" />
+          <FlowWho v-if="plan && !wide" class="who-inline" :plan="plan" />
           <div class="mt-8 flex flex-wrap gap-2">
             <button v-if="!hasSubmit" type="button" class="btn-ink" :disabled="busy" @click="submit">{{ sentBefore ? tr("重新送出") : tr("送出申請") }}</button>
             <button v-if="!hasSubmit" type="button" class="btn-ink btn-ink--ghost" :disabled="busy" @click="save(false)">{{ sentBefore ? tr("先存著") : tr("存草稿") }}</button>
@@ -23,6 +23,8 @@
           </div>
         </template>
       </FormRenderer>
+      <aside v-if="wide && plan" class="sheet who-side"><FlowWho :plan="plan" /></aside>
+      </div>
     </div>
     <p v-else-if="problem" class="t-lead">{{ problem }}</p>
   </div>
@@ -44,6 +46,7 @@ const sentBefore = ref(false);
 const returned = ref("");
 const tab = ref<"content" | "flow">("content");
 const plan = ref<RoutePlan | null>(null);
+const wide = useMediaQuery("(min-width: 1000px)");
 const subs = computed(() => Object.fromEntries(Object.entries(plan.value!.handlers).map(([id, h]) => [id, h.label])));
 /** 還推算不到任何一關有人處理時，不挑路線，直接看整張。 */
 const planStates = computed(() => plan.value!.nodes.some((id) => plan.value!.handlers[id]) ? Object.fromEntries(plan.value!.nodes.map((id) => [id, "done" as const])) : {});
@@ -109,6 +112,7 @@ async function remove() {
 </script>
 
 <style scoped>
-.sheet { max-width: 52rem; margin-inline: auto; }
-.sheet.is-wide { max-width: none; }
+.body { display: grid; gap: 1.25rem; margin-top: 1.25rem; align-items: start; }
+@media (min-width: 1000px) { .body { grid-template-columns: minmax(0, 1fr) 21rem; } .who-side { position: sticky; top: 1.25rem; } }
+.who-inline { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--ui-border); }
 </style>

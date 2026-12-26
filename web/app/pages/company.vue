@@ -3,8 +3,8 @@
     <h1 class="t-h1">{{ tr("公司資料") }}</h1>
     <p v-if="problem" class="t-lead mt-5">{{ problem }}</p>
     <template v-else-if="company">
-      <div class="seg mt-5" role="tablist" :aria-label="tr('公司資料分類')">
-        <button v-for="t in tabs" :key="t.id" type="button" role="tab" class="tool" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
+      <div class="tabs mt-3" role="tablist" :aria-label="tr('公司資料分類')">
+        <button v-for="t in tabs" :key="t.id" type="button" role="tab" class="tab" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
       </div>
       <section class="mt-5" role="tabpanel">
         <CompanyEmployees v-if="tab === 'employees'" :company="company" />

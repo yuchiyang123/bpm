@@ -5,8 +5,8 @@
       <header class="top">
         <div>
           <p class="note"><span class="t-num">{{ c.no }}</span>{{ tr("・{0} 第 {1} 版・{2}・{3} 送出", c.formName, c.formNumber, c.applicantName, formatTime(c.submittedAt)) }}</p>
-          <h1 class="t-h1 mt-1">{{ c.title }}</h1>
-          <p class="mt-2 flex flex-wrap items-center gap-x-4"><UiStatusTag :status="c.status" /><span class="note">{{ summary }}</span></p>
+          <h1 class="t-h1 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">{{ c.title }}<UiStatusTag :status="c.status" /></h1>
+          <p v-if="summary" class="mt-1">{{ summary }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <NuxtLink v-if="c.isMine && ['withdrawn', 'completed'].includes(c.status)" :to="`/apply/${c.formId}?from=${c.id}`" class="btn-ink btn-ink--ghost btn-ink--sm">{{ tr("用同樣內容再送一次") }}</NuxtLink>
@@ -16,8 +16,8 @@
         </div>
       </header>
 
-      <div class="seg mt-5" role="tablist" :aria-label="tr('案件')">
-        <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="tool" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
+      <div class="tabs mt-3" role="tablist" :aria-label="tr('案件')">
+        <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="tab" :aria-selected="tab === t.id" @click="tab = t.id">{{ t.name }}</button>
       </div>
 
       <div v-show="tab === 'content'" class="body" role="tabpanel">
@@ -65,12 +65,12 @@
             </div>
           </section>
 
-          <section class="read">
+          <section class="sheet read">
             <FormRenderer :schema="c.schema" :values="c.data" view="read" />
             <div v-if="c.leaveParts?.length" class="mt-6"><p class="note">{{ tr("請假明細{0}", c.leaveState ? `・${LEAVE_STATES[c.leaveState]}` : "") }}</p><FormDays :parts="c.leaveParts" class="mt-1" /></div>
           </section>
         </div>
-        <aside class="min-w-0">
+        <aside class="sheet">
           <h2 class="t-h2">{{ tr("歷程記錄") }}</h2>
           <CaseTimeline class="mt-3" :events="c.events" :nodes="c.nodes" :schema="c.schema" :people="c.people" />
         </aside>
@@ -170,12 +170,14 @@ onMounted(load);
 
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem; }
-.body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2rem 3rem; margin-top: 1.5rem; }
+.body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; align-items: start; margin-top: 1.25rem; }
 @media (max-width: 900px) { .body { grid-template-columns: minmax(0, 1fr); } }
-.panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 2px solid var(--ui-primary); border-radius: var(--ui-radius); background: var(--ui-bg-elevated); }
+.panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 1px solid var(--ui-primary); border-radius: 0.5rem; box-shadow: 0 0 0 1px var(--ui-primary); background: var(--ui-bg-elevated); }
 .panel + .panel, .panel + .waiting { margin-top: 1rem; }
-.read:not(:first-child) { margin-top: 1.75rem; }
-.panel--stuck { border-color: var(--ui-error); }
-.waiting > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding-block: 0.4rem; border-bottom: 1px solid var(--ui-border); }
+.read:not(:first-child) { margin-top: 1.25rem; }
+.panel--stuck { border-color: var(--ui-error); box-shadow: 0 0 0 1px var(--ui-error); }
+.waiting { padding: 0.35rem 1.25rem; border: 1px solid var(--ui-border); border-radius: 0.5rem; background: var(--ui-bg-elevated); }
+.waiting > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-height: 2.75rem; }
+.waiting > div + div { border-top: 1px solid var(--ui-border); }
 .waiting .tool { color: var(--ui-primary); }
 </style>
